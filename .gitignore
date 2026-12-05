@@ -1,0 +1,48 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+**/build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+app/ios/Flutter/.last_build_id
+app/linux/flutter/ephemeral/
+app/macos/Flutter/ephemeral/
+app/windows/flutter/ephemeral/
+
+# Android & Signing Secrets
+.gradle/
+**/android/.gradle/
+**/android/captures/
+**/android/local.properties
+**/key.properties
+*.keystore
+*.jks
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+
+# Firebase, Cloud Functions & Credentials
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+pubsub-debug.log*
+**/node_modules/
+functions/lib/
+.runtimeconfig.json
+**/google-services.json
+**/GoogleService-Info.plist
+*service-account*.json
+*credentials*.json
+
+# Local Environment, IDE & OS
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.swp
