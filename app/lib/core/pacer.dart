@@ -132,7 +132,10 @@ final class PacerEngine {
   }
 
   int _targetPacerCount(PacerMode mode, int realCount) {
-    final openSlots = (config.cohortSize - realCount).clamp(0, config.cohortSize);
+    final openSlots = (config.cohortSize - realCount).clamp(
+      0,
+      config.cohortSize,
+    );
     switch (mode) {
       case PacerMode.off:
       case PacerMode.organic:
@@ -142,8 +145,10 @@ final class PacerEngine {
             ? config.hybridMaxPacers
             : openSlots;
       case PacerMode.coldStart:
-        final needed =
-            (config.coldStartTargetTotal - realCount).clamp(0, openSlots);
+        final needed = (config.coldStartTargetTotal - realCount).clamp(
+          0,
+          openSlots,
+        );
         return needed;
     }
   }
@@ -156,8 +161,9 @@ final class PacerEngine {
     required int count,
     required DateTime seasonStartUtc,
   }) {
-    final seedDigest =
-        sha256.convert(utf8.encode('kubosnap-pacer:$seasonId:${tier.wireName}')).bytes;
+    final seedDigest = sha256
+        .convert(utf8.encode('kubosnap-pacer:$seasonId:${tier.wireName}'))
+        .bytes;
     final rng = DeterministicRng(BitMask64.fromBigEndianBytes(seedDigest, 0));
 
     // Baseline percentiles from docs/10 §9.3: P10=2000, P25=5000, P50=10000, P75=20000, P90=35000.
@@ -241,9 +247,13 @@ final class PacerEngine {
 
       // Enforce top-3 cap (max 1 Pacer in ranks 1..3).
       if (projectedRank <= 3 && pacersInTop3 >= config.maxTop3) {
-        final neededRealIndex = 3 - config.maxTop3 - 1; // index 1 (2nd real player)
+        final neededRealIndex =
+            3 - config.maxTop3 - 1; // index 1 (2nd real player)
         if (realSorted.length > neededRealIndex) {
-          final ceiling = (realSorted[neededRealIndex].score - 10 - i).clamp(100, candidate.score);
+          final ceiling = (realSorted[neededRealIndex].score - 10 - i).clamp(
+            100,
+            candidate.score,
+          );
           candidate = candidate.copyWith(score: ceiling);
           realAbove = _countRealAhead(realSorted, candidate);
           projectedRank = realAbove + adjusted.length + 1;
@@ -255,9 +265,13 @@ final class PacerEngine {
 
       // Enforce top-10 cap (max 3 Pacers in ranks 1..10).
       if (projectedRank <= 10 && pacersInTop10 >= config.maxTop10) {
-        final neededRealIndex = 10 - config.maxTop10 - 1; // index 6 (7th real player)
+        final neededRealIndex =
+            10 - config.maxTop10 - 1; // index 6 (7th real player)
         if (realSorted.length > neededRealIndex) {
-          final ceiling = (realSorted[neededRealIndex].score - 10 - i).clamp(50, candidate.score);
+          final ceiling = (realSorted[neededRealIndex].score - 10 - i).clamp(
+            50,
+            candidate.score,
+          );
           candidate = candidate.copyWith(score: ceiling);
           realAbove = _countRealAhead(realSorted, candidate);
           projectedRank = realAbove + adjusted.length + 1;
@@ -274,7 +288,8 @@ final class PacerEngine {
 
     // Final verification pass on merged sorted list: drop any excess top-3/top-10 pacers
     // in edge cases where ties pushed a pacer up.
-    final merged = [...realSorted, ...adjusted]..sort(compareLeaderboardEntries);
+    final merged = [...realSorted, ...adjusted]
+      ..sort(compareLeaderboardEntries);
     final allowedBotUids = <String>{};
     var seenTop3 = 0;
     var seenTop10 = 0;
@@ -303,7 +318,10 @@ final class PacerEngine {
     ];
   }
 
-  int _countRealAhead(List<LeaderboardEntry> realSorted, LeaderboardEntry candidate) {
+  int _countRealAhead(
+    List<LeaderboardEntry> realSorted,
+    LeaderboardEntry candidate,
+  ) {
     var count = 0;
     for (final r in realSorted) {
       if (compareLeaderboardEntries(r, candidate) < 0) {

@@ -202,8 +202,9 @@ abstract final class RewardService {
 
   /// Generates 3 deterministic daily missions (`30..80` coins) for [dateYyyyMmDd].
   static List<DailyMission> generateDailyMissions(String dateYyyyMmDd) {
-    final digest =
-        sha256.convert(utf8.encode('kubosnap-missions:$dateYyyyMmDd')).bytes;
+    final digest = sha256
+        .convert(utf8.encode('kubosnap-missions:$dateYyyyMmDd'))
+        .bytes;
     final rng = DeterministicRng(BitMask64.fromBigEndianBytes(digest, 0));
     final pool = List<DailyMission>.from(_missionPool);
     final chosen = <DailyMission>[];
@@ -212,7 +213,8 @@ abstract final class RewardService {
     while (chosen.length < Tuning.dailyMissionCount && pool.isNotEmpty) {
       final idx = rng.nextInt(pool.length);
       final candidate = pool.removeAt(idx);
-      if (usedTypes.add(candidate.type) || pool.length < Tuning.dailyMissionCount - chosen.length) {
+      if (usedTypes.add(candidate.type) ||
+          pool.length < Tuning.dailyMissionCount - chosen.length) {
         chosen.add(candidate);
       }
     }
@@ -283,10 +285,12 @@ abstract final class RewardService {
       xpGain,
     );
 
-    final nextBestScore =
-        score > current.player.bestScore ? score : current.player.bestScore;
-    final nextNoRescueStreak =
-        rescuesUsed == 0 ? current.player.runsWithoutRescueStreak + 1 : 0;
+    final nextBestScore = score > current.player.bestScore
+        ? score
+        : current.player.bestScore;
+    final nextNoRescueStreak = rescuesUsed == 0
+        ? current.player.runsWithoutRescueStreak + 1
+        : 0;
 
     final updatedPlayer = current.player.copyWith(
       level: newLevel,
@@ -365,7 +369,11 @@ abstract final class RewardService {
   }) {
     final key = 'double_run:$runId';
     if (save.economy.claimedIds.contains(key)) {
-      return EconomyResult(save: save, applied: false, reason: 'ALREADY_CLAIMED');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'ALREADY_CLAIMED',
+      );
     }
     final current = _rolloverDailyCountersIfNeeded(save, localDate);
     if (current.economy.rewardedToday >= Tuning.rewardedDailyCap) {
@@ -397,7 +405,11 @@ abstract final class RewardService {
   }) {
     final key = 'daily_gift:$localDate:$giftId';
     if (save.economy.claimedIds.contains(key)) {
-      return EconomyResult(save: save, applied: false, reason: 'ALREADY_CLAIMED');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'ALREADY_CLAIMED',
+      );
     }
     final current = _rolloverDailyCountersIfNeeded(save, localDate);
     if (current.economy.dailyGiftsToday >= Tuning.dailyGiftCap) {
@@ -415,8 +427,9 @@ abstract final class RewardService {
       );
     }
     final updated = current.copyWith(
-      player: current.player
-          .copyWith(coins: current.player.coins + Tuning.dailyGiftCoins),
+      player: current.player.copyWith(
+        coins: current.player.coins + Tuning.dailyGiftCoins,
+      ),
       economy: current.economy.copyWith(
         dailyGiftsToday: current.economy.dailyGiftsToday + 1,
         rewardedToday: current.economy.rewardedToday + 1,
@@ -450,7 +463,11 @@ abstract final class RewardService {
 
     final key = 'daily_login:$localDate';
     if (save.economy.claimedIds.contains(key)) {
-      return EconomyResult(save: save, applied: false, reason: 'ALREADY_CLAIMED');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'ALREADY_CLAIMED',
+      );
     }
 
     final nextDay = (save.daily.loginDay % Tuning.dailyLoginRewards.length) + 1;
@@ -458,10 +475,7 @@ abstract final class RewardService {
 
     final updated = save.copyWith(
       player: save.player.copyWith(coins: save.player.coins + reward),
-      daily: save.daily.copyWith(
-        lastClaimDate: localDate,
-        loginDay: nextDay,
-      ),
+      daily: save.daily.copyWith(lastClaimDate: localDate, loginDay: nextDay),
       economy: save.economy.copyWith(
         claimedIds: _appendUnique(save.economy.claimedIds, key),
       ),
@@ -482,8 +496,9 @@ abstract final class RewardService {
     bool isTopHalf = false,
     String? seedHex,
   }) {
-    final monthKey =
-        challengeDateUtc7.length >= 7 ? challengeDateUtc7.substring(0, 7) : '';
+    final monthKey = challengeDateUtc7.length >= 7
+        ? challengeDateUtc7.substring(0, 7)
+        : '';
 
     var graceTokens = save.daily.graceTokens;
     var graceTokenMonth = save.daily.graceTokenMonth;
@@ -524,7 +539,8 @@ abstract final class RewardService {
     var claimedIds = save.economy.claimedIds;
 
     final baseKey = 'daily_challenge_base:$challengeDateUtc7';
-    if (score >= Tuning.dailyChallengeMinScore && !claimedIds.contains(baseKey)) {
+    if (score >= Tuning.dailyChallengeMinScore &&
+        !claimedIds.contains(baseKey)) {
       coinsDelta += Tuning.dailyChallengeBaseCoins;
       claimedIds = _appendUnique(claimedIds, baseKey);
     }
@@ -552,7 +568,8 @@ abstract final class RewardService {
     return EconomyResult(
       save: achResult.save,
       coinsDelta: coinsDelta + achResult.coinsDelta,
-      applied: coinsDelta > 0 ||
+      applied:
+          coinsDelta > 0 ||
           save.daily.lastChallengeDate != challengeDateUtc7 ||
           achResult.newlyUnlockedAchievements.isNotEmpty,
       newlyUnlockedAchievements: achResult.newlyUnlockedAchievements,
@@ -574,14 +591,22 @@ abstract final class RewardService {
       }
     }
     if (mission == null) {
-      return EconomyResult(save: save, applied: false, reason: 'UNKNOWN_MISSION');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'UNKNOWN_MISSION',
+      );
     }
 
     final key = 'mission:$dateYyyyMmDd:$missionId';
     if (save.economy.claimedIds.contains(key) ||
         (save.economy.missionDate == dateYyyyMmDd &&
             save.economy.claimedMissionIds.contains(missionId))) {
-      return EconomyResult(save: save, applied: false, reason: 'ALREADY_CLAIMED');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'ALREADY_CLAIMED',
+      );
     }
 
     final progress = save.economy.missionDate == dateYyyyMmDd
@@ -596,12 +621,15 @@ abstract final class RewardService {
     }
 
     final updated = save.copyWith(
-      player:
-          save.player.copyWith(coins: save.player.coins + mission.rewardCoins),
+      player: save.player.copyWith(
+        coins: save.player.coins + mission.rewardCoins,
+      ),
       economy: save.economy.copyWith(
         claimedIds: _appendUnique(save.economy.claimedIds, key),
-        claimedMissionIds:
-            _appendUnique(save.economy.claimedMissionIds, missionId),
+        claimedMissionIds: _appendUnique(
+          save.economy.claimedMissionIds,
+          missionId,
+        ),
       ),
     );
     return EconomyResult(
@@ -631,8 +659,9 @@ abstract final class RewardService {
         'score_25k' => save.player.bestScore >= 25000,
         'daily_streak_7' => save.daily.streak >= 7,
         'runs_50' => save.player.totalRuns >= 50,
-        'all_themes' =>
-          Tuning.allThemes.every((t) => save.entitlements.themes.contains(t)),
+        'all_themes' => Tuning.allThemes.every(
+          (t) => save.entitlements.themes.contains(t),
+        ),
         'score_5k_no_rescue' =>
           (runScore ?? 0) >= 5000 && (runRescuesUsed ?? 1) == 0,
         _ => false,
@@ -730,8 +759,9 @@ abstract final class RewardService {
       );
     }
     final updated = save.copyWith(
-      player:
-          save.player.copyWith(coins: save.player.coins - Tuning.rescueCoinCost),
+      player: save.player.copyWith(
+        coins: save.player.coins - Tuning.rescueCoinCost,
+      ),
       economy: save.economy.copyWith(
         claimedIds: _appendUnique(save.economy.claimedIds, key),
       ),
@@ -753,7 +783,11 @@ abstract final class RewardService {
   }) {
     final key = 'league_reward:$seasonId';
     if (save.economy.claimedIds.contains(key)) {
-      return EconomyResult(save: save, applied: false, reason: 'ALREADY_CLAIMED');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'ALREADY_CLAIMED',
+      );
     }
     final coins = leagueCoinReward(
       tier: tier,
@@ -782,11 +816,19 @@ abstract final class RewardService {
     int? purchaseEpochMs,
   }) {
     if (coins <= 0) {
-      return EconomyResult(save: save, applied: false, reason: 'INVALID_AMOUNT');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'INVALID_AMOUNT',
+      );
     }
     final key = 'iap:$purchaseToken';
     if (save.economy.claimedIds.contains(key)) {
-      return EconomyResult(save: save, applied: false, reason: 'ALREADY_CLAIMED');
+      return EconomyResult(
+        save: save,
+        applied: false,
+        reason: 'ALREADY_CLAIMED',
+      );
     }
     final updated = save.copyWith(
       player: save.player.copyWith(coins: save.player.coins + coins),
@@ -814,9 +856,12 @@ abstract final class RewardService {
         dailyGiftsToday: 0,
         interstitialsToday: 0,
         missionDate: resetMissions ? localDate : save.economy.missionDate,
-        missionProgress: resetMissions ? const {} : save.economy.missionProgress,
-        claimedMissionIds:
-            resetMissions ? const [] : save.economy.claimedMissionIds,
+        missionProgress: resetMissions
+            ? const {}
+            : save.economy.missionProgress,
+        claimedMissionIds: resetMissions
+            ? const []
+            : save.economy.claimedMissionIds,
       ),
     );
   }

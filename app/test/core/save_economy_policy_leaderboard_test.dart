@@ -16,12 +16,18 @@ void main() {
       expect(migrated.player.coins, 0);
       expect(migrated.entitlements.removeAds, isTrue);
       // Accessibility guarantee: classic & monochrome are always unlocked.
-      expect(migrated.entitlements.themes, containsAll(['classic', 'monochrome', 'sunset']));
+      expect(
+        migrated.entitlements.themes,
+        containsAll(['classic', 'monochrome', 'sunset']),
+      );
 
       // Round-trip JSON
       final roundTrip = SaveData.fromJson(migrated.toJson());
       expect(roundTrip.player.bestScore, 14200);
-      expect(roundTrip.entitlements.themes, containsAll(['classic', 'monochrome', 'sunset']));
+      expect(
+        roundTrip.entitlements.themes,
+        containsAll(['classic', 'monochrome', 'sunset']),
+      );
     });
   });
 
@@ -41,7 +47,15 @@ void main() {
       );
       expect(res.applied, isTrue);
       expect(res.xpDelta, 250);
-      expect(res.newlyUnlockedAchievements, containsAll(['combo_4', 'streak_10', 'perfect_clear_1', 'score_5k_no_rescue']));
+      expect(
+        res.newlyUnlockedAchievements,
+        containsAll([
+          'combo_4',
+          'streak_10',
+          'perfect_clear_1',
+          'score_5k_no_rescue',
+        ]),
+      );
       // Base 50 + combo_4(150) + streak_10(200) + perfect_clear_1(250) + score_5k_no_rescue(250) = 900
       expect(res.coinsDelta, 900);
       expect(res.save.player.coins, 900);
@@ -72,27 +86,30 @@ void main() {
       expect(bigXp.levelsGained, 1);
     });
 
-    test('7-day daily login cycles 25..300 and blocks same-day or clock rollback', () {
-      var save = SaveData.initial();
-      const expected = [25, 50, 75, 100, 150, 200, 300, 25];
-      for (var d = 1; d <= 8; d++) {
-        final date = '2026-12-${d.toString().padLeft(2, '0')}';
-        final r = RewardService.grantDailyLogin(save, localDate: date);
-        expect(r.applied, isTrue);
-        expect(r.coinsDelta, expected[d - 1]);
-        save = r.save;
-      }
-      // Same day blocked
-      expect(
-        RewardService.grantDailyLogin(save, localDate: '2026-12-08').applied,
-        isFalse,
-      );
-      // Rollback blocked
-      expect(
-        RewardService.grantDailyLogin(save, localDate: '2026-12-07').reason,
-        'CLOCK_ROLLBACK',
-      );
-    });
+    test(
+      '7-day daily login cycles 25..300 and blocks same-day or clock rollback',
+      () {
+        var save = SaveData.initial();
+        const expected = [25, 50, 75, 100, 150, 200, 300, 25];
+        for (var d = 1; d <= 8; d++) {
+          final date = '2026-12-${d.toString().padLeft(2, '0')}';
+          final r = RewardService.grantDailyLogin(save, localDate: date);
+          expect(r.applied, isTrue);
+          expect(r.coinsDelta, expected[d - 1]);
+          save = r.save;
+        }
+        // Same day blocked
+        expect(
+          RewardService.grantDailyLogin(save, localDate: '2026-12-08').applied,
+          isFalse,
+        );
+        // Rollback blocked
+        expect(
+          RewardService.grantDailyLogin(save, localDate: '2026-12-07').reason,
+          'CLOCK_ROLLBACK',
+        );
+      },
+    );
 
     test('Daily Challenge streak uses monthly Grace Token on 1 missed day and is idempotent', () {
       var save = SaveData.initial();
@@ -200,8 +217,10 @@ void main() {
       final rich = rescueSpend.save.copyWith(
         player: rescueSpend.save.player.copyWith(coins: 5000),
       );
-      final boughtSunset =
-          RewardService.purchaseThemeWithCoins(rich, themeId: 'sunset');
+      final boughtSunset = RewardService.purchaseThemeWithCoins(
+        rich,
+        themeId: 'sunset',
+      );
       expect(boughtSunset.applied, isTrue);
       expect(boughtSunset.save.entitlements.themes, contains('sunset'));
       final boughtNeon = RewardService.purchaseThemeWithCoins(
@@ -271,20 +290,20 @@ void main() {
     final now = DateTime.utc(2026, 12, 5, 12, 0, 0);
 
     InterstitialContext validCtx() => InterstitialContext(
-          consentGranted: true,
-          removeAdsEntitled: false,
-          interstitialEnabled: true,
-          sessionIndex: 1,
-          runsCompleted: 3,
-          mode: GameMode.classic,
-          now: now,
-          lastInterstitialAt: now.subtract(const Duration(seconds: 180)),
-          lastRewardedAt: now.subtract(const Duration(seconds: 90)),
-          lastPurchaseAt: now.subtract(const Duration(hours: 24)),
-          interstitialsThisSession: 1,
-          interstitialsToday: 5,
-          interstitialLoaded: true,
-        );
+      consentGranted: true,
+      removeAdsEntitled: false,
+      interstitialEnabled: true,
+      sessionIndex: 1,
+      runsCompleted: 3,
+      mode: GameMode.classic,
+      now: now,
+      lastInterstitialAt: now.subtract(const Duration(seconds: 180)),
+      lastRewardedAt: now.subtract(const Duration(seconds: 90)),
+      lastPurchaseAt: now.subtract(const Duration(hours: 24)),
+      interstitialsThisSession: 1,
+      interstitialsToday: 5,
+      interstitialLoaded: true,
+    );
 
     test('allows when all 11 gates pass and blocks each gate individually', () {
       expect(canShowInterstitial(validCtx()), isTrue);
@@ -413,7 +432,9 @@ void main() {
             runsCompleted: 5,
             mode: GameMode.classic,
             now: now,
-            lastPurchaseAt: now.subtract(const Duration(hours: 23, minutes: 59)),
+            lastPurchaseAt: now.subtract(
+              const Duration(hours: 23, minutes: 59),
+            ),
             interstitialsThisSession: 0,
             interstitialsToday: 0,
             interstitialLoaded: true,
@@ -473,52 +494,61 @@ void main() {
   });
 
   group('LeaderboardModels & PacerEngine', () {
-    test('5-step tie-breaker comparator orders score, time, rescues, lines, hash', () {
-      final t1 = DateTime.utc(2026, 12, 5, 10, 0);
-      final t2 = DateTime.utc(2026, 12, 5, 10, 1);
+    test(
+      '5-step tie-breaker comparator orders score, time, rescues, lines, hash',
+      () {
+        final t1 = DateTime.utc(2026, 12, 5, 10, 0);
+        final t2 = DateTime.utc(2026, 12, 5, 10, 1);
 
-      final a = LeaderboardEntry(
-        uid: 'uid-a',
-        displayName: 'Alpha',
-        score: 10000,
-        submittedAtUtc: t1,
-        rescues: 0,
-        lines: 40,
-      );
-      final b = LeaderboardEntry(
-        uid: 'uid-b',
-        displayName: 'Beta',
-        score: 10000,
-        submittedAtUtc: t2,
-        rescues: 0,
-        lines: 50,
-      );
-      expect(compareLeaderboardEntries(a, b), lessThan(0)); // Earlier time wins
+        final a = LeaderboardEntry(
+          uid: 'uid-a',
+          displayName: 'Alpha',
+          score: 10000,
+          submittedAtUtc: t1,
+          rescues: 0,
+          lines: 40,
+        );
+        final b = LeaderboardEntry(
+          uid: 'uid-b',
+          displayName: 'Beta',
+          score: 10000,
+          submittedAtUtc: t2,
+          rescues: 0,
+          lines: 50,
+        );
+        expect(
+          compareLeaderboardEntries(a, b),
+          lessThan(0),
+        ); // Earlier time wins
 
-      final c = a.copyWith(rescues: 1);
-      expect(compareLeaderboardEntries(a, c), lessThan(0)); // Fewer rescues wins
+        final c = a.copyWith(rescues: 1);
+        expect(
+          compareLeaderboardEntries(a, c),
+          lessThan(0),
+        ); // Fewer rescues wins
 
-      final d = a.copyWith(lines: 35);
-      expect(compareLeaderboardEntries(a, d), lessThan(0)); // More lines wins
+        final d = a.copyWith(lines: 35);
+        expect(compareLeaderboardEntries(a, d), lessThan(0)); // More lines wins
 
-      final e1 = LeaderboardEntry(
-        uid: 'uid-1',
-        displayName: 'One',
-        score: 5000,
-        submittedAtUtc: t1,
-      );
-      final e2 = LeaderboardEntry(
-        uid: 'uid-2',
-        displayName: 'Two',
-        score: 5000,
-        submittedAtUtc: t1,
-      );
-      expect(compareLeaderboardEntries(e1, e2), isNot(0));
-      expect(
-        compareLeaderboardEntries(e1, e2),
-        -compareLeaderboardEntries(e2, e1),
-      );
-    });
+        final e1 = LeaderboardEntry(
+          uid: 'uid-1',
+          displayName: 'One',
+          score: 5000,
+          submittedAtUtc: t1,
+        );
+        final e2 = LeaderboardEntry(
+          uid: 'uid-2',
+          displayName: 'Two',
+          score: 5000,
+          submittedAtUtc: t1,
+        );
+        expect(compareLeaderboardEntries(e1, e2), isNot(0));
+        expect(
+          compareLeaderboardEntries(e1, e2),
+          -compareLeaderboardEntries(e2, e1),
+        );
+      },
+    );
 
     test('promotion/demotion boundaries and league coin reward table match docs/10', () {
       expect(
@@ -549,20 +579,38 @@ void main() {
       expect(leagueCoinReward(tier: LeagueTier.gold, rank: 7), 200);
       expect(leagueCoinReward(tier: LeagueTier.platinum, rank: 25), 150);
       expect(leagueCoinReward(tier: LeagueTier.diamond, rank: 1), 900);
-      expect(leagueCoinReward(tier: LeagueTier.diamond, rank: 1, isBot: true), 0);
-      expect(leagueCoinReward(tier: LeagueTier.diamond, rank: 1, optedOut: true), 0);
+      expect(
+        leagueCoinReward(tier: LeagueTier.diamond, rank: 1, isBot: true),
+        0,
+      );
+      expect(
+        leagueCoinReward(tier: LeagueTier.diamond, rank: 1, optedOut: true),
+        0,
+      );
     });
 
     test('DisplayNameValidator blocks profanity, URLs, phones, impersonation, >14 chars', () {
       expect(DisplayNameValidator.validate('KuboHero_99').valid, isTrue);
-      expect(DisplayNameValidator.validate('ThisNameIsWayTooLong').reason, 'TOO_LONG');
+      expect(
+        DisplayNameValidator.validate('ThisNameIsWayTooLong').reason,
+        'TOO_LONG',
+      );
       expect(DisplayNameValidator.validate('visit.com').reason, 'URL_BLOCKED');
-      expect(DisplayNameValidator.validate('08123456789').reason, 'PHONE_BLOCKED');
-      expect(DisplayNameValidator.validate('Admin_Real').reason, 'BLOCKED_TERM');
+      expect(
+        DisplayNameValidator.validate('08123456789').reason,
+        'PHONE_BLOCKED',
+      );
+      expect(
+        DisplayNameValidator.validate('Admin_Real').reason,
+        'BLOCKED_TERM',
+      );
       expect(DisplayNameValidator.validate('Pacer01').reason, 'BLOCKED_TERM');
       expect(DisplayNameValidator.validate('anjing123').reason, 'BLOCKED_TERM');
       expect(
-        DisplayNameValidator.sanitizeOrDefault('http://spam.com', fallbackDigits: 4821),
+        DisplayNameValidator.sanitizeOrDefault(
+          'http://spam.com',
+          fallbackDigits: 4821,
+        ),
         'Player-4821',
       );
     });
@@ -572,14 +620,14 @@ void main() {
       final t = DateTime.utc(2026, 12, 5, 10, 0);
 
       List<LeaderboardEntry> makeReal(int count, {int baseScore = 4000}) => [
-            for (var i = 0; i < count; i++)
-              LeaderboardEntry(
-                uid: 'real-$i',
-                displayName: 'Player-${1000 + i}',
-                score: baseScore + i * 700,
-                submittedAtUtc: t.add(Duration(seconds: i)),
-              ),
-          ];
+        for (var i = 0; i < count; i++)
+          LeaderboardEntry(
+            uid: 'real-$i',
+            displayName: 'Player-${1000 + i}',
+            score: baseScore + i * 700,
+            submittedAtUtc: t.add(Duration(seconds: i)),
+          ),
+      ];
 
       // Cold start (<20 real -> fills with labeled pacers, max 1 in top 3, max 3 in top 10)
       final cold = engine.composeCohort(
@@ -606,7 +654,10 @@ void main() {
       );
       expect(hybrid.where((e) => e.isBot).length, lessThanOrEqualTo(5));
       expect(hybrid.take(3).where((e) => e.isBot).length, lessThanOrEqualTo(1));
-      expect(hybrid.take(10).where((e) => e.isBot).length, lessThanOrEqualTo(3));
+      expect(
+        hybrid.take(10).where((e) => e.isBot).length,
+        lessThanOrEqualTo(3),
+      );
 
       // Organic (>=45 real -> 0 pacers)
       final organic = engine.composeCohort(

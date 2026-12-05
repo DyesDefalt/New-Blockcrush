@@ -115,16 +115,12 @@ InterstitialDecision evaluateInterstitial(InterstitialContext ctx) {
   if (ctx.lastRewardedAt != null &&
       ctx.now.difference(ctx.lastRewardedAt!).inSeconds <
           ctx.rewardedCooldownSeconds) {
-    return InterstitialDecision.block(
-      InterstitialBlockReason.rewardedCooldown,
-    );
+    return InterstitialDecision.block(InterstitialBlockReason.rewardedCooldown);
   }
   if (ctx.lastPurchaseAt != null &&
       ctx.now.difference(ctx.lastPurchaseAt!).inSeconds <
           ctx.purchaseCooldownSeconds) {
-    return InterstitialDecision.block(
-      InterstitialBlockReason.purchaseCooldown,
-    );
+    return InterstitialDecision.block(InterstitialBlockReason.purchaseCooldown);
   }
   if (ctx.interstitialsThisSession >= ctx.sessionCap) {
     return InterstitialDecision.block(

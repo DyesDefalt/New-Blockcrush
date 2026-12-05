@@ -14,8 +14,7 @@ final class DeterministicRng {
 
   BitMask64 _state;
 
-  DeterministicRng(BitMask64 seed)
-      : _state = seed.isZero ? defaultSeed : seed;
+  DeterministicRng(BitMask64 seed) : _state = seed.isZero ? defaultSeed : seed;
 
   factory DeterministicRng.fromHex(String seedHex) =>
       DeterministicRng(BitMask64.fromHex(seedHex));

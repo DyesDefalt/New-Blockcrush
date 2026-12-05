@@ -22,12 +22,7 @@ abstract interface class AnalyticsPort {
 }
 
 /// Result of a rewarded ad presentation.
-enum AdRewardOutcome {
-  earned,
-  dismissedWithoutReward,
-  failedToLoad,
-  disabled,
-}
+enum AdRewardOutcome { earned, dismissedWithoutReward, failedToLoad, disabled }
 
 /// Ad SDK port supporting interstitial, rewarded, and menu-only banner formats.
 abstract interface class AdPort {
@@ -62,13 +57,7 @@ final class IapProductInfo {
 }
 
 /// Outcome of an IAP purchase or restore attempt.
-enum IapPurchaseStatus {
-  purchased,
-  pending,
-  canceled,
-  error,
-  unavailable,
-}
+enum IapPurchaseStatus { purchased, pending, canceled, error, unavailable }
 
 final class IapPurchaseResult {
   final String sku;
@@ -103,12 +92,7 @@ abstract interface class RemoteConfigPort {
 }
 
 /// Privacy & ad consent state (`UMP` / GDPR / UU PDP).
-enum ConsentStatus {
-  unknown,
-  personalizedGranted,
-  nonPersonalizedOnly,
-  denied,
-}
+enum ConsentStatus { unknown, personalizedGranted, nonPersonalizedOnly, denied }
 
 /// Consent management platform port (`docs/06` §11.3).
 abstract interface class ConsentPort {
@@ -146,12 +130,7 @@ abstract interface class AudioPort {
 }
 
 /// Tactile haptic feedback patterns (`docs/01` §6).
-enum HapticPattern {
-  light,
-  medium,
-  heavy,
-  error,
-}
+enum HapticPattern { light, medium, heavy, error }
 
 /// Haptic feedback port respecting system and in-app toggles.
 abstract interface class HapticPort {
@@ -198,22 +177,14 @@ final class SubmitResult {
 }
 
 /// Query parameters for fetching leaderboard pages.
-enum LeaderboardTab {
-  league,
-  daily,
-  friends,
-}
+enum LeaderboardTab { league, daily, friends }
 
 final class LeaderboardQuery {
   final LeaderboardTab tab;
   final String? cursor;
   final String? dailyDateUtc7;
 
-  const LeaderboardQuery({
-    required this.tab,
-    this.cursor,
-    this.dailyDateUtc7,
-  });
+  const LeaderboardQuery({required this.tab, this.cursor, this.dailyDateUtc7});
 }
 
 /// Snapshot of the active Weekly League season.

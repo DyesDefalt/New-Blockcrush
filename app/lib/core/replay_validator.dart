@@ -31,7 +31,9 @@ abstract final class ReplayValidator {
   /// Canonical SHA-256 hex digest over `seedHex|mode|placements|rescues`.
   static String computeReplayHash(ReplayLog log) {
     final placementsStr = log.placements
-        .map((p) => '${p.trayIndex}:${p.pieceId}:${p.variantIndex}:${p.x}:${p.y}')
+        .map(
+          (p) => '${p.trayIndex}:${p.pieceId}:${p.variantIndex}:${p.x}:${p.y}',
+        )
         .join(',');
     final rescuesStr = log.rescueAfterPlacementIndices.join(',');
     final canonical =
@@ -151,8 +153,8 @@ abstract final class ReplayValidator {
           final reason = engine.score < Tuning.minScoreForRescue
               ? 'RESCUE_SCORE_TOO_LOW'
               : engine.rescuesUsed >= Tuning.maxRescuesPerRun
-                  ? 'RESCUE_LIMIT_EXCEEDED'
-                  : 'RESCUE_NOT_OFFERED';
+              ? 'RESCUE_LIMIT_EXCEEDED'
+              : 'RESCUE_NOT_OFFERED';
           return ReplayValidationResult(
             valid: false,
             reason: reason,

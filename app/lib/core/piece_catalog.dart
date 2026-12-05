@@ -70,17 +70,17 @@ abstract final class PieceCatalog {
 
   static final Map<String, PieceDefinition> _byIdMap =
       Map<String, PieceDefinition>.unmodifiable({
-    for (final def in all) def.id: def,
-  });
+        for (final def in all) def.id: def,
+      });
 
   /// Catalog ordered by `cellCount ASC, catalogIndex ASC` for deterministic fallback.
   static final List<PieceDefinition> smallestFirst =
       List<PieceDefinition>.unmodifiable(
-    [...all]..sort((a, b) {
-        final cmp = a.cellCount.compareTo(b.cellCount);
-        return cmp != 0 ? cmp : a.catalogIndex.compareTo(b.catalogIndex);
-      }),
-  );
+        [...all]..sort((a, b) {
+          final cmp = a.cellCount.compareTo(b.cellCount);
+          return cmp != 0 ? cmp : a.catalogIndex.compareTo(b.catalogIndex);
+        }),
+      );
 
   /// Looks up a piece by canonical ID (e.g. `'I2'`, `'L4'`, `'R23'`).
   static PieceDefinition byId(String id) {
@@ -99,13 +99,7 @@ abstract final class PieceCatalog {
       _RawPieceSpec('I2', [(0, 0), (1, 0)], 110, 70, 50),
       _RawPieceSpec('I3', [(0, 0), (1, 0), (2, 0)], 100, 90, 70),
       _RawPieceSpec('I4', [(0, 0), (1, 0), (2, 0), (3, 0)], 55, 70, 80),
-      _RawPieceSpec(
-        'I5',
-        [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)],
-        30,
-        40,
-        60,
-      ),
+      _RawPieceSpec('I5', [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)], 30, 40, 60),
       _RawPieceSpec('O2', [(0, 0), (1, 0), (0, 1), (1, 1)], 100, 80, 50),
       _RawPieceSpec(
         'O3',
@@ -137,55 +131,13 @@ abstract final class PieceCatalog {
         60,
         80,
       ),
-      _RawPieceSpec(
-        'P5',
-        [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)],
-        10,
-        40,
-        60,
-      ),
-      _RawPieceSpec(
-        'C5',
-        [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2)],
-        20,
-        45,
-        70,
-      ),
-      _RawPieceSpec(
-        'U5',
-        [(0, 0), (2, 0), (0, 1), (1, 1), (2, 1)],
-        15,
-        35,
-        55,
-      ),
-      _RawPieceSpec(
-        'V5',
-        [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2)],
-        25,
-        45,
-        60,
-      ),
-      _RawPieceSpec(
-        'W5',
-        [(0, 0), (0, 1), (1, 1), (1, 2), (2, 2)],
-        10,
-        30,
-        50,
-      ),
-      _RawPieceSpec(
-        'L5',
-        [(0, 0), (0, 1), (0, 2), (0, 3), (1, 3)],
-        20,
-        50,
-        70,
-      ),
-      _RawPieceSpec(
-        'T5',
-        [(0, 0), (1, 0), (2, 0), (1, 1), (1, 2)],
-        15,
-        35,
-        55,
-      ),
+      _RawPieceSpec('P5', [(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)], 10, 40, 60),
+      _RawPieceSpec('C5', [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2)], 20, 45, 70),
+      _RawPieceSpec('U5', [(0, 0), (2, 0), (0, 1), (1, 1), (2, 1)], 15, 35, 55),
+      _RawPieceSpec('V5', [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2)], 25, 45, 60),
+      _RawPieceSpec('W5', [(0, 0), (0, 1), (1, 1), (1, 2), (2, 2)], 10, 30, 50),
+      _RawPieceSpec('L5', [(0, 0), (0, 1), (0, 2), (0, 3), (1, 3)], 20, 50, 70),
+      _RawPieceSpec('T5', [(0, 0), (1, 0), (2, 0), (1, 1), (1, 2)], 15, 35, 55),
     ];
 
     final defs = <PieceDefinition>[];
@@ -262,12 +214,12 @@ abstract final class PieceCatalog {
       if (c.x < minX) minX = c.x;
       if (c.y < minY) minY = c.y;
     }
-    final normalized = [
-      for (final c in cells) CellOffset(c.x - minX, c.y - minY),
-    ]..sort((a, b) {
-        final cmpY = a.y.compareTo(b.y);
-        return cmpY != 0 ? cmpY : a.x.compareTo(b.x);
-      });
+    final normalized =
+        [for (final c in cells) CellOffset(c.x - minX, c.y - minY)]
+          ..sort((a, b) {
+            final cmpY = a.y.compareTo(b.y);
+            return cmpY != 0 ? cmpY : a.x.compareTo(b.x);
+          });
     return normalized;
   }
 }

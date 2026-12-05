@@ -6,21 +6,24 @@ import 'package:kubosnap/core/core.dart';
 
 void main() {
   group('RunEngine state machine & Rescue', () {
-    test('beginPlacing / cancelPlacing / invalid drop preserve board state', () {
-      final engine = RunEngine();
-      engine.startRun(seed: BitMask64.fromHex('000000000000002a'));
-      expect(engine.phase, RunPhase.awaitingPlacement);
+    test(
+      'beginPlacing / cancelPlacing / invalid drop preserve board state',
+      () {
+        final engine = RunEngine();
+        engine.startRun(seed: BitMask64.fromHex('000000000000002a'));
+        expect(engine.phase, RunPhase.awaitingPlacement);
 
-      expect(engine.beginPlacing(0), isTrue);
-      expect(engine.phase, RunPhase.placing);
-      engine.cancelPlacing();
-      expect(engine.phase, RunPhase.awaitingPlacement);
+        expect(engine.beginPlacing(0), isTrue);
+        expect(engine.phase, RunPhase.placing);
+        engine.cancelPlacing();
+        expect(engine.phase, RunPhase.awaitingPlacement);
 
-      final invalid = engine.placePiece(0, -1, 0);
-      expect(invalid.accepted, isFalse);
-      expect(engine.board.isEmpty, isTrue);
-      expect(engine.placementsCount, 0);
-    });
+        final invalid = engine.placePiece(0, -1, 0);
+        expect(invalid.accepted, isFalse);
+        expect(engine.board.isEmpty, isTrue);
+        expect(engine.placementsCount, 0);
+      },
+    );
 
     test('rescue is NOT offered when score < 500 and IS offered once when score >= 500', () {
       // Craft a board where only a single O3 cannot fit, while a 1x1 placement scores 0 (<500) -> result.
@@ -78,7 +81,10 @@ void main() {
         }
       }
       final o2 = PieceCatalog.byId('O2');
-      final boardHigh = BoardModel.fromState(boardMask, List<int>.filled(64, 1));
+      final boardHigh = BoardModel.fromState(
+        boardMask,
+        List<int>.filled(64, 1),
+      );
       final engineHigh = RunEngine();
       engineHigh.startRun(
         seed: BitMask64.fromHex('2222222222222222'),
@@ -101,7 +107,10 @@ void main() {
       final rescue = engineHigh.applyRescue();
       expect(rescue.accepted, isTrue);
       expect(rescue.clearedRows.length, 2);
-      expect(engineHigh.score, scoreBeforeRescue); // Rescue never reduces or adds score.
+      expect(
+        engineHigh.score,
+        scoreBeforeRescue,
+      ); // Rescue never reduces or adds score.
       expect(engineHigh.rescuesUsed, 1);
       expect(engineHigh.phase, RunPhase.awaitingPlacement);
       expect(engineHigh.canOfferRescue, isFalse);
@@ -131,7 +140,11 @@ void main() {
         // Validate every 20th full replay to keep unit test fast while proving parity.
         if (i % 20 == 0) {
           final vr = ReplayValidator.validate(logA);
-          expect(vr.valid, isTrue, reason: 'seed ${seed.toHex()}: ${vr.reason}');
+          expect(
+            vr.valid,
+            isTrue,
+            reason: 'seed ${seed.toHex()}: ${vr.reason}',
+          );
           expect(vr.computedScore, logA.score);
         }
       }
@@ -139,10 +152,15 @@ void main() {
 
     test('validates all 7 shared/golden_replays.json vectors (5 valid + 2 tampered)', () {
       final file = File('../shared/golden_replays.json');
-      expect(file.existsSync(), isTrue, reason: 'shared/golden_replays.json must exist');
+      expect(
+        file.existsSync(),
+        isTrue,
+        reason: 'shared/golden_replays.json must exist',
+      );
 
       final raw = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-      final vectors = (raw['vectors'] as List<dynamic>).cast<Map<String, dynamic>>();
+      final vectors = (raw['vectors'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
       expect(vectors.length, greaterThanOrEqualTo(7));
 
       var validCount = 0;
@@ -155,8 +173,16 @@ void main() {
         final log = ReplayLog.fromJson(v['replay'] as Map<String, dynamic>);
 
         final result = ReplayValidator.validate(log);
-        expect(result.valid, expectValid, reason: 'vector $name (${result.reason})');
-        expect(result.replayHash, expectedHash, reason: 'hash mismatch on $name');
+        expect(
+          result.valid,
+          expectValid,
+          reason: 'vector $name (${result.reason})',
+        );
+        expect(
+          result.replayHash,
+          expectedHash,
+          reason: 'hash mismatch on $name',
+        );
         if (expectValid) {
           validCount++;
           expect(result.computedScore, log.score);
@@ -165,7 +191,11 @@ void main() {
         } else {
           invalidCount++;
           if (expectedReason != null) {
-            expect(result.reason, expectedReason, reason: 'reason mismatch on $name');
+            expect(
+              result.reason,
+              expectedReason,
+              reason: 'reason mismatch on $name',
+            );
           }
         }
       }
@@ -175,7 +205,10 @@ void main() {
     });
 
     test('rejects piece mismatch, invalid seed, and invalid rescue timing', () {
-      final engine = _playFastGreedy(BitMask64.fromHex('123456789abcdef0'), maxMoves: 6);
+      final engine = _playFastGreedy(
+        BitMask64.fromHex('123456789abcdef0'),
+        maxMoves: 6,
+      );
       final log = engine.toReplayLog();
 
       // Bad seed

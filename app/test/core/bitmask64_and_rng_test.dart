@@ -23,9 +23,16 @@ void main() {
       expect(mask.lo, 0x7F4A7C15);
       expect(mask.toHex(), hex);
 
-      final fromBytes = BitMask64.fromBigEndianBytes(
-        [0x9E, 0x37, 0x79, 0xB9, 0x7F, 0x4A, 0x7C, 0x15],
-      );
+      final fromBytes = BitMask64.fromBigEndianBytes([
+        0x9E,
+        0x37,
+        0x79,
+        0xB9,
+        0x7F,
+        0x4A,
+        0x7C,
+        0x15,
+      ]);
       expect(fromBytes, mask);
     });
 
@@ -42,7 +49,9 @@ void main() {
       for (final m in samples) {
         final big = BigInt.parse(m.toHex(), radix: 16);
         for (final shift in [0, 1, 7, 12, 25, 27, 31, 32, 33, 48, 63, 64]) {
-          final expectedL = shift >= 64 ? BigInt.zero : ((big << shift) & mask64);
+          final expectedL = shift >= 64
+              ? BigInt.zero
+              : ((big << shift) & mask64);
           final expectedR = shift >= 64 ? BigInt.zero : (big >> shift);
           expect(
             m.shiftLeft(shift).toHex(),
@@ -72,7 +81,8 @@ void main() {
         final a = BitMask64.fromHex(ah);
         final b = BitMask64.fromHex(bh);
         final expected =
-            (BigInt.parse(ah, radix: 16) * BigInt.parse(bh, radix: 16)) & mask64;
+            (BigInt.parse(ah, radix: 16) * BigInt.parse(bh, radix: 16)) &
+            mask64;
         expect(
           BitMask64.multiply64(a, b).toHex(),
           expected.toRadixString(16).padLeft(16, '0'),
