@@ -29,7 +29,7 @@ firestore-debug.log*
 ui-debug.log*
 pubsub-debug.log*
 **/node_modules/
-functions/lib/
+**/functions/lib/
 .runtimeconfig.json
 **/google-services.json
 **/GoogleService-Info.plist
