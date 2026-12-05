@@ -43,12 +43,7 @@ enum LeagueTier {
 }
 
 /// End-of-season league movement action (`docs/10` §3.3).
-enum SeasonOutcomeAction {
-  promote,
-  stay,
-  demote,
-  inactive,
-}
+enum SeasonOutcomeAction { promote, stay, demote, inactive }
 
 /// Replay validation state on server-backed leaderboard entries.
 enum ReplayVerificationStatus {
@@ -138,10 +133,9 @@ int compareLeaderboardEntries(LeaderboardEntry a, LeaderboardEntry b) {
   final cmpScore = b.score.compareTo(a.score);
   if (cmpScore != 0) return cmpScore;
 
-  final cmpTime = a.submittedAtUtc
-      .toUtc()
-      .microsecondsSinceEpoch
-      .compareTo(b.submittedAtUtc.toUtc().microsecondsSinceEpoch);
+  final cmpTime = a.submittedAtUtc.toUtc().microsecondsSinceEpoch.compareTo(
+    b.submittedAtUtc.toUtc().microsecondsSinceEpoch,
+  );
   if (cmpTime != 0) return cmpTime;
 
   final cmpRescues = a.rescues.compareTo(b.rescues);
@@ -213,18 +207,22 @@ int leagueCoinReward({
   bool optedOut = false,
   bool active = true,
 }) {
-  if (isBot || optedOut || !active || rank < 1 || rank > Tuning.leagueCohortSize) {
+  if (isBot ||
+      optedOut ||
+      !active ||
+      rank < 1 ||
+      rank > Tuning.leagueCohortSize) {
     return 0;
   }
   final bucket = rank == 1
       ? 0
       : rank <= 3
-          ? 1
-          : rank <= 10
-              ? 2
-              : rank <= 40
-                  ? 3
-                  : 4;
+      ? 1
+      : rank <= 10
+      ? 2
+      : rank <= 40
+      ? 3
+      : 4;
   const table = <LeagueTier, List<int>>{
     LeagueTier.bronze: [150, 100, 75, 50, 25],
     LeagueTier.silver: [250, 175, 125, 75, 40],
@@ -315,7 +313,10 @@ abstract final class DisplayNameValidator {
   }
 
   static DisplayNameValidationResult validate(String raw) {
-    final trimmed = raw.replaceAll(_controlChars, '').trim().replaceAll(RegExp(r'\s+'), ' ');
+    final trimmed = raw
+        .replaceAll(_controlChars, '')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
     if (trimmed.isEmpty) {
       return const DisplayNameValidationResult(
         valid: false,
@@ -351,7 +352,10 @@ abstract final class DisplayNameValidator {
         reason: 'INVALID_CHARACTERS',
       );
     }
-    final compactLower = trimmed.toLowerCase().replaceAll(RegExp(r'[\s_\-]'), '');
+    final compactLower = trimmed.toLowerCase().replaceAll(
+      RegExp(r'[\s_\-]'),
+      '',
+    );
     for (final term in _blockedTerms) {
       if (compactLower.contains(term)) {
         return const DisplayNameValidationResult(

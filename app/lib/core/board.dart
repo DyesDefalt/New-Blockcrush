@@ -63,8 +63,8 @@ final class BoardModel {
   final Uint8List _colors;
 
   BoardModel()
-      : _occupied = BitMask64.zero,
-        _colors = Uint8List(Tuning.boardCells);
+    : _occupied = BitMask64.zero,
+      _colors = Uint8List(Tuning.boardCells);
 
   BoardModel._internal(this._occupied, this._colors);
 
@@ -111,7 +111,10 @@ final class BoardModel {
 
   /// Validates board bounds first, then checks bitmask non-overlap.
   bool canPlaceVariantAt(PieceVariant variant, int x, int y) {
-    if (x < 0 || y < 0 || x + variant.width > size || y + variant.height > size) {
+    if (x < 0 ||
+        y < 0 ||
+        x + variant.width > size ||
+        y + variant.height > size) {
       return false;
     }
     return canPlace(variant.maskAt(x, y));

@@ -20,11 +20,11 @@ final class TraySlot {
   PieceVariant get variant => piece.variants[variantIndex];
 
   TraySlot copyWith({bool? placed}) => TraySlot(
-        piece: piece,
-        variantIndex: variantIndex,
-        colorId: colorId,
-        placed: placed ?? this.placed,
-      );
+    piece: piece,
+    variantIndex: variantIndex,
+    colorId: colorId,
+    placed: placed ?? this.placed,
+  );
 }
 
 /// Output of generating a 3-slot tray.
@@ -80,7 +80,8 @@ abstract final class PieceGenerator {
       final piece = catalog[i];
       var w = interpolatedWeight(piece, score);
       if (applySoftPity && Tuning.softPityPieceIds.contains(piece.id)) {
-        w = (w * Tuning.softPityBoostNumerator) ~/
+        w =
+            (w * Tuning.softPityBoostNumerator) ~/
             Tuning.softPityBoostDenominator;
       }
       weights[i] = w;
@@ -98,7 +99,8 @@ abstract final class PieceGenerator {
     required int noClearStreak,
     required int consecutivePityCount,
   }) {
-    final applySoftPity = allowSoftPity &&
+    final applySoftPity =
+        allowSoftPity &&
         noClearStreak >= Tuning.softPityTriggerPlacements &&
         consecutivePityCount < Tuning.softPityMaxConsecutive;
 
@@ -119,7 +121,8 @@ abstract final class PieceGenerator {
         continue;
       }
 
-      final anyPlaceable = board.anyPlacementForVariant(s0.variant) ||
+      final anyPlaceable =
+          board.anyPlacementForVariant(s0.variant) ||
           board.anyPlacementForVariant(s1.variant) ||
           board.anyPlacementForVariant(s2.variant);
       if (!anyPlaceable) {
@@ -166,11 +169,7 @@ abstract final class PieceGenerator {
     final piece = PieceCatalog.all[chosenIndex];
     final variantIndex = rng.nextInt(piece.variants.length);
     final colorId = 1 + rng.nextInt(Tuning.colorCount);
-    return TraySlot(
-      piece: piece,
-      variantIndex: variantIndex,
-      colorId: colorId,
-    );
+    return TraySlot(piece: piece, variantIndex: variantIndex, colorId: colorId);
   }
 
   static TraySlot _findSmallestPlaceableSlot(
@@ -181,11 +180,7 @@ abstract final class PieceGenerator {
       for (var v = 0; v < piece.variants.length; v++) {
         if (board.anyPlacementForVariant(piece.variants[v])) {
           final colorId = 1 + rng.nextInt(Tuning.colorCount);
-          return TraySlot(
-            piece: piece,
-            variantIndex: v,
-            colorId: colorId,
-          );
+          return TraySlot(piece: piece, variantIndex: v, colorId: colorId);
         }
       }
     }

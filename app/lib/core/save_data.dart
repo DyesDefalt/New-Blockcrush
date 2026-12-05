@@ -65,16 +65,16 @@ final class SaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'version': version,
-        'player': player.toJson(),
-        'settings': settings.toJson(),
-        'entitlements': entitlements.toJson(),
-        'daily': daily.toJson(),
-        'stats': stats.toJson(),
-        'leaderboard': leaderboard.toJson(),
-        'flags': flags.toJson(),
-        'economy': economy.toJson(),
-      };
+    'version': version,
+    'player': player.toJson(),
+    'settings': settings.toJson(),
+    'entitlements': entitlements.toJson(),
+    'daily': daily.toJson(),
+    'stats': stats.toJson(),
+    'leaderboard': leaderboard.toJson(),
+    'flags': flags.toJson(),
+    'economy': economy.toJson(),
+  };
 
   factory SaveData.fromJson(Map<String, dynamic> json) =>
       SaveMigrator.migrate(json);
@@ -117,13 +117,13 @@ final class PlayerSaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'level': level,
-        'xp': xp,
-        'coins': coins,
-        'bestScore': bestScore,
-        'totalRuns': totalRuns,
-        'runsWithoutRescueStreak': runsWithoutRescueStreak,
-      };
+    'level': level,
+    'xp': xp,
+    'coins': coins,
+    'bestScore': bestScore,
+    'totalRuns': totalRuns,
+    'runsWithoutRescueStreak': runsWithoutRescueStreak,
+  };
 
   factory PlayerSaveData.fromJson(Map<String, dynamic> json) {
     return PlayerSaveData(
@@ -132,8 +132,10 @@ final class PlayerSaveData {
       coins: _clampMin(_asInt(json['coins'], 0), 0),
       bestScore: _clampMin(_asInt(json['bestScore'], 0), 0),
       totalRuns: _clampMin(_asInt(json['totalRuns'], 0), 0),
-      runsWithoutRescueStreak:
-          _clampMin(_asInt(json['runsWithoutRescueStreak'], 0), 0),
+      runsWithoutRescueStreak: _clampMin(
+        _asInt(json['runsWithoutRescueStreak'], 0),
+        0,
+      ),
     );
   }
 }
@@ -182,15 +184,15 @@ final class SettingsSaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'music': music,
-        'sfx': sfx,
-        'haptics': haptics,
-        'reducedMotion': reducedMotion,
-        'colorblind': colorblind,
-        'language': language,
-        'disableRewardedAds': disableRewardedAds,
-        'activeTheme': activeTheme,
-      };
+    'music': music,
+    'sfx': sfx,
+    'haptics': haptics,
+    'reducedMotion': reducedMotion,
+    'colorblind': colorblind,
+    'language': language,
+    'disableRewardedAds': disableRewardedAds,
+    'activeTheme': activeTheme,
+  };
 
   factory SettingsSaveData.fromJson(Map<String, dynamic> json) {
     final lang = _asString(json['language'], 'id');
@@ -237,19 +239,20 @@ final class EntitlementsSaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'removeAds': removeAds,
-        'themes': themes,
-        'badges': badges,
-        'particles': particles,
-      };
+    'removeAds': removeAds,
+    'themes': themes,
+    'badges': badges,
+    'particles': particles,
+  };
 
   factory EntitlementsSaveData.fromJson(Map<String, dynamic> json) {
     return EntitlementsSaveData(
       removeAds: _asBool(json['removeAds'], false),
       themes: _ensureFreeThemes(_asStringList(json['themes'])),
       badges: List<String>.unmodifiable(_asStringList(json['badges']).toSet()),
-      particles:
-          List<String>.unmodifiable(_asStringList(json['particles']).toSet()),
+      particles: List<String>.unmodifiable(
+        _asStringList(json['particles']).toSet(),
+      ),
     );
   }
 
@@ -309,23 +312,25 @@ final class DailySaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'lastClaimDate': lastClaimDate,
-        'loginDay': loginDay,
-        'streak': streak,
-        'graceTokens': graceTokens,
-        'graceTokenMonth': graceTokenMonth,
-        'lastChallengeDate': lastChallengeDate,
-        'lastChallengeScore': lastChallengeScore,
-        'lastChallengeSeedHex': lastChallengeSeedHex,
-      };
+    'lastClaimDate': lastClaimDate,
+    'loginDay': loginDay,
+    'streak': streak,
+    'graceTokens': graceTokens,
+    'graceTokenMonth': graceTokenMonth,
+    'lastChallengeDate': lastChallengeDate,
+    'lastChallengeScore': lastChallengeScore,
+    'lastChallengeSeedHex': lastChallengeSeedHex,
+  };
 
   factory DailySaveData.fromJson(Map<String, dynamic> json) {
     return DailySaveData(
       lastClaimDate: _asString(json['lastClaimDate'], ''),
       loginDay: _asInt(json['loginDay'], 0).clamp(0, 7),
       streak: _clampMin(_asInt(json['streak'], 0), 0),
-      graceTokens: _asInt(json['graceTokens'], Tuning.monthlyGraceTokens)
-          .clamp(0, Tuning.monthlyGraceTokens),
+      graceTokens: _asInt(
+        json['graceTokens'],
+        Tuning.monthlyGraceTokens,
+      ).clamp(0, Tuning.monthlyGraceTokens),
       graceTokenMonth: _asString(json['graceTokenMonth'], ''),
       lastChallengeDate: _asString(json['lastChallengeDate'], ''),
       lastChallengeScore: _clampMin(_asInt(json['lastChallengeScore'], 0), 0),
@@ -366,12 +371,12 @@ final class StatsSaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'linesTotal': linesTotal,
-        'perfectClears': perfectClears,
-        'bestCombo': bestCombo,
-        'bestStreak': bestStreak,
-        'rescuesTotal': rescuesTotal,
-      };
+    'linesTotal': linesTotal,
+    'perfectClears': perfectClears,
+    'bestCombo': bestCombo,
+    'bestStreak': bestStreak,
+    'rescuesTotal': rescuesTotal,
+  };
 
   factory StatsSaveData.fromJson(Map<String, dynamic> json) {
     return StatsSaveData(
@@ -416,12 +421,12 @@ final class LeaderboardSaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'displayName': displayName,
-        'optOut': optOut,
-        'lastSeasonId': lastSeasonId,
-        'lastRank': lastRank,
-        'tier': tier,
-      };
+    'displayName': displayName,
+    'optOut': optOut,
+    'lastSeasonId': lastSeasonId,
+    'lastRank': lastRank,
+    'tier': tier,
+  };
 
   factory LeaderboardSaveData.fromJson(Map<String, dynamic> json) {
     const validTiers = {'bronze', 'silver', 'gold', 'platinum', 'diamond'};
@@ -464,11 +469,11 @@ final class FlagsSaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'ftueComplete': ftueComplete,
-        'starterPackSeen': starterPackSeen,
-        'consentGranted': consentGranted,
-        'isChildAccount': isChildAccount,
-      };
+    'ftueComplete': ftueComplete,
+    'starterPackSeen': starterPackSeen,
+    'consentGranted': consentGranted,
+    'isChildAccount': isChildAccount,
+  };
 
   factory FlagsSaveData.fromJson(Map<String, dynamic> json) {
     return FlagsSaveData(
@@ -550,21 +555,21 @@ final class EconomySaveData {
   }
 
   Map<String, dynamic> toJson() => {
-        'dailyResetDate': dailyResetDate,
-        'rewardedToday': rewardedToday,
-        'dailyGiftsToday': dailyGiftsToday,
-        'interstitialsToday': interstitialsToday,
-        'lastInterstitialEpochMs': lastInterstitialEpochMs,
-        'lastRewardedEpochMs': lastRewardedEpochMs,
-        'lastPurchaseEpochMs': lastPurchaseEpochMs,
-        'claimedIds': claimedIds,
-        'unlockedAchievements': unlockedAchievements,
-        'missionDate': missionDate,
-        'missionProgress': missionProgress,
-        'claimedMissionIds': claimedMissionIds,
-        'themeTrialId': themeTrialId,
-        'themeTrialExpiresEpochMs': themeTrialExpiresEpochMs,
-      };
+    'dailyResetDate': dailyResetDate,
+    'rewardedToday': rewardedToday,
+    'dailyGiftsToday': dailyGiftsToday,
+    'interstitialsToday': interstitialsToday,
+    'lastInterstitialEpochMs': lastInterstitialEpochMs,
+    'lastRewardedEpochMs': lastRewardedEpochMs,
+    'lastPurchaseEpochMs': lastPurchaseEpochMs,
+    'claimedIds': claimedIds,
+    'unlockedAchievements': unlockedAchievements,
+    'missionDate': missionDate,
+    'missionProgress': missionProgress,
+    'claimedMissionIds': claimedMissionIds,
+    'themeTrialId': themeTrialId,
+    'themeTrialExpiresEpochMs': themeTrialExpiresEpochMs,
+  };
 
   factory EconomySaveData.fromJson(Map<String, dynamic> json) {
     final rawProgress = _asMap(json['missionProgress']);
@@ -577,12 +582,15 @@ final class EconomySaveData {
       rewardedToday: _clampMin(_asInt(json['rewardedToday'], 0), 0),
       dailyGiftsToday: _clampMin(_asInt(json['dailyGiftsToday'], 0), 0),
       interstitialsToday: _clampMin(_asInt(json['interstitialsToday'], 0), 0),
-      lastInterstitialEpochMs:
-          _clampMin(_asInt(json['lastInterstitialEpochMs'], 0), 0),
+      lastInterstitialEpochMs: _clampMin(
+        _asInt(json['lastInterstitialEpochMs'], 0),
+        0,
+      ),
       lastRewardedEpochMs: _clampMin(_asInt(json['lastRewardedEpochMs'], 0), 0),
       lastPurchaseEpochMs: _clampMin(_asInt(json['lastPurchaseEpochMs'], 0), 0),
-      claimedIds:
-          List<String>.unmodifiable(_asStringList(json['claimedIds']).toSet()),
+      claimedIds: List<String>.unmodifiable(
+        _asStringList(json['claimedIds']).toSet(),
+      ),
       unlockedAchievements: List<String>.unmodifiable(
         _asStringList(json['unlockedAchievements']).toSet(),
       ),
@@ -592,8 +600,10 @@ final class EconomySaveData {
         _asStringList(json['claimedMissionIds']).toSet(),
       ),
       themeTrialId: _asString(json['themeTrialId'], ''),
-      themeTrialExpiresEpochMs:
-          _clampMin(_asInt(json['themeTrialExpiresEpochMs'], 0), 0),
+      themeTrialExpiresEpochMs: _clampMin(
+        _asInt(json['themeTrialExpiresEpochMs'], 0),
+        0,
+      ),
     );
   }
 }
@@ -615,7 +625,8 @@ abstract final class SaveMigrator {
       'level': playerMap['level'] ?? raw['level'] ?? 1,
       'xp': playerMap['xp'] ?? raw['xp'] ?? 0,
       'coins': playerMap['coins'] ?? raw['coins'] ?? 0,
-      'bestScore': playerMap['bestScore'] ?? raw['bestScore'] ?? raw['highScore'] ?? 0,
+      'bestScore':
+          playerMap['bestScore'] ?? raw['bestScore'] ?? raw['highScore'] ?? 0,
       'totalRuns': playerMap['totalRuns'] ?? raw['totalRuns'] ?? 0,
       'runsWithoutRescueStreak': playerMap['runsWithoutRescueStreak'] ?? 0,
     };
@@ -624,7 +635,10 @@ abstract final class SaveMigrator {
     final entitlementsMap = _asMap(raw['entitlements']);
     final mergedEntitlements = <String, dynamic>{
       'removeAds': entitlementsMap['removeAds'] ?? raw['removeAds'] ?? false,
-      'themes': entitlementsMap['themes'] ?? raw['themes'] ?? const ['classic', 'monochrome'],
+      'themes':
+          entitlementsMap['themes'] ??
+          raw['themes'] ??
+          const ['classic', 'monochrome'],
       'badges': entitlementsMap['badges'] ?? const <String>[],
       'particles': entitlementsMap['particles'] ?? const <String>[],
     };
@@ -643,7 +657,9 @@ abstract final class SaveMigrator {
   }
 
   static SaveData _parseV1(Map<String, dynamic> raw) {
-    final entitlements = EntitlementsSaveData.fromJson(_asMap(raw['entitlements']));
+    final entitlements = EntitlementsSaveData.fromJson(
+      _asMap(raw['entitlements']),
+    );
     var settings = SettingsSaveData.fromJson(_asMap(raw['settings']));
     if (!entitlements.themes.contains(settings.activeTheme)) {
       settings = settings.copyWith(activeTheme: 'classic');
@@ -693,7 +709,10 @@ String _asString(Object? value, String fallback) {
 
 List<String> _asStringList(Object? value) {
   if (value is List) {
-    return [for (final item in value) if (item != null) item.toString()];
+    return [
+      for (final item in value)
+        if (item != null) item.toString(),
+    ];
   }
   return const [];
 }

@@ -62,39 +62,42 @@ void main() {
       expect(r5.isPerfectClear, isTrue);
     });
 
-    test('streak resets on 0 lines, caps at 3.0x, and clamps at maxSafeScore', () {
-      final zero = ScoreCalculator.calculate(
-        currentScore: 1200,
-        previousStreak: 8,
-        cellsCleared: 0,
-        linesCleared: 0,
-        boardEmptyAfter: false,
-      );
-      expect(zero.gain, 0);
-      expect(zero.newStreak, 0);
-      expect(zero.combo, 0);
-      expect(zero.newScore, 1200);
+    test(
+      'streak resets on 0 lines, caps at 3.0x, and clamps at maxSafeScore',
+      () {
+        final zero = ScoreCalculator.calculate(
+          currentScore: 1200,
+          previousStreak: 8,
+          cellsCleared: 0,
+          linesCleared: 0,
+          boardEmptyAfter: false,
+        );
+        expect(zero.gain, 0);
+        expect(zero.newStreak, 0);
+        expect(zero.combo, 0);
+        expect(zero.newScore, 1200);
 
-      // Streak 25 -> capped at 3.0x (30 tenths): 80 * 1.0 * 3.0 = 240
-      final capped = ScoreCalculator.calculate(
-        currentScore: 0,
-        previousStreak: 24,
-        cellsCleared: 8,
-        linesCleared: 1,
-        boardEmptyAfter: false,
-      );
-      expect(capped.gain, 240);
-      expect(capped.newStreak, 25);
+        // Streak 25 -> capped at 3.0x (30 tenths): 80 * 1.0 * 3.0 = 240
+        final capped = ScoreCalculator.calculate(
+          currentScore: 0,
+          previousStreak: 24,
+          cellsCleared: 8,
+          linesCleared: 1,
+          boardEmptyAfter: false,
+        );
+        expect(capped.gain, 240);
+        expect(capped.newStreak, 25);
 
-      final overflow = ScoreCalculator.calculate(
-        currentScore: Tuning.maxSafeScore - 10,
-        previousStreak: 0,
-        cellsCleared: 8,
-        linesCleared: 1,
-        boardEmptyAfter: false,
-      );
-      expect(overflow.newScore, Tuning.maxSafeScore);
-    });
+        final overflow = ScoreCalculator.calculate(
+          currentScore: Tuning.maxSafeScore - 10,
+          previousStreak: 0,
+          cellsCleared: 8,
+          linesCleared: 1,
+          boardEmptyAfter: false,
+        );
+        expect(overflow.newScore, Tuning.maxSafeScore);
+      },
+    );
   });
 
   group('PieceGenerator', () {
@@ -113,59 +116,70 @@ void main() {
       expect(PieceGenerator.interpolatedWeight(o3, 10000), 30000);
     });
 
-    test('soft pity boosts I2/I3/L3/O2 by exact 6/5 ratio and respects caps/Daily', () {
-      final normal = PieceGenerator.computeWeights(score: 0, applySoftPity: false);
-      final boosted = PieceGenerator.computeWeights(score: 0, applySoftPity: true);
+    test(
+      'soft pity boosts I2/I3/L3/O2 by exact 6/5 ratio and respects caps/Daily',
+      () {
+        final normal = PieceGenerator.computeWeights(
+          score: 0,
+          applySoftPity: false,
+        );
+        final boosted = PieceGenerator.computeWeights(
+          score: 0,
+          applySoftPity: true,
+        );
 
-      for (var i = 0; i < PieceCatalog.all.length; i++) {
-        final id = PieceCatalog.all[i].id;
-        if (Tuning.softPityPieceIds.contains(id)) {
-          expect(boosted[i], (normal[i] * 6) ~/ 5);
-        } else {
-          expect(boosted[i], normal[i]);
+        for (var i = 0; i < PieceCatalog.all.length; i++) {
+          final id = PieceCatalog.all[i].id;
+          if (Tuning.softPityPieceIds.contains(id)) {
+            expect(boosted[i], (normal[i] * 6) ~/ 5);
+          } else {
+            expect(boosted[i], normal[i]);
+          }
         }
-      }
 
-      final board = BoardModel();
-      final rng = DeterministicRng.fromHex('0102030405060708');
-      // Soft pity active in Classic when noClearStreak >= 4 && consecutivePityCount < 3
-      final resClassic = PieceGenerator.generateTray(
-        board: board,
-        score: 0,
-        rng: rng,
-        allowSoftPity: true,
-        noClearStreak: 4,
-        consecutivePityCount: 2,
-      );
-      expect(resClassic.usedSoftPity, isTrue);
+        final board = BoardModel();
+        final rng = DeterministicRng.fromHex('0102030405060708');
+        // Soft pity active in Classic when noClearStreak >= 4 && consecutivePityCount < 3
+        final resClassic = PieceGenerator.generateTray(
+          board: board,
+          score: 0,
+          rng: rng,
+          allowSoftPity: true,
+          noClearStreak: 4,
+          consecutivePityCount: 2,
+        );
+        expect(resClassic.usedSoftPity, isTrue);
 
-      // Blocked when consecutivePityCount == 3
-      final resCapped = PieceGenerator.generateTray(
-        board: board,
-        score: 0,
-        rng: rng,
-        allowSoftPity: true,
-        noClearStreak: 7,
-        consecutivePityCount: 3,
-      );
-      expect(resCapped.usedSoftPity, isFalse);
+        // Blocked when consecutivePityCount == 3
+        final resCapped = PieceGenerator.generateTray(
+          board: board,
+          score: 0,
+          rng: rng,
+          allowSoftPity: true,
+          noClearStreak: 7,
+          consecutivePityCount: 3,
+        );
+        expect(resCapped.usedSoftPity, isFalse);
 
-      // Disabled in Daily (allowSoftPity == false)
-      final resDaily = PieceGenerator.generateTray(
-        board: board,
-        score: 0,
-        rng: rng,
-        allowSoftPity: false,
-        noClearStreak: 10,
-        consecutivePityCount: 0,
-      );
-      expect(resDaily.usedSoftPity, isFalse);
-    });
+        // Disabled in Daily (allowSoftPity == false)
+        final resDaily = PieceGenerator.generateTray(
+          board: board,
+          score: 0,
+          rng: rng,
+          allowSoftPity: false,
+          noClearStreak: 10,
+          consecutivePityCount: 0,
+        );
+        expect(resDaily.usedSoftPity, isFalse);
+      },
+    );
 
     test('fallback guarantees placeable I1 on 63/64 full board', () {
       final i1 = PieceCatalog.byId('I1').variants[0];
       // Leave only (7, 7) empty (without filling any row/col? Place directly via fromState).
-      final fullExceptCorner = BitMask64.all.bitAnd(BitMask64.fromBit(63).bitNot());
+      final fullExceptCorner = BitMask64.all.bitAnd(
+        BitMask64.fromBit(63).bitNot(),
+      );
       final tightBoard = BoardModel.fromState(
         fullExceptCorner,
         List<int>.filled(64, 1),
@@ -210,11 +224,14 @@ void main() {
           consecutivePityCount: i % 4,
         );
 
-        final anyFit = res.slots.any((s) => board.anyPlacementForVariant(s.variant));
+        final anyFit = res.slots.any(
+          (s) => board.anyPlacementForVariant(s.variant),
+        );
         if (!anyFit) deadCount++;
 
         if (!res.usedFallback) {
-          final allSame = res.slots[0].piece.id == res.slots[1].piece.id &&
+          final allSame =
+              res.slots[0].piece.id == res.slots[1].piece.id &&
               res.slots[1].piece.id == res.slots[2].piece.id;
           if (allSame) tripleDupCount++;
         }

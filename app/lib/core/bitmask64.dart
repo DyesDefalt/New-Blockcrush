@@ -14,9 +14,7 @@ final class BitMask64 {
   final int hi;
 
   /// Creates an immutable 64-bit bitmask masking both halves to 32-bit unsigned.
-  const BitMask64(int lo, int hi)
-      : lo = lo & _mask32,
-        hi = hi & _mask32;
+  const BitMask64(int lo, int hi) : lo = lo & _mask32, hi = hi & _mask32;
 
   static const BitMask64 zero = BitMask64(0, 0);
   static const BitMask64 all = BitMask64(_mask32, _mask32);
@@ -74,11 +72,13 @@ final class BitMask64 {
     if (offset < 0 || offset + 8 > bytes.length) {
       throw RangeError('Need at least 8 bytes from offset $offset');
     }
-    final hiPart = ((bytes[offset] & 0xFF) << 24) |
+    final hiPart =
+        ((bytes[offset] & 0xFF) << 24) |
         ((bytes[offset + 1] & 0xFF) << 16) |
         ((bytes[offset + 2] & 0xFF) << 8) |
         (bytes[offset + 3] & 0xFF);
-    final loPart = ((bytes[offset + 4] & 0xFF) << 24) |
+    final loPart =
+        ((bytes[offset + 4] & 0xFF) << 24) |
         ((bytes[offset + 5] & 0xFF) << 16) |
         ((bytes[offset + 6] & 0xFF) << 8) |
         (bytes[offset + 7] & 0xFF);

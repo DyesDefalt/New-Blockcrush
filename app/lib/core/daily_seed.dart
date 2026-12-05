@@ -64,5 +64,4 @@ String utcPlus7DateString(DateTime utcNow) =>
 BitMask64 computeDailySeed(
   String dateYyyyMmDd, {
   String salt = Tuning.dailySalt,
-}) =>
-    DailySeed.computeDailySeed(dateYyyyMmDd, salt: salt);
+}) => DailySeed.computeDailySeed(dateYyyyMmDd, salt: salt);

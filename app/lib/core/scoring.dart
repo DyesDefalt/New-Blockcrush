@@ -58,8 +58,9 @@ abstract final class ScoreCalculator {
     final gain = scaled + (isPerfectClear ? Tuning.perfectClearBonus : 0);
 
     final rawNewScore = currentScore + gain;
-    final newScore =
-        rawNewScore > Tuning.maxSafeScore ? Tuning.maxSafeScore : rawNewScore;
+    final newScore = rawNewScore > Tuning.maxSafeScore
+        ? Tuning.maxSafeScore
+        : rawNewScore;
 
     return ScoreResult(
       gain: gain,

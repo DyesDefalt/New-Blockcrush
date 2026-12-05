@@ -1,30 +1,30 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kubosnap/main.dart';
+import 'package:kubosnap/services/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:kubosnap/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('KuboSnapApp boots cleanly with ServiceRegistry.fake()', (
+    WidgetTester tester,
+  ) async {
+    final ads = FakeAdService();
+    final services = ServiceRegistry.fake(ads: ads);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      KuboSnapApp(services: services, splashDuration: Duration.zero),
+    );
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // First launch routes to privacy-first ConsentScreen before Ad SDK init.
+    expect(find.byKey(const Key('consent_screen')), findsOneWidget);
+    expect(ads.initializeCalled, isFalse);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Granting consent initializes Ad SDK and advances to 3-step FTUE.
+    await tester.tap(find.byKey(const Key('consent_non_personalized_button')));
+    await tester.pumpAndSettle();
+
+    expect(ads.initializeCalled, isTrue);
+    expect(ads.nonPersonalizedOnly, isTrue);
+    expect(find.byKey(const Key('ftue_overlay')), findsOneWidget);
   });
 }

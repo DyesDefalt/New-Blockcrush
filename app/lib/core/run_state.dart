@@ -56,12 +56,12 @@ final class PlacementRecord {
   });
 
   Map<String, dynamic> toJson() => {
-        'trayIndex': trayIndex,
-        'pieceId': pieceId,
-        'variantIndex': variantIndex,
-        'x': x,
-        'y': y,
-      };
+    'trayIndex': trayIndex,
+    'pieceId': pieceId,
+    'variantIndex': variantIndex,
+    'x': x,
+    'y': y,
+  };
 
   factory PlacementRecord.fromJson(Map<String, dynamic> json) {
     return PlacementRecord(
@@ -97,14 +97,14 @@ final class ReplayLog {
   });
 
   Map<String, dynamic> toJson() => {
-        'seedHex': seedHex,
-        'mode': mode.wireName,
-        'placements': [for (final p in placements) p.toJson()],
-        'rescueAfterPlacementIndices': rescueAfterPlacementIndices,
-        'score': score,
-        'lines': linesCleared,
-        'rescues': rescuesUsed,
-      };
+    'seedHex': seedHex,
+    'mode': mode.wireName,
+    'placements': [for (final p in placements) p.toJson()],
+    'rescueAfterPlacementIndices': rescueAfterPlacementIndices,
+    'score': score,
+    'lines': linesCleared,
+    'rescues': rescuesUsed,
+  };
 
   factory ReplayLog.fromJson(Map<String, dynamic> json) {
     final rawPlacements = json['placements'] as List<dynamic>? ?? const [];
@@ -397,16 +397,10 @@ final class RunEngine {
   /// refills a guaranteed-placeable tray, and does NOT alter score.
   RescueOutcome applyRescue() {
     if (_phase != RunPhase.rescueOffer) {
-      return const RescueOutcome(
-        accepted: false,
-        reason: 'RESCUE_NOT_OFFERED',
-      );
+      return const RescueOutcome(accepted: false, reason: 'RESCUE_NOT_OFFERED');
     }
     if (!canOfferRescue) {
-      return const RescueOutcome(
-        accepted: false,
-        reason: 'RESCUE_INELIGIBLE',
-      );
+      return const RescueOutcome(accepted: false, reason: 'RESCUE_INELIGIBLE');
     }
 
     final rowsToClear = _board.findMostFilledRows(Tuning.rescueRowsToClear);
@@ -451,8 +445,9 @@ final class RunEngine {
       seedHex: _seed.toHex(),
       mode: _mode,
       placements: List<PlacementRecord>.unmodifiable(_placements),
-      rescueAfterPlacementIndices:
-          List<int>.unmodifiable(_rescueAfterPlacementIndices),
+      rescueAfterPlacementIndices: List<int>.unmodifiable(
+        _rescueAfterPlacementIndices,
+      ),
       score: _score,
       linesCleared: _linesCleared,
       rescuesUsed: _rescuesUsed,

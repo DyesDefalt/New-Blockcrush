@@ -72,54 +72,60 @@ void main() {
       expect(board.colorAt(0, 0), 0);
     });
 
-    test('clears row + col intersection counting intersection cell exactly once', () {
-      final board = BoardModel();
-      final i1 = PieceCatalog.byId('I1').variants[0];
-      // Fill row 2 and col 5 completely -> 8 + 8 - 1 = 15 unique cells.
-      for (var x = 0; x < 8; x++) {
-        board.place(i1, x, 2, 1);
-      }
-      for (var y = 0; y < 8; y++) {
-        if (y != 2) board.place(i1, 5, y, 2);
-      }
+    test(
+      'clears row + col intersection counting intersection cell exactly once',
+      () {
+        final board = BoardModel();
+        final i1 = PieceCatalog.byId('I1').variants[0];
+        // Fill row 2 and col 5 completely -> 8 + 8 - 1 = 15 unique cells.
+        for (var x = 0; x < 8; x++) {
+          board.place(i1, x, 2, 1);
+        }
+        for (var y = 0; y < 8; y++) {
+          if (y != 2) board.place(i1, 5, y, 2);
+        }
 
-      expect(board.occupiedCount, 15);
-      final res = board.clearFullLines();
-      expect(res.lineCount, 2);
-      expect(res.cellCount, 15);
-      expect(res.clearedRows, [2]);
-      expect(res.clearedCols, [5]);
-      expect(res.boardEmptyAfter, isTrue);
-      expect(board.isEmpty, isTrue);
+        expect(board.occupiedCount, 15);
+        final res = board.clearFullLines();
+        expect(res.lineCount, 2);
+        expect(res.cellCount, 15);
+        expect(res.clearedRows, [2]);
+        expect(res.clearedCols, [5]);
+        expect(res.boardEmptyAfter, isTrue);
+        expect(board.isEmpty, isTrue);
 
-      // Clear idempotency: clearing twice changes nothing.
-      final res2 = board.clearFullLines();
-      expect(res2.lineCount, 0);
-      expect(res2.cellCount, 0);
-      expect(board.isEmpty, isTrue);
-    });
+        // Clear idempotency: clearing twice changes nothing.
+        final res2 = board.clearFullLines();
+        expect(res2.lineCount, 0);
+        expect(res2.cellCount, 0);
+        expect(board.isEmpty, isTrue);
+      },
+    );
 
-    test('findMostFilledRows sorts descending with bottom-most tie-breaker', () {
-      final board = BoardModel();
-      final i1 = PieceCatalog.byId('I1').variants[0];
-      // Row 1: 4 cells; Row 4: 4 cells; Row 7: 4 cells; Row 2: 5 cells
-      for (var x = 0; x < 5; x++) {
-        board.place(i1, x, 2, 1);
-      }
-      for (var x = 0; x < 4; x++) {
-        board.place(i1, x, 1, 2);
-        board.place(i1, x, 4, 3);
-        board.place(i1, x, 7, 4);
-      }
+    test(
+      'findMostFilledRows sorts descending with bottom-most tie-breaker',
+      () {
+        final board = BoardModel();
+        final i1 = PieceCatalog.byId('I1').variants[0];
+        // Row 1: 4 cells; Row 4: 4 cells; Row 7: 4 cells; Row 2: 5 cells
+        for (var x = 0; x < 5; x++) {
+          board.place(i1, x, 2, 1);
+        }
+        for (var x = 0; x < 4; x++) {
+          board.place(i1, x, 1, 2);
+          board.place(i1, x, 4, 3);
+          board.place(i1, x, 7, 4);
+        }
 
-      // Highest is row 2 (5 cells), next tie of 4 cells -> row 7 (largest y) wins!
-      expect(board.findMostFilledRows(2), [2, 7]);
-      expect(board.findMostFilledRows(3), [2, 7, 4]);
+        // Highest is row 2 (5 cells), next tie of 4 cells -> row 7 (largest y) wins!
+        expect(board.findMostFilledRows(2), [2, 7]);
+        expect(board.findMostFilledRows(3), [2, 7, 4]);
 
-      final cleared = board.clearRows([2, 7]);
-      expect(cleared.length, 9);
-      expect(board.occupiedCount, 8); // rows 1 and 4 remain
-    });
+        final cleared = board.clearRows([2, 7]);
+        expect(cleared.length, 9);
+        expect(board.occupiedCount, 8); // rows 1 and 4 remain
+      },
+    );
 
     test('boardSummary reports accessibility metrics accurately', () {
       final board = BoardModel();
