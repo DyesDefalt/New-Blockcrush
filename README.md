@@ -61,13 +61,16 @@ Untuk model dengan guardrail tinggi, baca bagian **"Refusal Recovery"** di promp
 | D-003 | Offline-first; online hanya untuk iklan, IAP, daily sync | Mayoritas sesi kasual terjadi tanpa koneksi stabil | Accepted |
 | D-004 | Remove Ads sebagai non-consumable, rewarded ad tetap opsional | Etis dan sesuai ekspektasi pemain | Accepted |
 | D-005 | Tanpa energy system dan tanpa loot box | Menghindari dark pattern dan risiko kebijakan toko | Accepted |
-| D-006 | Nama "Blockcrush" berstatus working title | Ada game "Block Crush: Block Puzzle" di Play Store | Needs legal check |
-| D-007 | Engine utama Unity 6 LTS, alternatif Godot 4 | Ekosistem ads/IAP paling matang untuk Android | Proposed |
-| D-008 | Leaderboard: Weekly League cohort 50 + Daily + Friends | Kompetisi terasa personal, tidak menakutkan | Proposed |
-| D-009 | Skor liga = skor terbaik satu run, bukan akumulasi | Mengurangi grind, kasual tetap kompetitif | Proposed |
+| D-006 | Nama "Blockcrush" berstatus working title | Ada game "Block Crush: Block Puzzle" di Play Store | Superseded by D-014 |
+| D-007 | Engine utama Unity 6 LTS, alternatif Godot 4 | Ekosistem ads/IAP paling matang untuk Android | Superseded by D-013 |
+| D-008 | Leaderboard: Weekly League cohort 50 + Daily + Friends | Kompetisi terasa personal, tidak menakutkan | Accepted |
+| D-009 | Skor liga = skor terbaik satu run, bukan akumulasi | Mengurangi grind, kasual tetap kompetitif | Accepted |
 | D-010 | Pacer untuk cold start, **wajib berlabel** | Menjaga liga terasa hidup tanpa fake social proof | Accepted |
-| D-011 | Ranking divalidasi server, replay untuk top 10 | Mencegah cheat dan menjaga keadilan | Proposed |
+| D-011 | Ranking divalidasi server, replay untuk top 10 | Mencegah cheat dan menjaga keadilan | Accepted |
 | D-012 | Tanpa chat/DM; moderasi hanya display name | Menekan risiko moderasi dan keselamatan anak | Accepted |
+| D-013 | Engine MVP: **Flutter 3.50 + Flame 1.38** dengan pure-Dart core di `app/lib/core/` | Android/Web toolchain tersedia & teruji; menghindari keterbatasan 32-bit WebGL lewat `BitMask64` | Accepted |
+| D-014 | Brand Play Store: **KuboSnap** (`com.kubosnap.app`); salt Daily Challenge tetap `"blockcrush-v1:"` | Play Store search menemukan 8+ app "Block Crush" (termasuk `com.blockcrush.flutter`); "KuboSnap" 0 tabrakan & patuh R1 | Accepted |
+| D-015 | Resolusi konflik spec C3–C6 mengikuti `docs/01` sebagai sumber otoritatif | 21 bentuk `docs/01` §3.3 (termasuk 4–5 sel), 4 rotasi dedup, soft pity pra-sampling (Classic), dual streak + cap 12/hari | Accepted |
 
 ---
 
