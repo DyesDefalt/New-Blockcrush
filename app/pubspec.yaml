@@ -1,0 +1,40 @@
+name: kubosnap
+description: "KuboSnap — Original ethical 8x8 block puzzle for Android and Web."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  intl: any
+  flame: ^1.38.2
+  crypto: ^3.0.8
+  path_provider: ^2.1.6
+  audioplayers: ^6.8.1
+  google_mobile_ads: ^9.2.0
+  in_app_purchase: ^3.3.1
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
+  cloud_functions: ^7.1.0
+  firebase_analytics: ^13.1.0
+  firebase_remote_config: ^7.1.0
+  firebase_app_check: ^0.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true
+  assets:
+    - assets/audio/
