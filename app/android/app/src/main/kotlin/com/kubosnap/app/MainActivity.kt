@@ -1,4 +1,4 @@
-package com.kubosnap.kubosnap
+package com.kubosnap.app
 
 import io.flutter.embedding.android.FlutterActivity
 
