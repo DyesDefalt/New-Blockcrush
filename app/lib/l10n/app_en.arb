@@ -1,4 +1,618 @@
 {
   "@@locale": "en",
-  "appTitle": "KuboSnap"
+  "appTitle": "KuboSnap",
+  "@appTitle": {
+    "description": "Application brand name"
+  },
+  "appTagline": "Crisp 8x8 block puzzle",
+  "playClassic": "Play Classic",
+  "dailyChallenge": "Daily Challenge",
+  "practiceMode": "Practice Mode",
+  "league": "League",
+  "shop": "Shop",
+  "settings": "Settings",
+  "pause": "Pause",
+  "paused": "Paused",
+  "resume": "Resume",
+  "restart": "Restart",
+  "quit": "Quit",
+  "home": "Home",
+  "back": "Back",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "retry": "Retry",
+  "save": "Save",
+  "close": "Close",
+  "next": "Next",
+  "skip": "Skip",
+  "done": "Done",
+  "claim": "Claim",
+  "claimed": "Claimed",
+  "owned": "Owned",
+  "equipped": "Equipped",
+  "equip": "Equip",
+  "free": "Free",
+  "loading": "Loading...",
+  "missions": "Missions",
+  "achievements": "Achievements",
+
+  "scoreLabel": "Score",
+  "bestScoreLabel": "Best",
+  "bestScoreFull": "Best Score",
+  "comboBadge": "COMBO x{count}",
+  "@comboBadge": {
+    "description": "Multi-line clear combo badge",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "streakBadge": "STREAK {count}",
+  "@streakBadge": {
+    "description": "Consecutive clear streak badge",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "perfectClear": "PERFECT CLEAR!",
+  "coinsCount": "{count}",
+  "@coinsCount": {
+    "description": "Numeric coin balance label",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "coinsWithLabel": "{count} Coins",
+  "@coinsWithLabel": {
+    "description": "Coin count with unit",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "levelBadge": "Lv. {level}",
+  "@levelBadge": {
+    "description": "Player level badge",
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "linesClearedLabel": "Lines",
+  "xpGain": "+{xp} XP",
+  "@xpGain": {
+    "description": "Experience points gained",
+    "placeholders": {
+      "xp": {
+        "type": "int"
+      }
+    }
+  },
+  "levelUpTitle": "Level Up! Lv. {level}",
+  "@levelUpTitle": {
+    "description": "Level up banner",
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "coinsEarned": "+{coins} Coins",
+  "@coinsEarned": {
+    "description": "Coins earned summary",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+
+  "ftueStepLabel": "Step {current} of {total}",
+  "@ftueStepLabel": {
+    "description": "Onboarding step indicator",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ftueStep1Title": "Drag & Place",
+  "ftueStep1Body": "Drag blocks onto the board. Fill a row or column to clear it.",
+  "ftueStep2Title": "Try It Yourself",
+  "ftueStep2Body": "Try placing these 3 blocks to clear a line!",
+  "ftueStep2Success": "Great clear!",
+  "ftueStep3Title": "Combos & Streaks",
+  "ftueStep3Body": "Combo = multiple lines at once. Streak = consecutive clears!",
+  "ftueStartPlaying": "Start Playing",
+
+  "gameOverTitle": "Game Over",
+  "newBestBadge": "New Best!",
+  "rescueTitle": "Rescue Your Run?",
+  "rescueSubtitle": "Clear 2 fullest rows & keep your score",
+  "rescueWatchAd": "Watch Ad (~30s)",
+  "rescueUseCoins": "Use 250 Coins",
+  "rescueUseCoinsAmount": "Use {coins} Coins",
+  "@rescueUseCoinsAmount": {
+    "description": "Coin rescue button with dynamic coin cost",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "rescueNoThanks": "No Thanks / Finish Run",
+  "doubleCoinsButton": "Double Coins (+{coins})",
+  "@doubleCoinsButton": {
+    "description": "Optional rewarded ad double coins button",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "doubleCoinsAdLabel": "Watch Ad (~30s) for +{coins} Coins",
+  "@doubleCoinsAdLabel": {
+    "description": "Explicit rewarded ad disclosure for double coins",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "playAgain": "Play Again",
+  "finalScoreLabel": "Final Score",
+  "linesClearedCount": "{count} lines cleared",
+  "@linesClearedCount": {
+    "description": "Lines cleared summary on result screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maxComboLabel": "Max Combo",
+  "maxStreakLabel": "Max Streak",
+  "adUnavailable": "Ad not available right now.",
+  "dailyGiftButton": "Daily Gift (+{coins} Coins)",
+  "@dailyGiftButton": {
+    "description": "Optional rewarded daily gift button",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyGiftRemaining": "{remaining} of {total} left today",
+  "@dailyGiftRemaining": {
+    "description": "Remaining daily gift count",
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+
+  "dailyChallengeTitle": "Daily Challenge",
+  "dailyChallengeSubtitle": "Same board for every player today.",
+  "dailyResetsIn": "Resets in {time}",
+  "@dailyResetsIn": {
+    "description": "Countdown to next daily reset",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dailyScoredAttemptNotice": "1 Scored Attempt per day. Score 1,000+ to earn 100 coins (+50 in top 50%).",
+  "dailyAlreadyCompleted": "Already Completed Today",
+  "dailyStartScored": "Start Scored Attempt",
+  "dailyPracticeUnlimited": "Practice Unlimited",
+  "dailyPracticeNotice": "Practice runs do not count toward today's rank.",
+  "dailyStreakBadge": "{days}d",
+  "@dailyStreakBadge": {
+    "description": "Compact daily challenge streak badge",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyStreakLabel": "Daily Streak: {days} days",
+  "@dailyStreakLabel": {
+    "description": "Full daily streak label",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "graceTokenBadge": "{count} Grace Token",
+  "@graceTokenBadge": {
+    "description": "Monthly grace token counter",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "graceTokenInfo": "Protects 1 missed day each month. Free for everyone, never sold.",
+  "dailyLoginTitle": "Daily Login",
+  "dailyLoginDay": "Day {day}",
+  "@dailyLoginDay": {
+    "description": "Daily login cycle day label (1..7)",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyLoginClaim": "Claim +{coins} Coins",
+  "@dailyLoginClaim": {
+    "description": "Claim daily login reward button",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyTopPercentile": "Top {percent}%",
+  "@dailyTopPercentile": {
+    "description": "Daily challenge percentile rank",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+
+  "dailyMissionsTitle": "Daily Missions",
+  "missionProgress": "{current} / {target}",
+  "@missionProgress": {
+    "description": "Progress counter for a daily mission",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "missionClearLines": "Clear {target} lines",
+  "@missionClearLines": {
+    "description": "Daily mission: clear lines",
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "missionPlayRuns": "Play {target} runs",
+  "@missionPlayRuns": {
+    "description": "Daily mission: play runs",
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "missionReachCombo": "Reach a x{target} combo",
+  "@missionReachCombo": {
+    "description": "Daily mission: reach combo",
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "missionScoreInRun": "Score {target} in a single run",
+  "@missionScoreInRun": {
+    "description": "Daily mission: score in one run",
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "missionReachStreak": "Reach a {target}-clear streak",
+  "@missionReachStreak": {
+    "description": "Daily mission: reach clear streak",
+    "placeholders": {
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+
+  "achievementsTitle": "Achievements",
+  "achLines100Title": "Line Sweeper",
+  "achLines100Desc": "Clear 100 total lines.",
+  "achCombo4Title": "Quad Cascade",
+  "achCombo4Desc": "Clear 4 or more lines in a single placement.",
+  "achStreak10Title": "Unbroken Flow",
+  "achStreak10Desc": "Reach a 10-placement clear streak.",
+  "achPerfectClearTitle": "Clean Slate",
+  "achPerfectClearDesc": "Clear every cell on the board.",
+  "achScore10kTitle": "Ten Thousand Club",
+  "achScore10kDesc": "Reach a score of 10,000 in a single run.",
+  "achScore25kTitle": "Master Architect",
+  "achScore25kDesc": "Reach a score of 25,000 in a single run.",
+  "achDailyStreak7Title": "Weekly Regular",
+  "achDailyStreak7Desc": "Complete the Daily Challenge 7 days in a row.",
+  "achRuns50Title": "Dedicated Puzzler",
+  "achRuns50Desc": "Complete 50 runs.",
+  "achAllThemesTitle": "Style Collector",
+  "achAllThemesDesc": "Unlock all 4 board themes.",
+  "achScore5kNoRescueTitle": "Pure Precision",
+  "achScore5kNoRescueDesc": "Score 5,000+ in a single run without using Rescue.",
+
+  "leagueWeeklyTab": "Weekly League",
+  "leagueDailyTab": "Daily Rank",
+  "leagueFriendsTab": "Friends",
+  "leagueViewButton": "View League",
+  "tierBronze": "Bronze",
+  "tierSilver": "Silver",
+  "tierGold": "Gold",
+  "tierPlatinum": "Platinum",
+  "tierDiamond": "Diamond",
+  "leagueRankSummary": "Rank #{rank} / {total}",
+  "@leagueRankSummary": {
+    "description": "Player rank out of cohort total",
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "leagueYouLabel": "You",
+  "pacerBadgeLabel": "Pacer",
+  "@pacerBadgeLabel": {
+    "description": "Mandatory hard-coded bot badge label (always Pacer)"
+  },
+  "pacerDisclosureNote": "Pacers are labeled practice bots added when cohorts are small. They never win rewards and are replaced as real players join.",
+  "leagueHowRankingWorks": "How Ranking Works",
+  "leagueHowRankingBody": "Weekly League ranks your best single Classic run in a cohort of up to 50 players. Ties are broken by earliest submission, fewer rescues, and more lines cleared. Top 10 promote; bottom 10 demote (except Bronze).",
+  "leaguePromotionZone": "Promotion Zone (Top 10)",
+  "leagueSafeZone": "Safe Zone",
+  "leagueDemotionZone": "Demotion Zone (Bottom 10)",
+  "leagueOptOutTitle": "Hide Me from Public Leaderboards",
+  "leagueOptOutSubtitle": "You can still view standings, but your name and score stay private.",
+  "leagueEditDisplayName": "Edit Display Name",
+  "leagueDisplayNameHint": "Up to 14 characters (letters, numbers, spaces)",
+  "leagueDisplayNameUpdated": "Display name updated.",
+  "nameErrorEmpty": "Display name cannot be empty.",
+  "nameErrorTooLong": "Display name must be 14 characters or fewer.",
+  "nameErrorUrlBlocked": "Links and domains are not allowed in display names.",
+  "nameErrorPhoneBlocked": "Phone numbers are not allowed in display names.",
+  "nameErrorInvalidChars": "Use only letters, numbers, spaces, hyphens, or underscores.",
+  "nameErrorBlockedTerm": "That display name is not allowed. Please choose another.",
+  "leagueReportPlayer": "Report Player",
+  "leagueReportConfirm": "Submit Report",
+  "leagueReportSubmitted": "Report submitted. Thank you for helping keep KuboSnap fair.",
+  "reportReasonOffensiveName": "Offensive or inappropriate name",
+  "reportReasonSuspectedCheat": "Suspected unfair score",
+  "reportReasonImpersonation": "Impersonation or spam",
+  "leagueBlockPlayer": "Block Player",
+  "leagueBlockConfirm": "Hide {name} from your leaderboard view?",
+  "@leagueBlockConfirm": {
+    "description": "Confirmation prompt before blocking a player",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "leaguePlayerBlocked": "{name} has been hidden from your view.",
+  "@leaguePlayerBlocked": {
+    "description": "Snackbar after blocking a player",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "leagueEmptyNoRuns": "Play 1 Classic run to enter this week's league.",
+  "leagueEmptyCohortFilling": "League cohort is filling up. Check back soon.",
+  "leagueLoading": "Loading leaderboard...",
+  "leagueErrorLoad": "Could not load leaderboard. Please try again.",
+  "leagueOfflineLastUpdated": "Last updated: {time}",
+  "@leagueOfflineLastUpdated": {
+    "description": "Offline cache timestamp on leaderboard",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "leagueSeasonEnded": "A new season has started. View last week's results.",
+  "leagueMaintenanceNotice": "League is temporarily unavailable for maintenance. Core gameplay continues normally.",
+  "leagueFriendsEmptyNotice": "Friends leaderboard is opt-in and coming soon. No fake friends are ever shown.",
+  "leagueReplayPending": "Verifying",
+  "leagueEntryRowSemantics": "Rank {rank} of {total}, {name}, {score} points",
+  "@leagueEntryRowSemantics": {
+    "description": "Screen reader announcement for a leaderboard row",
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+
+  "shopTitle": "Shop",
+  "shopSectionFeatured": "Featured",
+  "shopSectionCoins": "Coin Packs",
+  "shopSectionThemes": "Board Themes",
+  "shopRemoveAdsTitle": "Remove Ads",
+  "shopRemoveAdsSubtitle": "Removes forced interstitial and banner ads. Rewarded ads remain optional.",
+  "skuRemoveAdsTitle": "Remove Ads",
+  "skuRemoveAdsDesc": "Removes forced interstitial and banner ads. Rewarded ads remain optional.",
+  "skuRemoveAdsBundleTitle": "Remove Ads Bundle",
+  "skuRemoveAdsBundleDesc": "Remove forced ads + 1,000 Coins + Sunset Theme.",
+  "skuCoins500Title": "500 Coins",
+  "skuCoins500Desc": "Starter coin pouch for cosmetic themes and rescues.",
+  "skuCoins1500Title": "1,650 Coins (+10%)",
+  "skuCoins1500Desc": "1,500 Coins plus 150 bonus coins.",
+  "skuCoins4000Title": "5,000 Coins (+25%)",
+  "skuCoins4000Desc": "4,000 Coins plus 1,000 bonus coins.",
+  "skuThemeSunsetTitle": "Sunset Theme",
+  "skuThemeSunsetDesc": "Warm twilight board palette. Also unlockable for 2,500 Coins.",
+  "skuThemeNeonTitle": "Neon Theme",
+  "skuThemeNeonDesc": "Crisp luminous dark-slate palette. Also unlockable for 2,500 Coins.",
+  "skuThemeBundleTitle": "Theme Bundle",
+  "skuThemeBundleDesc": "Unlocks both Sunset and Neon cosmetic themes.",
+  "skuStarterPackTitle": "Starter Pack",
+  "skuStarterPackDesc": "One-time pack: 800 Coins + Sunset Theme.",
+  "themeClassicTitle": "Classic",
+  "themeMonochromeTitle": "Monochrome",
+  "themeSunsetTitle": "Sunset",
+  "themeNeonTitle": "Neon",
+  "shopFreeAccessibilityThemesNote": "Classic and Monochrome themes are always free for every player.",
+  "shopUnlockWithCoins": "Unlock ({coins} Coins)",
+  "@shopUnlockWithCoins": {
+    "description": "Button to unlock a theme with in-game coins",
+    "placeholders": {
+      "coins": {
+        "type": "int"
+      }
+    }
+  },
+  "shopConfirmPurchaseTitle": "Confirm Purchase",
+  "shopConfirmPurchaseBody": "Buy {item} for {price}?",
+  "@shopConfirmPurchaseBody": {
+    "description": "Explicit purchase confirmation dialog body",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "shopPendingPurchaseNotice": "Purchase is pending confirmation. Items unlock automatically once Google Play confirms payment.",
+  "shopRestorePurchases": "Restore Purchases",
+  "shopRestoreSuccess": "Purchases restored.",
+  "shopInsufficientCoins": "Insufficient coins. Earn more from runs, daily challenges, and missions.",
+  "shopPurchaseSuccess": "Unlocked {item}!",
+  "@shopPurchaseSuccess": {
+    "description": "Purchase completion confirmation",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "shopPurchaseFailed": "Purchase could not be completed. No charge was applied.",
+
+  "settingsTitle": "Settings",
+  "settingsSectionAudio": "Audio & Haptics",
+  "settingsSectionAccessibility": "Accessibility",
+  "settingsSectionAds": "Ad Preferences",
+  "settingsSectionLanguage": "Language",
+  "settingsSectionPrivacy": "Privacy & Legal",
+  "settingMusic": "Music",
+  "settingSfx": "Sound Effects",
+  "settingHaptics": "Haptics",
+  "settingReducedMotion": "Reduced Motion",
+  "settingReducedMotionDesc": "Disables screen shake, burst particles, and slow-motion effects.",
+  "settingColorblindMode": "Colorblind Mode",
+  "colorblindOff": "Off",
+  "colorblindSymbols": "Symbols",
+  "colorblindHighContrast": "High Contrast",
+  "settingDisableRewardedAds": "Disable Optional Rewarded Ads",
+  "settingDisableRewardedAdsDesc": "Available after purchasing Remove Ads. Hides optional rewarded ad buttons.",
+  "settingLanguage": "Language",
+  "languageIndonesian": "Bahasa Indonesia",
+  "languageEnglish": "English",
+  "quickA11yTitle": "Quick Accessibility",
+  "quickA11yButtonLabel": "Accessibility options",
+  "settingManageAdConsent": "Manage Ad Consent",
+  "settingPrivacyPolicy": "Privacy Policy",
+  "settingTermsOfService": "Terms of Service",
+  "settingDeleteMyData": "Delete My Data",
+  "deleteDataConfirmTitle": "Delete Your Data?",
+  "deleteDataConfirmBody": "This deletes your local save and requests removal of your anonymous leaderboard profile. This action cannot be undone.",
+  "deleteDataConfirmButton": "Delete Permanently",
+  "deleteDataSuccess": "Your data deletion request has been processed.",
+  "consentTitle": "Your Privacy Choices",
+  "consentBody": "KuboSnap uses optional ads to stay free. Choose personalized or non-personalized ads below. You can change this anytime in Settings.",
+  "consentAcceptPersonalized": "Allow Personalized Ads",
+  "consentUseNonPersonalized": "Use Non-Personalized Ads",
+
+  "semanticsBoardSummary": "{emptyCount} empty cells, {occupiedCount} filled, fullest row has {fullest} blocks",
+  "@semanticsBoardSummary": {
+    "description": "Screen reader textual summary of the 8x8 board",
+    "placeholders": {
+      "emptyCount": {
+        "type": "int"
+      },
+      "occupiedCount": {
+        "type": "int"
+      },
+      "fullest": {
+        "type": "int"
+      }
+    }
+  },
+  "semanticsTrayPiece": "Tray slot {slot}: {shapeName} block, {cells} cells",
+  "@semanticsTrayPiece": {
+    "description": "Screen reader description of a piece in the tray",
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      },
+      "shapeName": {
+        "type": "String"
+      },
+      "cells": {
+        "type": "int"
+      }
+    }
+  },
+  "semanticsTraySlotEmpty": "Tray slot {slot}: empty",
+  "@semanticsTraySlotEmpty": {
+    "description": "Screen reader description of an empty tray slot",
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "semanticsScoreSummary": "Score {score}, best {best}",
+  "@semanticsScoreSummary": {
+    "description": "Screen reader description of current and best score",
+    "placeholders": {
+      "score": {
+        "type": "int"
+      },
+      "best": {
+        "type": "int"
+      }
+    }
+  }
 }
