@@ -1,0 +1,1155 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "classic_standard",
+      "expectValid": true,
+      "expectedReason": null,
+      "expectedReplayHash": "5c975b13f796db2212896cddf7c60d48d7ca3b751f388c8e5376b229df29ffd4",
+      "replay": {
+        "seedHex": "123456789abcdef0",
+        "mode": "classic",
+        "placements": [
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "T4",
+            "variantIndex": 0,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L5",
+            "variantIndex": 1,
+            "x": 4,
+            "y": 1
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "T5",
+            "variantIndex": 0,
+            "x": 5,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 1
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 7,
+            "y": 1
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 2
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 1
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 3
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 4
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L5",
+            "variantIndex": 3,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 3,
+            "y": 1
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 5
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L4",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 5
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 1
+          }
+        ],
+        "rescueAfterPlacementIndices": [],
+        "score": 496,
+        "lines": 6,
+        "rescues": 0
+      }
+    },
+    {
+      "name": "daily_scored_2026_12_05",
+      "expectValid": true,
+      "expectedReason": null,
+      "expectedReplayHash": "46dda7b85d79c6a6ca7638b8506d440d2f7f1014eeda855f5f5dc80987f299b7",
+      "replay": {
+        "seedHex": "d2e59af1597dae20",
+        "mode": "daily_scored",
+        "placements": [
+          {
+            "trayIndex": 1,
+            "pieceId": "I1",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "T4",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L5",
+            "variantIndex": 3,
+            "x": 4,
+            "y": 6
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L4",
+            "variantIndex": 3,
+            "x": 4,
+            "y": 5
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L4",
+            "variantIndex": 1,
+            "x": 3,
+            "y": 5
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "R23",
+            "variantIndex": 1,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "V5",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 6
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "T4",
+            "variantIndex": 3,
+            "x": 0,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 2,
+            "y": 3
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 5
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 5
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L5",
+            "variantIndex": 2,
+            "x": 1,
+            "y": 4
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 3,
+            "y": 6
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L4",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "T5",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 1
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "R23",
+            "variantIndex": 1,
+            "x": 6,
+            "y": 2
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "T4",
+            "variantIndex": 2,
+            "x": 1,
+            "y": 6
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "T4",
+            "variantIndex": 0,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "V5",
+            "variantIndex": 1,
+            "x": 2,
+            "y": 2
+          }
+        ],
+        "rescueAfterPlacementIndices": [],
+        "score": 592,
+        "lines": 7,
+        "rescues": 0
+      }
+    },
+    {
+      "name": "classic_with_rescue",
+      "expectValid": true,
+      "expectedReason": null,
+      "expectedReplayHash": "c575508274c9d6b5cf9896df5a597eb7f101fe84f8c5e3f4edbd55228cee42f7",
+      "replay": {
+        "seedHex": "00009e3e9e3779b1",
+        "mode": "classic",
+        "placements": [
+          {
+            "trayIndex": 0,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "Z4",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "U5",
+            "variantIndex": 3,
+            "x": 3,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 5,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 5,
+            "y": 2
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "U5",
+            "variantIndex": 3,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "V5",
+            "variantIndex": 3,
+            "x": 5,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 1
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 4
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 1,
+            "y": 6
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "R23",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 6
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 5
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 6
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 1
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "T5",
+            "variantIndex": 3,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 3,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L5",
+            "variantIndex": 2,
+            "x": 4,
+            "y": 4
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 3,
+            "y": 5
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I4",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 1
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L4",
+            "variantIndex": 2,
+            "x": 6,
+            "y": 3
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 2,
+            "y": 3
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "U5",
+            "variantIndex": 2,
+            "x": 0,
+            "y": 1
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "J4",
+            "variantIndex": 2,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "W5",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 5
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L4",
+            "variantIndex": 2,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 6
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "J4",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I5",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 6
+          }
+        ],
+        "rescueAfterPlacementIndices": [
+          31
+        ],
+        "score": 728,
+        "lines": 9,
+        "rescues": 1
+      }
+    },
+    {
+      "name": "classic_multi_combo",
+      "expectValid": true,
+      "expectedReason": null,
+      "expectedReplayHash": "1ab4158d125fa1ff88cfc53d5a0caae220f6d183af91b1f53142353e0e64a36c",
+      "replay": {
+        "seedHex": "beef0001cafe0001",
+        "mode": "classic",
+        "placements": [
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "T4",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 1
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I5",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L4",
+            "variantIndex": 2,
+            "x": 6,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 4
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 6
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 3,
+            "x": 2,
+            "y": 5
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "V5",
+            "variantIndex": 3,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "T5",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 2
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "V5",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 4
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 7,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 2
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "J4",
+            "variantIndex": 3,
+            "x": 3,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "J4",
+            "variantIndex": 1,
+            "x": 1,
+            "y": 6
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L5",
+            "variantIndex": 3,
+            "x": 4,
+            "y": 5
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 5
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I1",
+            "variantIndex": 0,
+            "x": 7,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 3,
+            "y": 3
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "P5",
+            "variantIndex": 0,
+            "x": 5,
+            "y": 4
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I1",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 3
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 3
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "R23",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "J4",
+            "variantIndex": 1,
+            "x": 4,
+            "y": 6
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "T5",
+            "variantIndex": 1,
+            "x": 4,
+            "y": 2
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "R23",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 5
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I1",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 1
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L4",
+            "variantIndex": 2,
+            "x": 3,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I4",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 1
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "Z4",
+            "variantIndex": 0,
+            "x": 5,
+            "y": 6
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 4
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "S4",
+            "variantIndex": 1,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 5
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I4",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 4
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "J4",
+            "variantIndex": 2,
+            "x": 3,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "R23",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "R23",
+            "variantIndex": 1,
+            "x": 3,
+            "y": 1
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 1,
+            "y": 3
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 1,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "Z4",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L3",
+            "variantIndex": 1,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L5",
+            "variantIndex": 3,
+            "x": 2,
+            "y": 3
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L4",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 6
+          }
+        ],
+        "rescueAfterPlacementIndices": [],
+        "score": 1896,
+        "lines": 22,
+        "rescues": 0
+      }
+    },
+    {
+      "name": "classic_perfect_clear",
+      "expectValid": true,
+      "expectedReason": null,
+      "expectedReplayHash": "4b14302e1e719f9c1586b477e0008b83fa771b40c4c5d2751bbf81529530ce75",
+      "replay": {
+        "seedHex": "00b2002c00a1002c",
+        "mode": "classic",
+        "placements": [
+          {
+            "trayIndex": 0,
+            "pieceId": "I4",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I4",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 0
+          }
+        ],
+        "rescueAfterPlacementIndices": [],
+        "score": 380,
+        "lines": 1,
+        "rescues": 0
+      }
+    },
+    {
+      "name": "tampered_score_mismatch",
+      "expectValid": false,
+      "expectedReason": "SCORE_MISMATCH",
+      "expectedReplayHash": "5c975b13f796db2212896cddf7c60d48d7ca3b751f388c8e5376b229df29ffd4",
+      "replay": {
+        "seedHex": "123456789abcdef0",
+        "mode": "classic",
+        "placements": [
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "T4",
+            "variantIndex": 0,
+            "x": 2,
+            "y": 0
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L5",
+            "variantIndex": 1,
+            "x": 4,
+            "y": 1
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "T5",
+            "variantIndex": 0,
+            "x": 5,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 1
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 7,
+            "y": 1
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 2
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 2
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 1
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 3
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 4
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L5",
+            "variantIndex": 3,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 3,
+            "y": 1
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 5
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "L4",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 5
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 6,
+            "y": 1
+          }
+        ],
+        "rescueAfterPlacementIndices": [],
+        "score": 5496,
+        "lines": 6,
+        "rescues": 0
+      }
+    },
+    {
+      "name": "tampered_illegal_placement",
+      "expectValid": false,
+      "expectedReason": "ILLEGAL_PLACEMENT",
+      "expectedReplayHash": "93e3584ebcb8e5bf497c03cbbf4636a9ed7e55ed7fc0d61fa6edb10131b07b72",
+      "replay": {
+        "seedHex": "123456789abcdef0",
+        "mode": "classic",
+        "placements": [
+          {
+            "trayIndex": 1,
+            "pieceId": "I3",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L3",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "rescueAfterPlacementIndices": [],
+        "score": 0,
+        "lines": 0,
+        "rescues": 0
+      }
+    }
+  ]
+}
