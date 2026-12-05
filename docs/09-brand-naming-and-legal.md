@@ -307,3 +307,63 @@ Jika kita merasa ditiru:
 8. Apakah display name boleh dikustomisasi bebas, atau hanya preset + nomor?
 9. Berapa lama data leaderboard disimpan dan bagaimana proses hapusnya?
 10. Apakah perlu DPA dengan Firebase/AdMob untuk pengguna EU?
+
+---
+
+## 14. Log Provenance Aset & Audit Lisensi Paket (MVP)
+
+**Keputusan Merek & Paket Final (`D-014`):**  
+Untuk menghilangkan risiko konflik merek dari working title awal (lihat Bagian 1–2 di atas), rilis MVP menggunakan identitas merek orisinal **`KuboSnap`** dengan package ID unik **`com.kubosnap.app`**. Seluruh metadata toko, privasi, ketentuan layanan, ikon, dan audio diproduksi secara orisinal untuk `KuboSnap` (lihat [`14-store-readiness.md`](14-store-readiness.md), [`privacy-policy.md`](privacy-policy.md), dan [`terms-of-service.md`](terms-of-service.md)).
+
+### 14.1 Log Provenance Aset Orisinal (100% Own IP)
+
+Seluruh aset audio dan identitas visual MVP dibuat secara prosedural menggunakan skrip Python internal tanpa sampel pihak ketiga, tanpa stok komersial yang membatasi redistribusi, dan tanpa model generatif AI berisiko hak cipta.
+
+| Aset / Kelompok Aset | Skrip Sumber | Metode Pembuatan | Lisensi & Kepemilikan | Tanggal Audit | Catatan Kepatuhan |
+|---|---|---|---|---|---|
+| **Audio SFX & Musik Prosedural** (`app/assets/audio/*.wav`) | `tools/generate_audio.py` | Sintesis gelombang prosedural murni (Python standard library: `math`, `wave`, `struct`) — envelope ADSR, harmonik, dan perkusi sintetis orisinal untuk pickup, snap, invalid, line clear 1–4, combo, perfect clear, game over, UI tap, coin, reward, serta dual-layer BGM (`bgm_base.wav`, `bgm_combo.wav`). | **100% Own IP** (karya orisinal internal; bebas klaim royalti pihak ketiga) | 2026-12-05 | Zero sampel eksternal; zero audio AI; siap penggunaan komersial lintas platform. |
+| **Ikon Aplikasi, Adaptive Layers & Aset Merek Geometris** (`app/android/app/src/main/res/mipmap-*/ic_launcher.png`, ikon web, ikon toko `512×512`, feature graphic `1024×500`) | `tools/generate_brand_assets.py` | Rendering karya geometris prosedural (kubus faceted orisinal `KuboSnap` dengan palet kontras tinggi dan simbol geometris ramah buta warna). | **100% Own IP** (karya orisinal internal) | 2026-12-05 | Zero aset stok/ripped; zero model gambar AI; tidak menyerupai ikon kompetitor. |
+| **Tipografi UI** | Sistem Android (`Roboto`) & Flutter Material default | Font bawaan OS / Flutter SDK. | Lisensi OS / Apache-2.0 (Roboto) | 2026-12-05 | Tidak meredistribusikan file font pihak ketiga tanpa lisensi. |
+
+### 14.2 Audit Lisensi Paket Flutter / Dart (`app/pubspec.yaml` & `app/pubspec.lock`)
+
+Seluruh dependensi langsung dan versi terkunci (`app/pubspec.lock`) telah diaudit lisensinya:
+
+| Paket | Versi Terkunci (`pubspec.lock`) | Scope | Lisensi | Kompatibel Komersial |
+|---|---|---|---|---|
+| `flame` | `1.38.2` | Runtime | **MIT** | Ya |
+| `crypto` | `3.0.8` | Runtime | **BSD-3-Clause** | Ya |
+| `path_provider` | `2.1.6` | Runtime | **BSD-3-Clause** | Ya |
+| `intl` | `0.20.3` | Runtime | **BSD-3-Clause** | Ya |
+| `flutter_localizations` | Flutter SDK (`3.50.0`) | Runtime | **BSD-3-Clause** | Ya |
+| `audioplayers` | `6.8.1` | Runtime | **MIT** | Ya |
+| `google_mobile_ads` | `9.2.0` | Runtime (`!kIsWeb`) | **Apache-2.0** | Ya |
+| `in_app_purchase` | `3.3.1` | Runtime (`!kIsWeb`) | **BSD-3-Clause** | Ya |
+| `firebase_core` | `5.2.0` | Runtime | **BSD-3-Clause** | Ya |
+| `firebase_auth` | `7.1.0` | Runtime | **BSD-3-Clause** | Ya |
+| `cloud_firestore` | `7.2.0` | Runtime | **BSD-3-Clause** | Ya |
+| `cloud_functions` | `7.1.0` | Runtime | **BSD-3-Clause** | Ya |
+| `firebase_analytics` | `13.1.0` | Runtime | **BSD-3-Clause** | Ya |
+| `firebase_remote_config` | `7.1.0` | Runtime | **BSD-3-Clause** | Ya |
+| `firebase_app_check` | `0.5.2` | Runtime | **BSD-3-Clause** | Ya |
+| `material_ui` | `1.12.0` | Runtime | **BSD-3-Clause** | Ya |
+| `cupertino_icons` | `1.0.9` | Runtime | **MIT** | Ya |
+| `flutter_lints` | `6.0.0` | Dev only | **BSD-3-Clause** | Ya |
+
+### 14.3 Audit Lisensi Paket Backend Cloud Functions (`backend/functions/package.json`)
+
+| Paket | Versi (`package.json`) | Scope | Lisensi | Kompatibel Komersial |
+|---|---|---|---|---|
+| `firebase-functions` | `^7.4.0` (`7.4.0`) | Runtime (Server) | **MIT** | Ya |
+| `firebase-admin` | `^14.5.1` (`14.5.1`) | Runtime (Server) | **Apache-2.0** | Ya |
+| `typescript` | `^5.8.3` | Dev / Build only | **Apache-2.0** | Ya |
+| `vitest` | `^3.1.4` | Dev / Test only | **MIT** | Ya |
+| `@firebase/rules-unit-testing` | `^6.0.0` | Dev / Test only | **Apache-2.0** | Ya |
+| `@types/node` | `^22.15.0` | Dev / Types only | **MIT** | Ya |
+
+### 14.4 Kesimpulan Audit Copyleft (Zero GPL / AGPL)
+
+- **Hasil Pemindaian:** **0 dependensi berlisensi GPL, LGPL, atau AGPL** pada seluruh paket Flutter/Dart (diverifikasi terhadap `app/pubspec.lock` dan file `LICENSE` di pub cache lokal) serta paket backend Node.js/TypeScript (`backend/functions/package.json`).
+- **Tipe Lisensi Aktif:** 100% permisif (**MIT**, **BSD-3-Clause**, dan **Apache-2.0**), sepenuhnya kompatibel untuk distribusi komersial di Google Play dan Web.
+- **Kewajiban Atribusi:** Pemberitahuan hak cipta dan teks lisensi open-source dipertahankan di dalam aplikasi melalui halaman lisensi standar Flutter (`showLicensePage` / `LicenseRegistry` pada menu **Settings → Open Source Licenses**).
+
