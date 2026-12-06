@@ -230,17 +230,17 @@ Legend: **Likelihood / Impact:** `Low` | `Medium` | `High` · **Status:** `PASS`
 
 ### MEDIUM Findings (Should Fix Before Production)
 
-#### RT-11 — Residual Legacy `"blockcrush"` Strings in Daily Salt, Comments, Repo Root & Web Boilerplate (R1 / S2 Hygiene)
-- **Severity:** **Medium**
-- **Evidence:**
+#### RT-11 — Residual Legacy `"blockcrush"` Strings in Daily Salt, Comments, Repo Root & Web Boilerplate (R1 / S2 Hygiene) — **RESOLVED (`D-016`)**
+- **Severity:** **Medium** *(Historical Wave 4 Finding — **RESOLVED in `D-016`**)*
+- **Historical Wave 4 Evidence (Pre-Fix):**
   - `app/lib/core/tuning.dart:11` (`static const String dailySalt = 'blockcrush-v1:';`), `backend/functions/src/replayValidator.ts:7` (`export const DAILY_SALT = 'blockcrush-v1:';`), and `app/lib/services/remote_config_service.dart:44` (`dailySeedSalt: 'blockcrush-v1'`).
   - `firestore.rules:7`: `// KuboSnap (New-Blockcrush) — Cloud Firestore Security Rules`.
-  - Repository root contains `./Blockcrush.zip` and leftover `./firestore-debug.log`.
-  - `app/web/index.html:21,38,44` and `app/web/manifest.json:2,3,8` still contain Flutter starter text (`"A new Flutter project."`, lowercase `"kubosnap"`).
-- **Harm:** Violates R1/S2 hygiene (*zero competitor/colliding marks in code or metadata*); changing `dailySalt` after launch would break deterministic Daily Challenge parity across versions, so it must be changed **before** v1.0.0 ships.
-- **Concrete Fix:** Rename `dailySalt` / `DAILY_SALT` / `RemoteConfigKeys.defaults[dailySeedSalt]` to `'kubosnap-v1:'` and regenerate `shared/golden_replays.json` in lockstep; scrub `firestore.rules:7` comment; remove `Blockcrush.zip` and `firestore-debug.log` from release branches; update `app/web/index.html` and `app/web/manifest.json` with proper `KuboSnap` metadata. *(Note: keeping `'blockcrush'` inside `DisplayNameValidator._blockedTerms` at `leaderboard_models.dart:303` as a defensive anti-impersonation token is harmless.)*
+  - Repository root contains `./Blockcrush.zip` (legacy source archive preserved per Phase 0.2 instruction) and leftover `./firestore-debug.log`.
+  - `app/web/index.html:21,38,44` and `app/web/manifest.json:2,3,8` previously contained Flutter starter text (`"A new Flutter project."`, lowercase `"kubosnap"`).
+- **Harm:** Violates R1/S2 hygiene (*zero competitor/colliding marks in code or metadata*); changing `dailySalt` after launch would break deterministic Daily Challenge parity across versions, so it had to be changed **before** v1.0.0 ships.
+- **Resolution Applied (`D-016`):** Migrated `dailySalt` / `DAILY_SALT` / `RemoteConfigKeys.defaults[dailySeedSalt]` in lockstep to `'kubosnap-v1:'` / `'kubosnap-v1'`, regenerated `shared/golden_replays.json` with identical Dart & TypeScript verification, cleaned `app/lib/core/leaderboard_models.dart`, `firestore.rules`, `app/web/index.html`, `app/web/manifest.json`, and all documentation (`README.md`, `docs/01`–`docs/14`) to **`KuboSnap` (`com.kubosnap.app`)**, and generated the full studio KuboSnap brand asset suite. Only the root legacy archive `Blockcrush.zip` is preserved per Phase 0.2 instruction.
 - **Owner:** Tech Lead + Brand/Release.
-- **Residual Risk:** Low (formal DJKI/USPTO/EUIPO trademark search for `KuboSnap` remains an external legal action).
+- **Residual Risk:** Low (formal DJKI/USPTO/EUIPO trademark registration for `KuboSnap` remains an external Gate B legal action).
 
 #### RT-12 — Offline Queue Silently Drops Runs on Partial Flush Failure & Blocked Player List Is Lost on Restart
 - **Severity:** **Medium**
@@ -361,7 +361,8 @@ Legend: **Likelihood / Impact:** `Low` | `Medium` | `High` · **Status:** `PASS`
 7. **`RT-07` (High) — RESOLVED:** CI passes all 3 `ADMOB_*_UNIT_ID` `--dart-define` secrets + `-PrequireReleaseConfig=true`; Gradle enables R8 (`isMinifyEnabled = true`, `isShrinkResources = true` + `proguard-rules.pro`) and rejects test App IDs / missing keystores when `-PrequireReleaseConfig=true` is set.
 8. **`RT-08` (High) — RESOLVED:** `submitRun` validates replays synchronously across all ranks (`#11+` included) before mutating entries, preserving earlier valid personal bests on cheat rejection; `finalizeSeasonCohort` applies `enforcePacerTopCaps` identically to `getLeaderboard` and stores claimable rewards consumed by `claimPendingSeasonRewards`.
 9. **`RT-09` & `RT-10` (High) — RESOLVED:** Full scrollable Privacy Policy & Terms of Service summaries + HTTPS URLs, `showLicensePage`, and About/Support ID added to Settings; persisted `sessionCount` feeds `evaluateInterstitial`; `RemoteConfigKeys.leaderboardEnabled` enforced live.
-10. **`RT-12`–`RT-17` & Accessibility (`C1`–`C2`, `H1`–`H4`, `M1`–`M4`) — RESOLVED:** Fixed `flushOfflineQueue`, persisted `blockedUids` & bounded `offlineQueue` (20), added leetspeak normalization to `DisplayNameValidator` & `moderation.ts`, wrapped `_DailyRankTab` & Daily standings in `LeagueFailClosedGuard`, added `test:rules` emulator CI job, localized canvas popups (`gameComboLabel`, `gameStreakLabel`, `gamePerfectClearPopup`, `gameRescueCountdown`), switched drag updates to `event.canvasEndPosition`, eliminated `saveLayer` in `FloatingTextPool`, cached game-over `ColorFilter`, added tap & keyboard cursor gameplay (`C1`), modal `ExcludeSemantics`/`BlockSemantics`/`FocusScope` + engine pause (`C2`), invalid ghost crosshatch & Promotion/Safe/Demotion badges (`H1`), 21 localized shape descriptions + dedicated live region (`H2`), WCAG grid/ghost/bronze contrast (`H3`), and automated `meetsGuideline` tests across 12 screens in `en` & `id`. *(Intentional compatibility note for `RT-11`: `dailySalt` `'blockcrush-v1:'` is retained per Phase 2.6 spec & golden vectors; `app/web/index.html` & `manifest.json` branding updated.)*
+10. **`RT-12`–`RT-17` & Accessibility (`C1`–`C2`, `H1`–`H4`, `M1`–`M4`) — RESOLVED:** Fixed `flushOfflineQueue`, persisted `blockedUids` & bounded `offlineQueue` (20), added leetspeak normalization to `DisplayNameValidator` & `moderation.ts`, wrapped `_DailyRankTab` & Daily standings in `LeagueFailClosedGuard`, added `test:rules` emulator CI job, localized canvas popups (`gameComboLabel`, `gameStreakLabel`, `gamePerfectClearPopup`, `gameRescueCountdown`), switched drag updates to `event.canvasEndPosition`, eliminated `saveLayer` in `FloatingTextPool`, cached game-over `ColorFilter`, added tap & keyboard cursor gameplay (`C1`), modal `ExcludeSemantics`/`BlockSemantics`/`FocusScope` + engine pause (`C2`), invalid ghost crosshatch & Promotion/Safe/Demotion badges (`H1`), 21 localized shape descriptions + dedicated live region (`H2`), WCAG grid/ghost/bronze contrast (`H3`), and automated `meetsGuideline` tests across 12 screens in `en` & `id`.
+11. **`RT-11` (Medium) — RESOLVED (`D-016`):** Daily Challenge seed salt migrated in lockstep to `'kubosnap-v1:'` across Dart core (`app/lib/core/tuning.dart`), Remote Config defaults (`app/lib/services/remote_config_service.dart`), and TypeScript backend (`backend/functions/src/replayValidator.ts`); `shared/golden_replays.json` regenerated and verified across Dart & TypeScript; legacy string scrubbed from `app/lib/core/leaderboard_models.dart`, `firestore.rules`, `app/web/index.html`, `app/web/manifest.json`, and all documentation (`README.md`, `docs/01`–`docs/14`); full studio KuboSnap brand asset suite packaged in `docs/assets/`, Android adaptive icons, native `#0D1526` splash, Web PWA, and in-app UI. Only the root legacy archive `Blockcrush.zip` is preserved per Phase 0.2 instruction.
 
 ### Gate B — External Deployment, Signing, Legal & Play Console Blockers (Non-Code — Remaining Before Public Release)
 1. **Firebase Production Provisioning:** Configure `FIREBASE_TOKEN` / GCP project, deploy `firestore.rules`, `firestore.indexes.json`, and Cloud Functions (`asia-southeast2`), upload `google-services.json` via CI secret, and enable Play Integrity in Firebase App Check.
@@ -373,7 +374,7 @@ Legend: **Likelihood / Impact:** `Low` | `Medium` | `High` · **Status:** `PASS`
 
 ---
 
-## 6. Post-Audit Remediation & Re-Verification Summary (Wave 4.5)
+## 6. Post-Audit Remediation & Re-Verification Summary (Wave 4.5 & `D-016`)
 
 | Verification Command / Check | Result After Fixes | Scope Covered |
 |---|---|---|
@@ -381,8 +382,8 @@ Legend: **Likelihood / Impact:** `Low` | `Medium` | `High` · **Status:** `PASS`
 | `flutter analyze` | **PASS** (`No issues found!`) | Full `app/` Flutter/Dart codebase |
 | `flutter test --coverage --reporter compact` | **PASS** (`108/108` passed; `73.25%` total, `89.24%` `lib/core`, `93.26%` `lib/game`) | Core determinism/property, services, security/wire contracts, Flame engine, UI, EN+ID `1.5x` @ `320dp`, `meetsGuideline` a11y |
 | `npm run build && npm test` (`backend/functions`) | **PASS** (`5` files, `36/36` Vitest tests passed) | IAP fail-closed verification, erasure, replay parity, moderation/leetspeak, pacer caps, transactions, season rollover/claim |
-| `firebase emulators:exec --only firestore --project kubosnap-rules-test "npm --prefix backend/functions run test:rules"` | **PASS** (`4/4` live Firestore Emulator tests passed) | Auth-only public reads, zero direct client writes, admin collection lockdown |
-| Chrome DevTools Web Release Walkthrough (`http://localhost:8765`, `390x844`) | **PASS** (`0` console errors; screenshots verified) | Age Gate -> Equal Consent -> FTUE -> Home -> Game -> League (visible `Pacer` + `Promosi` badges) -> Shop -> Settings |
-| Web & Android Release Builds (`flutter build web --release`, `apk --debug`, `appbundle --release`) | **PASS** (`main.dart.js` `3.6M`, `app-debug.apk` `174M`, `app-release.aab` `68.8MB` / `66M`, `unzip -tq` clean) | Portrait lock, `minSdk 26`, `targetSdk 35`, `com.kubosnap.app`, R8 shrinking enabled (`gradle.properties` `-Xmx3072m`) |
-| Security & IP Hygiene Scan (`rg`) | **PASS** (`0` secret leaks, `0` `"Block Blast"` / `"Block Crush"` hits, `0` `package:flutter` in `lib/core`) | Entire `app/` + `backend/functions/src/` |
+| `firebase emulators:exec --only firestore --project kubosnap-rules-test "npm --prefix backend/functions run test:rules"` | **PASS** (`4/4` live Firestore Emulator tests passed + explicit `iap_receipts/{tokenHash}` lockdown verified) | Auth-only public reads, zero direct client writes, admin collection lockdown |
+| Chrome DevTools Web Release Walkthrough (`390x844`) | **PASS** (`0` console errors; screenshots & `[200]` KuboSnap logo/icon loads verified) | Age Gate -> Equal Consent -> FTUE -> Home (with KuboSnap emblem) -> Game -> League (visible `Pacer` + `Promosi` badges) -> Shop -> Settings |
+| Web & Android Release Builds (`flutter build web --release`, `apk --debug`, `appbundle --release`) | **PASS** (`main.dart.js` `3.7M`, `app-debug.apk` `203M`, `app-release.aab` `69.5MB` / `67M`, `unzip -tq` clean) | Portrait lock, `minSdk 26`, `targetSdk 35`, `com.kubosnap.app`, adaptive icons + dark splash + R8 shrinking (`gradle.properties` `-Xmx3072m`) |
+| Security & IP Hygiene Scan (`rg`) | **PASS** (`0` secret leaks, `0` `"Block Blast"` / `"Block Crush"` hits, `0` active legacy brand/salt hits post-`D-016`, `0` `package:flutter` in `lib/core`) | Entire `app/`, `backend/functions/src/`, `firestore.rules`, `shared/`, `README.md`, `docs/` |
 

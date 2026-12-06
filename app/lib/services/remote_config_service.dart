@@ -41,7 +41,7 @@ abstract final class RemoteConfigKeys {
     bannerMenuEnabled: true,
     interstitialEnabled: true,
     minSupportedVersion: '1.0.0',
-    dailySeedSalt: 'blockcrush-v1',
+    dailySeedSalt: 'kubosnap-v1',
     leaderboardEnabled: true,
     pacerMode: 'cold_start',
     pacerMaxRatio: Tuning.pacerMaxRatio,

@@ -1,6 +1,7 @@
-# Blockcrush — Game Design Document (GDD)
+# KuboSnap — Game Design Document (GDD)
 
-Versi: 0.1 (pra-produksi)  
+Versi: 0.2 (diselaraskan dengan `D-014` / `D-016`)  
+Brand / Package: **KuboSnap** (`com.kubosnap.app`)  
 Status: draft untuk divalidasi lewat prototipe dan playtest  
 Dokumen terkait: [`02-monetization-and-economy.md`](02-monetization-and-economy.md), [`05-safety-guardrails.md`](05-safety-guardrails.md), [`06-technical-spec.md`](06-technical-spec.md)
 
@@ -146,7 +147,7 @@ Tujuan: cukup sulit untuk menantang, tetapi tidak pernah memberi tray yang musta
 - Tidak boleh mengurangi peluang blok yang dibutuhkan hanya untuk memicu rescue berbayar.
 - Tidak boleh mengubah RNG berdasarkan status pembayaran pemain.
 
-**Daily Challenge.** Seed = `SHA256("blockcrush-v1:" + YYYY-MM-DD)` (UTC+7). Semua pemain mendapat urutan tray yang sama. Tidak ada soft pity yang bergantung pada performa; hanya aturan placeable yang sama. Simpan seed dan urutan penempatan untuk replay/verifikasi.
+**Daily Challenge.** Seed = `SHA256("kubosnap-v1:" + YYYY-MM-DD)` (UTC+7). Semua pemain mendapat urutan tray yang sama. Tidak ada soft pity yang bergantung pada performa; hanya aturan placeable yang sama. Simpan seed dan urutan penempatan untuk replay/verifikasi.
 
 ### 3.5 Scoring
 
@@ -424,4 +425,4 @@ Setiap event wajib punya: `session_id`, `run_id`, `app_version`, `platform`, `lo
 6. Apakah hadiah liga perlu badge musiman atau cukup koin? (Mulai koin + badge.)
 7. Apakah rescue 250 koin terlalu murah atau mahal? (Uji dengan ekonomi.)
 8. Apakah perlu akun/login? (Rekomendasi: tidak untuk MVP; cloud save opsional lewat Play Games.)
-9. Nama "Blockcrush" perlu diganti? (Lihat `docs/09`.)
+9. ~~Nama working title awal perlu diganti?~~ **Terselesaikan (`D-014` / `D-016`):** Nama merek resmi yang disetujui adalah **KuboSnap** (`com.kubosnap.app`). Lihat [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md).

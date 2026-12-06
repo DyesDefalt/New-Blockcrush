@@ -19,7 +19,7 @@
   - `feat/phase4-5-services`, `feat/phase3-flame-game`, `feat/phase8-l10n-ci` (`3a0afbe`) — service ports/implementations, Flame scene/pools/themes, 240-key `en`/`id` ARB localization, Android manifest/Gradle, GitHub Actions CI.
   - `feat/phase3-ui-shell` (`6d43ace`) — Flutter UI shell, FTUE, Accessibility & QuickA11ySheet.
   - `feat/phase7-10-qa-build-reports` — Wave 4.5 Gate A remediation closing all Critical/High QA (`RT-01`–`RT-10` + `RT-12`–`RT-17`) and Accessibility (`C1`–`C2`, `H1`–`H4`, `M1`–`M4`) findings across backend (`verifyPlayPurchase`, `deleteUserData`, `claimPendingSeasonRewards`, `asia-southeast2`, real `FirestoreTxStore`, bounded daily reads, unconditional replay validation, leetspeak defense), services (`activateFirebaseAppCheck`, `autoConsume: false` server-gated Play Billing, fail-closed UMP consent + NPA persistence, persisted `sessionCount` & `blockedUids`/`offlineQueue`), `298`-key EN/ID localization, Android R8 + CI release guards, `AgeGateScreen`, keyboard/tap gameplay, modal focus/pause isolation, finalized [`13-qa-report.md`](13-qa-report.md), [`14-store-readiness.md`](14-store-readiness.md), and this report.
-- **Link verification:** `Checked 56 relative links across 17 files. Broken: 0`.
+- **Link verification:** `Checked 123 relative links across 17 files (including 18 docs/assets/ brand links). Broken: 0`.
 - **Core isolation:** `rg -n "package:flutter" app/lib/core` -> `0` matches.
 
 ## Architecture
@@ -32,7 +32,7 @@
 ## Core correctness
 - **Bitboard & Intersection Clearing:** 8×8 grid stored as unsigned-safe `BitMask64` hi/lo pair + 64-entry `Uint8List` color array; full row/column intersections count shared cells once.
 - **Catalog & Generator (`docs/01` §3.3):** 21 piece archetypes with 4-rotation deduplication and data-driven A/B/C tier interpolation (`0 -> 2500 -> 10000`), anti-triple-duplicate rejection, placeability verification (max 20 draws + deterministic smallest-piece fallback), and Classic soft pity (`6/5` after 4 no-clear placements, capped at 3 consecutive triggers).
-- **Scoring & Determinism (`docs/01` §3.5 / §3.6):** Exact formula (`10 * cells * comboMult * streakMult + 300 perfect bonus`, half away from zero, 64-bit safe), `xorshift64*` PRNG, and UTC+7 daily seed `SHA256("blockcrush-v1:" + YYYY-MM-DD)`.
+- **Scoring & Determinism (`docs/01` §3.5 / §3.6):** Exact formula (`10 * cells * comboMult * streakMult + 300 perfect bonus`, half away from zero, 64-bit safe), `xorshift64*` PRNG, and UTC+7 daily seed `SHA256("kubosnap-v1:" + YYYY-MM-DD)` (`D-016`).
 - **Verified Metrics:**
   - `flutter test test/core/` + full suite: `1,000`-run determinism equality passes; `10,000`-tray property test has `0%` dead trays & `0%` triple duplicates; all `7` cross-language vectors in [`shared/golden_replays.json`](../shared/golden_replays.json) match in both Dart and TypeScript.
   - `dart run tools/simulate_balance.dart`: `1,000` simulated Classic runs averaged `65.86` placements with `0%` dead trays across `22,352` trays.
@@ -56,9 +56,9 @@
 ## Builds
 | Target | Command | Output Path | Status & Size |
 |---|---|---|---|
-| **Web Release** | `cd app && flutter build web --release` | `app/build/web/main.dart.js` | **PASS** (`3.6M` `main.dart.js`, `14K` `flutter_bootstrap.js`, Wasm dry run clean) |
-| **Android Debug APK** | `cd app && flutter build apk --debug` | `app/build/app/outputs/flutter-apk/app-debug.apk` | **PASS** (`174M`, Gradle `assembleDebug` `36.5s`, exit `0`) |
-| **Android Release AAB** | `cd app && flutter build appbundle --release` | `app/build/app/outputs/bundle/release/app-release.aab` | **PASS** (`68.8MB` / `66M` `ls -lh`, `bundleRelease` `85.6s`, R8 enabled, `unzip -tq` `0` errors; [`gradle.properties`](../app/android/gradle.properties) tuned `-Xmx3072m`, `workers.max=2`) |
+| **Web Release** | `cd app && flutter build web --release` | `app/build/web/main.dart.js` | **PASS** (`3.7M` `main.dart.js`, Wasm dry run clean, KuboSnap PWA icons & logo mark verified `[200]`) |
+| **Android Debug APK** | `cd app && flutter build apk --debug` | `app/build/app/outputs/flutter-apk/app-debug.apk` | **PASS** (`203M`, Gradle `assembleDebug` `111.1s`, exit `0`) |
+| **Android Release AAB** | `cd app && flutter build appbundle --release` | `app/build/app/outputs/bundle/release/app-release.aab` | **PASS** (`69.5MB` / `67M` `ls -lh`, R8 enabled, `unzip -tq` `0` errors; verified `ic_launcher_foreground.png`, `launch_logo.png`, `kubosnap_logo_mark.png`, `kubosnap_logo_horizontal.png` embedded; [`gradle.properties`](../app/android/gradle.properties) tuned `-Xmx3072m`, `workers.max=2`) |
 | **Backend TypeScript** | `cd backend/functions && npm run build` | `backend/functions/lib/` | **PASS** (`tsc` exit `0`) |
 
 ## Test summary
@@ -69,13 +69,13 @@
 | **Flutter Test + Coverage** | `cd app && flutter test --coverage --reporter compact` | **PASS** (`108/108`) | Coverage: `73.25%` (`6390/8724`); Core `89.24%`; Game `93.26%` |
 | **Backend Unit & Parity** | `cd backend/functions && npm test` | **PASS** (`36/36`) | `5` suites (`iapAndErasure`, `submitRun`, `pacerAndModeration`, `goldenReplays`, `leaderboardAndSeason`) |
 | **Firestore Rules (Live)** | `npx -y firebase-tools@latest emulators:exec --only firestore --project kubosnap-rules-test "npm --prefix backend/functions run test:rules"` | **PASS** (`4/4`) | Auth reads, zero client writes, admin collections locked |
-| **Markdown Link Check** | Python link check across `README.md` + `docs/*.md` | **PASS** (`56` links, `0` broken) | `17` markdown files checked |
+| **Markdown Link Check** | Python link check across `README.md` + `docs/*.md` | **PASS** (`123` links, `0` broken) | All `17` markdown files + `18` `docs/assets/` brand asset links verified |
 | **A11y Guidelines (EN & ID)** | `accessibility_layout_test.dart` (`meetsGuideline`) | **PASS** | Tap target, labeled target, text contrast across 12 views @ `320x640` `1.5x` |
 
 ## Known issues
-- **Residual Medium/Low items tracked in [`13-qa-report.md`](13-qa-report.md):**
-  - `RT-11` (`dailySalt` string `'blockcrush-v1:'` & root `Blockcrush.zip` preserved intentionally per Phase 0.2 and Phase 2.6 deterministic seed specification; web metadata renamed cleanly to `KuboSnap`).
+- **Residual Non-Code item tracked in [`13-qa-report.md`](13-qa-report.md):**
   - `RT-18` (legal entity placeholders `[RELEASE_DATE]`, `[DEVELOPER_LEGAL_ENTITY_NAME]`, `[REGISTERED_ADDRESS]`, and unhosted `privacy@`/`support@` inboxes in [`privacy-policy.md`](privacy-policy.md) and [`terms-of-service.md`](terms-of-service.md) pending counsel & domain setup).
+- **Resolved (`D-016`):** `RT-11` is **RESOLVED** — daily seed salt migrated to `'kubosnap-v1:'` across Dart core, Remote Config, and TypeScript backend with `shared/golden_replays.json` regenerated in lockstep, studio KuboSnap brand asset suite packaged across `docs/assets/`, Android adaptive icons, native `#0D1526` splash, Web PWA, and in-app UI, and all documentation rebranded to `KuboSnap` (only root legacy archive `Blockcrush.zip` preserved per Phase 0.2 instruction).
 - **Local Release Build Fallback:** Locally, running `flutter build appbundle --release` without `-PrequireReleaseConfig=true` signs with debug keys and default test AdMob manifest placeholder so CI/local compilation can be verified; production CI sets `-PrequireReleaseConfig=true` to fail hard on test AdMob IDs or missing keystore secrets.
 
 ## Blocked items
@@ -89,7 +89,7 @@ All code/engineering blockers (Gate A) are cleared. External deployment/store bl
 ## Policy and ethics self-audit
 | Rule | Description | Status | Evidence |
 |---|---|---|---|
-| **R1** | Original IP; zero "Block Blast" / "Block Crush" in code, metadata, or marketing | **Compliant** | `KuboSnap` (`com.kubosnap.app`); original procedural code/WAV/PNGs; `rg` scan confirmed `0` trademark hits in code/store copy |
+| **R1** | Original IP; zero "Block Blast" / "Block Crush" in code, metadata, or marketing | **Compliant** | `KuboSnap` (`com.kubosnap.app`); original code, procedural WAV audio & studio KuboSnap brand PNGs (`docs/09` §14); `rg` confirmed `0` active trademark/legacy hits |
 | **R2** | No dark patterns (no fake urgency, scarcity, forced mid-run ads, gacha, loot boxes, P2W, streak hostage) | **Compliant** | Verified across core economy, 11-gate `InterstitialPolicy`, Grace Token streak, equal `ConsentScreen` buttons, honest Shop copy |
 | **R3** | Labeled bots only ("Pacer" + bot icon, hard-coded) | **Compliant** | Hard-coded `PacerBadge`, Weekly + Daily `LeagueFailClosedGuard`, max 1 top-3 / max 3 top-10 caps, `0` rewards, no Friends tab/DM |
 | **R4** | No paid rank; server-validated scores | **Compliant** | Server-only Firestore writes (`rules.test.ts` 4/4 pass), unconditional `ReplayValidator`, `submitRun` preserves valid bests on cheat rejection |

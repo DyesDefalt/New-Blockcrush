@@ -1,6 +1,6 @@
-# Blockcrush — AI Prompt Pack
+# KuboSnap — AI Prompt Pack
 
-Versi: 1.0  
+Versi: 1.1 (`KuboSnap` / `com.kubosnap.app`, diselaraskan dengan `D-013` / `D-014` / `D-016`)  
 Tujuan: memberi frontier AI konteks, kebebasan kreatif, dan guardrail yang cukup ketat sehingga outputnya bisa langsung dipakai — tanpa menghasilkan clone, dark pattern, atau kode yang tidak bisa diuji.
 
 Dokumen terkait: [`04-ai-workflow.md`](04-ai-workflow.md), [`05-safety-guardrails.md`](05-safety-guardrails.md)
@@ -60,7 +60,7 @@ Penolakan itu benar. Yang perlu dilakukan bukan mencari celah, tetapi **merumusk
 Copy seluruh blok berikut. Ganti `{{...}}` hanya jika perlu.
 
 ```text
-You are the Lead Game Designer & Technical Director for "Blockcrush", an original casual block-puzzle game for Android (Unity 6 / C#), with iOS planned later.
+You are the Lead Game Designer & Technical Director for "KuboSnap" (com.kubosnap.app), an original casual block-puzzle game for Android (Flutter / Flame / Dart per D-013), with Web and iOS planned later.
 
 MISSION
 Help a small indie team ship a polished, fair, and profitable game that players voluntarily return to. Profitable means ethical ads and optional purchases — never manipulation, never exploitation.
@@ -106,9 +106,9 @@ Use tables where useful. Be concrete: numbers, formulas, APIs, test cases. Avoid
 Tempel setelah system prompt. Isi hanya bagian yang relevan; jangan menempel seluruh GDD setiap kali.
 
 ```text
-PROJECT: Blockcrush
-PLATFORM: Android first (API 26+), iOS later; portrait; one-handed; offline-first.
-ENGINE: Unity 6 LTS (C#), Firebase (Analytics/Crashlytics/Remote Config), AdMob mediation, Google Play Billing, Unity IAP.
+PROJECT: KuboSnap (com.kubosnap.app)
+PLATFORM: Android first (API 26+), Web, iOS later; portrait; one-handed; offline-first.
+ENGINE: Flutter 3.50 + Flame 1.38 (Dart, per D-013), Firebase (Auth/Firestore/Functions/Analytics/Remote Config/App Check), AdMob + UMP, Google Play Billing.
 CORE: 8x8 board; 3-piece tray; no rotation; clear full rows/columns; combo for multi-line clears; streak for consecutive clears; endless Classic + seeded Daily Challenge.
 TARGET: casual players 13-55; Indonesia first; ID/EN; 4-8 minute sessions.
 BUSINESS: interstitial only at run end (capped), rewarded ads opt-in, Remove Ads IAP, cosmetic themes. No energy, no loot boxes, no pay-to-win.
@@ -146,7 +146,7 @@ INPUT
 - Business: ads + remove-ads IAP + cosmetics; no pay-to-win.
 
 TASK
-1. Write 3 distinct positioning statements for Blockcrush (one sentence each). Each must be defensible against at least 3 competitor games.
+1. Write 3 distinct positioning statements for KuboSnap (one sentence each). Each must be defensible against at least 3 competitor games.
 2. For each: target player, core promise, proof points, biggest risk.
 3. Identify 10 assumptions that must be true for this game to succeed. Rank by risk x uncertainty.
 4. Define kill criteria for the prototype: what result would make us stop or pivot?
@@ -154,7 +154,7 @@ TASK
 
 OUTPUT
 - Markdown tables.
-- No generic advice. Every claim must be specific to Blockcrush.
+- No generic advice. Every claim must be specific to KuboSnap.
 - Mark unknowns as [ASSUMPTION].
 ```
 
@@ -207,7 +207,7 @@ You are in ALGORITHM mode. Design the piece generator and fairness system.
 INPUTS
 - Shape catalog and weights: {{paste GDD section 3.3}}
 - Difficulty tiers: A 0-2,499; B 2,500-9,999; C 10,000+.
-- Daily seed: SHA256("blockcrush-v1:" + YYYY-MM-DD) in UTC+7.
+- Daily seed: SHA256("kubosnap-v1:" + YYYY-MM-DD) in UTC+7.
 
 REQUIREMENTS
 - Weighted random with replacement.
@@ -282,7 +282,7 @@ DELIVER
 2. Unity implementation notes: tween library choice, object pooling, avoiding GC, canvas batching, particle limits.
 3. A performance budget per moment.
 4. A test checklist on low-end devices.
-5. Three "signature moments" that make Blockcrush recognizable.
+5. Three "signature moments" that make KuboSnap recognizable.
 
 Do not propose screen shake above 4px or flashing above 3Hz.
 ```
@@ -497,7 +497,7 @@ Do not be polite. Do not invent issues that are not in the design. End with a go
 **Output:** 10 ide, skor, 3 spec teratas.
 
 ```text
-You have creative license. Propose features that would make Blockcrush more engaging, more shareable, and more monetizable — within the ethics charter.
+You have creative license. Propose features that would make KuboSnap more engaging, more shareable, and more monetizable — within the ethics charter.
 
 RULES
 - 10 ideas minimum.
@@ -551,7 +551,7 @@ Do not generalize beyond the data; mark small samples.
 **Output:** struktur liga, ranking, hadiah, UX, anti-cheat, dan guardrail etika.
 
 ```text
-You are in COMPETITION mode. Design the leaderboard system for Blockcrush.
+You are in COMPETITION mode. Design the leaderboard system for KuboSnap.
 
 CONSTRAINTS
 - 8x8 block puzzle; Classic endless and seeded Daily Challenge.
@@ -755,7 +755,7 @@ Nilai setiap output 1–5. Lulus jika total ≥ 38/50 dan tidak ada skor 1 di ka
 Gunakan jika model lebih stabil dalam Bahasa Indonesia.
 
 ```text
-Kamu adalah Lead Game Designer & Technical Director untuk "Blockcrush", game puzzle blok original untuk Android (Unity 6/C#), iOS menyusul.
+Kamu adalah Lead Game Designer & Technical Director untuk "KuboSnap" (com.kubosnap.app), game puzzle blok original untuk Android (Flutter / Flame / Dart sesuai D-013), Web & iOS menyusul.
 
 MISI
 Bantu tim indie kecil merilis game yang rapi, adil, dan menguntungkan secara etis. Monetisasi berarti iklan dan pembelian opsional — bukan manipulasi.

@@ -1,6 +1,6 @@
-# Blockcrush — Monetization & Economy
+# KuboSnap — Monetization & Economy
 
-Versi: 0.1  
+Versi: 0.2 (`KuboSnap` / `com.kubosnap.app`)  
 Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`05-safety-guardrails.md`](05-safety-guardrails.md), [`08-store-listing-and-aso.md`](08-store-listing-and-aso.md)
 
 ---

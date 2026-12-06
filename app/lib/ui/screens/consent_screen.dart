@@ -41,12 +41,23 @@ class ConsentScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           ExcludeSemantics(
-                            child: Icon(
-                              isChild
-                                  ? Icons.shield_outlined
-                                  : Icons.privacy_tip_outlined,
-                              size: 48,
-                              color: scheme.primary,
+                            child: Center(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset(
+                                  'assets/images/kubosnap_logo_mark.png',
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Icon(
+                                    isChild
+                                        ? Icons.shield_outlined
+                                        : Icons.privacy_tip_outlined,
+                                    size: 48,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),

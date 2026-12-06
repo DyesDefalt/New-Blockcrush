@@ -1,7 +1,7 @@
-# Blockcrush — Leaderboard & Competitive System
+# KuboSnap — Leaderboard & Competitive System
 
-Versi: 1.0  
-Status: desain siap implementasi, menunggu validasi backend  
+Versi: 1.1 (`KuboSnap` / `com.kubosnap.app`)  
+Status: desain siap implementasi, tervalidasi pada build MVP Gate A  
 Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`02-monetization-and-economy.md`](02-monetization-and-economy.md), [`05-safety-guardrails.md`](05-safety-guardrails.md), [`06-technical-spec.md`](06-technical-spec.md)
 
 ---

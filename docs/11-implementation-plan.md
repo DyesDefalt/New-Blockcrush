@@ -1,7 +1,7 @@
-# KuboSnap (Working Title: Blockcrush) — Phase 1 Implementation Plan
+# KuboSnap — Phase 1 Implementation Plan
 
 **Engine Decision:** `D-013` — Flutter `3.50.0` (Dart `3.14.0`) + Flame `1.38.2`  
-**Store Brand Decision:** `D-014` — **KuboSnap** (`com.kubosnap.app`); deterministic Daily Challenge seed keeps `"blockcrush-v1:" + YYYY-MM-DD` (UTC+7) per [`01-game-design-document.md`](01-game-design-document.md).
+**Store Brand Decision:** `D-014` / `D-016` — **KuboSnap** (`com.kubosnap.app`); deterministic Daily Challenge seed uses `"kubosnap-v1:" + YYYY-MM-DD` (UTC+7) per [`01-game-design-document.md`](01-game-design-document.md).
 
 ---
 
@@ -10,14 +10,14 @@
 - **Core Loop:** 8×8 grid, 3-block tray without rotation, drag & drop with 48dp lift offset, row/column line clears, combo, streak, game over, and instant restart.
 - **Fair Deterministic Generator:** Weighted sampling across 21 shapes (`A`/`B`/`C` tiers with linear interpolation), anti-duplicate tray rule, zero impossible trays (max 20 draws + smallest-placeable fallback), soft pity (Classic only), and `xorshift64*` RNG.
 - **Exact Scoring:** `base = 10 * cellsCleared` (intersection cells counted once), `comboMult = 1 + 0.5*(lines-1)`, `streakMult = min(1 + 0.1*(streak-1), 3.0)`, `perfectBonus = 300`, round half away from zero, 64-bit/53-bit safe.
-- **Game Modes:** Classic Endless (MVP primary + 1× rescue if `score >= 500`) and Daily Challenge (`SHA256("blockcrush-v1:" + YYYY-MM-DD)` in UTC+7, 1 scored attempt/day + unlimited practice).
+- **Game Modes:** Classic Endless (MVP primary + 1× rescue if `score >= 500`) and Daily Challenge (`SHA256("kubosnap-v1:" + YYYY-MM-DD)` in UTC+7, 1 scored attempt/day + unlimited practice).
 - **Onboarding (FTUE):** 3-step interactive onboarding under 30 seconds, zero ads, zero purchase popups, first 3 runs free of interstitials.
 - **Meta & Economy:** Atomic JSON save with backup & version migration, XP & level progression, coins, 7-day daily login, Daily Challenge streak + 1 free monthly Grace Token, 3 daily missions, 10 achievements, 4 themes (Classic + Monochrome free; Sunset + Neon unlockable).
 - **Ethical Monetization:** Interstitial strictly at Classic run end matching all 11 policy conditions, opt-in Rewarded (Rescue w/ 250-coin alternative, Double Coins, Daily Gift 3/day), Banner only on menu screens, Remove Ads IAP + Coin Packs + Themes via Google Play Billing, honest disclosure (no "no ads" claim while rewarded ads remain optional).
 - **Privacy & Consent:** UMP consent gate before AdMob initialization, non-personalized fallback, consent re-entry & data deletion options, zero PII in analytics.
 - **Competitive Weekly League & Daily Rank:** Cohort-50 Bronze–Diamond league (best single Classic run), server-validated scores via Firebase Auth (anonymous) + Firestore + Cloud Functions + App Check, top-10 async replay validation, and hard-coded `"Pacer"` labeled bots (`cold_start` → `hybrid` → `organic` → `off`).
 - **Accessibility & Localization:** Colorblind palette + geometric shape glyphs, first-class reduced motion (reachable in ≤2 taps), separate music/SFX/haptic toggles, ≥48dp touch targets, ≥4.5:1 contrast, ≤3Hz visual flash, screen-reader board summary, full `id` & `en` ARB localization.
-- **Store & Compliance Assets:** Store metadata (`id`/`en`), content rating, Data Safety, Privacy Policy, Terms of Service, original procedural audio & geometric iconography, and GitHub Actions CI.
+- **Store & Compliance Assets:** Store metadata (`id`/`en`), content rating, Data Safety, Privacy Policy, Terms of Service, original procedural audio & studio KuboSnap brand iconography, and GitHub Actions CI.
 
 ---
 
@@ -30,7 +30,7 @@
 | **Board** | `app/lib/core/board.dart` | 8×8 occupancy mask + `Uint8List(64)` color IDs; `canPlace`, `place`, `clearFullLines` (returns cellCount, lineCount, clearMask), `findTwoMostFilledRows`, `clearRows`, `anyPlacementFor`. |
 | **Piece Catalog** | `app/lib/core/piece_catalog.dart` | All 21 shapes as declarative cell offsets, A/B/C weights, automatic 4-rotation generation + deduplication matching exact `Rotasi` counts. |
 | **Deterministic RNG** | `app/lib/core/rng.dart` | `xorshift64*` using exact 64-bit unsigned limb arithmetic (`seed == 0` fallback `0x9E3779B97F4A7C15`), cross-platform parity with TypeScript backend. |
-| **Daily Seed** | `app/lib/core/daily_seed.dart` | Computes UTC+7 date (`YYYY-MM-DD`) and `SHA256("blockcrush-v1:" + date)` first 8 bytes big-endian `BitMask64`/u64 seed. |
+| **Daily Seed** | `app/lib/core/daily_seed.dart` | Computes UTC+7 date (`YYYY-MM-DD`) and `SHA256("kubosnap-v1:" + date)` first 8 bytes big-endian `BitMask64`/u64 seed. |
 | **Generator** | `app/lib/core/piece_generator.dart` | Linear weight interpolation (`A→B→C`), weighted draw with replacement, anti-3-identical check, placeable check, max 20 attempts, deterministic smallest-placeable fallback, soft pity (`×1.2` on `I2/I3/L3/O2`, 4 clearless placements trigger, max 3 consecutive triggers, disabled in Daily). |
 | **Scoring** | `app/lib/core/scoring.dart` | Pure integer tenths implementation of `roundHalfAwayFromZero(10 * cells * comboMult * streakMult) + perfectBonus`, streak updates, theoretical max helper, overflow cap. |
 | **Run State & Rescue** | `app/lib/core/run_state.dart` | Sealed/enum `RunPhase`, `GameMode`, `RunEngine`, `Rescue` (`score >= 500`, max 1/run, clears 2 most-filled rows, refills guaranteed-placeable tray), `PlacementRecord`, `ReplayLog`. |
