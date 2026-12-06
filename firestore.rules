@@ -4,15 +4,15 @@ rules_version = '2';
 // Assumed Data Model
 // ===============================================================
 //
-// KuboSnap (New-Blockcrush) — Cloud Firestore Security Rules
+// KuboSnap (com.kubosnap.app) — Cloud Firestore Security Rules
 // Designed per docs/10-leaderboard-and-competitive.md (§7.1, §7.3)
 // with strict No-Mixed-Content PII separation and zero client writes.
 //
 // Authority & Write Model:
 //   - Clients NEVER write directly to any Firestore collection.
 //   - All writes (profiles, scores, cohorts, seasons, reports, bans,
-//     rate limits, replays) are executed exclusively by verified Cloud
-//     Functions via the Firebase Admin SDK (which bypasses these rules).
+//     rate limits, replays, IAP receipts) are executed exclusively by verified
+//     Cloud Functions via the Firebase Admin SDK (which bypasses these rules).
 //   - All client reads require Firebase Authentication (request.auth != null),
 //     including Firebase Anonymous Auth. No public unauthenticated reads exist.
 //
@@ -95,6 +95,7 @@ rules_version = '2';
 //   - season_locks/{seasonId}: transactional lock preventing duplicate season finalization
 //   - rate_limits/{uid}: per-UID submission & moderation throttling counters
 //   - replays_private/{entryId}: full deterministic replay payloads (kept off public collections)
+//   - iap_receipts/{tokenHash}: verified Google Play IAP token hashes (tokenHash, uid, productId, packageName, orderId, verifiedAt)
 //
 // ===============================================================
 
@@ -438,6 +439,10 @@ service cloud.firestore {
     }
 
     match /replays_private/{entryId} {
+      allow read, write: if false;
+    }
+
+    match /iap_receipts/{tokenHash} {
       allow read, write: if false;
     }
 

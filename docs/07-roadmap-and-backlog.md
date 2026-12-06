@@ -1,6 +1,6 @@
-# Blockcrush — Roadmap & Backlog
+# KuboSnap — Roadmap & Backlog
 
-Versi: 0.1  
+Versi: 0.2 (`KuboSnap` / `com.kubosnap.app`, diselaraskan dengan `D-013` / `D-014` / `D-016`)  
 Prinsip: milestone berbasis **exit criteria**, bukan tanggal. Setiap fase harus lulus gate sebelum lanjut.
 
 Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`06-technical-spec.md`](06-technical-spec.md), [`08-store-listing-and-aso.md`](08-store-listing-and-aso.md)
@@ -61,9 +61,9 @@ Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`0
 
 Deliverables:
 - Dokumen 01–09 disetujui.
-- Repo Unity + asmdef + CI build "hello world" ke device.
+- Repo Flutter + Flame (`D-013`) + CI build "hello world" ke device.
 - Decision log (engine, UI, ads, IAP, analytics).
-- Naming/legal check awal (terutama "Blockcrush").
+- Naming/legal check awal (terselesaikan via `D-014` / `D-016`: merek resmi **KuboSnap**, `com.kubosnap.app`).
 - Guardrail workshop dengan tim.
 
 Exit criteria:
@@ -292,7 +292,7 @@ Sebuah story boleh masuk sprint jika:
 
 | # | Risiko | Prob. | Dampak | Mitigasi | Pemilik |
 |---|---|---|---|---|---|
-| R1 | Nama "Blockcrush" bentrok | Tinggi | Tinggi | Trademark search, siapkan nama cadangan, logo distintif | Founder |
+| R1 | Pendaftaran merek formal **KuboSnap** (konflik working title awal terselesaikan) | Rendah | Tinggi | **Nama disetujui (`D-014`/`D-016`):** rebrand penuh ke **KuboSnap** (`com.kubosnap.app`, 0 tabrakan Play Store, 0 merek pesaing) + logo orisinal; pendaftaran merek formal DJKI/USPTO/EUIPO dilacak pra-rilis publik | Founder |
 | R2 | Dituduh clone | Sedang | Tinggi | Original art/UI/audio, dokumentasi provenance | Design lead |
 | R3 | Ads policy strike | Sedang | Tinggi | Cap, consent, family-safe, review berkala | Producer |
 | R4 | Retensi di bawah target | Sedang | Tinggi | Playtest, tuning, daily loop, jangan tambah ads | Design lead |
@@ -316,7 +316,7 @@ Sebuah story boleh masuk sprint jika:
 ## 8. Asumsi Tim
 
 - 1 producer/designer.
-- 1 Unity engineer (bisa dibantu AI).
+- 1 Flutter/Flame engineer (`D-013`, bisa dibantu AI).
 - 1 artist/UI part-time.
 - 1 QA part-time.
 - Counsel/advisor untuk legal dan privasi.
@@ -385,7 +385,7 @@ Jika tim lebih kecil, kurangi scope: MVP hanya Classic + Daily + ads + remove ad
 
 ## 11. Keputusan Terbuka
 
-1. Nama final (lihat `09`).
+1. ~~Nama final (lihat `09`).~~ **Terselesaikan (`D-014` / `D-016`):** **KuboSnap** (`com.kubosnap.app`); pendaftaran merek formal DJKI/USPTO/EUIPO dilacak pra-rilis publik.
 2. Backend leaderboard: Firebase vs Play Games vs hybrid.
 3. Apakah Daily Challenge punya hadiah koin besar (risiko cheat) atau kecil.
 4. Apakah perlu cloud save di MVP.

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BitMask64,
   BoardModel,
+  DAILY_SALT,
   DeterministicRng,
   PieceCatalog,
   PieceGenerator,
@@ -117,6 +118,9 @@ describe('Core TypeScript Parity & Golden Replays', () => {
     for (let i = 0; i < 10; i++) {
       expect(rngZero.nextU64().toHex()).toBe(rngFallback.nextU64().toHex());
     }
+
+    expect(DAILY_SALT).toBe('kubosnap-v1:');
+    expect(computeDailySeed('2026-12-05').toHex()).toBe('235f0878625a50b2');
 
     const dailyA = computeDailySeed('2026-12-09');
     const dailyB = computeDailySeed('2026-12-09');
@@ -245,6 +249,9 @@ describe('Core TypeScript Parity & Golden Replays', () => {
         );
       }
       if (vec.expectValid) {
+        if (vec.name === 'daily_scored_2026_12_05') {
+          expect(vec.replay.seedHex).toBe(computeDailySeed('2026-12-05').toHex());
+        }
         expect(result.computedScore, `Vector "${vec.name}" score mismatch`).toBe(vec.replay.score);
         expect(result.computedLines, `Vector "${vec.name}" lines mismatch`).toBe(vec.replay.lines);
         expect(result.computedRescues, `Vector "${vec.name}" rescues mismatch`).toBe(

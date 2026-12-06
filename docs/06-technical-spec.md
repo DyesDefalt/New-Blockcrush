@@ -1,15 +1,16 @@
-# Blockcrush — Technical Specification
+# KuboSnap — Technical Specification
 
-Versi: 0.1  
-Target: Android first (API 26+), iOS later  
-Engine: Unity 6 LTS (C#)  
+Versi: 0.2 (diselaraskan dengan `D-013`, `D-014`, `D-016`)  
+Brand / Package: **KuboSnap** (`com.kubosnap.app`)  
+Target: Android first (API 26+), Web, iOS later  
+Engine MVP (`D-013`): **Flutter 3.50 + Flame 1.38 (pure-Dart core di `app/lib/core/`)** *(referensi pseudocode/C# awal dari draf Unity 6 LTS tetap ekuivalen 1:1 dengan implementasi Dart aktual — lihat [`11-implementation-plan.md`](11-implementation-plan.md) & [`12-build-report.md`](12-build-report.md))*  
 Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`02-monetization-and-economy.md`](02-monetization-and-economy.md), [`05-safety-guardrails.md`](05-safety-guardrails.md)
 
 ---
 
 ## 1. Keputusan Stack
 
-**Pilihan utama: Unity 6 LTS + C#.**
+**Pilihan MVP aktual (`D-013`): Flutter 3.50 + Flame 1.38 dengan pure-Dart core di `app/lib/core/`.** *(Draf pra-produksi awal sempat mengevaluasi Unity 6 LTS + C# sebagai opsi utama; lihat Decision Log `D-007` → `D-013` di [`README.md`](../README.md).)*
 
 | Kebutuhan | Unity 6 | Godot 4 | Flutter + Flame |
 |---|---|---|---|
@@ -21,16 +22,16 @@ Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`0
 | Kurva belajar | Sedang | Rendah | Rendah jika sudah Dart |
 | Ekosistem hiring | Besar | Tumbuh | Besar untuk app, kecil untuk game |
 
-**Alasan:** untuk game kasual yang monetisasinya bergantung pada ads dan IAP, stabilitas SDK dan ekosistem plugin lebih penting daripada ukuran build. Godot 4 adalah alternatif yang baik jika tim solo dan nyaman dengan GDScript/C#; Flutter tidak disarankan untuk game feel puzzle yang butuh animasi presisi.
+**Alasan:** untuk game kasual yang monetisasinya bergantung pada ads dan IAP, stabilitas SDK dan ekosistem plugin lebih penting daripada ukuran build. Pada implementasi MVP (`D-013`), **Flutter + Flame** dipilih karena seluruh toolchain Android/Web, SDK resmi Google (`google_mobile_ads`, `in_app_purchase`, `firebase_*`), dan pure-Dart core (`BitMask64`) telah terverifikasi langsung.
 
 **Keputusan yang harus dikunci sebelum coding:**
-- Unity 6 LTS (bukan versi tech stream).
-- Render pipeline: URP 2D atau Built-in? Rekomendasi URP 2D untuk kontrol warna/lighting, tetapi Built-in lebih ringan untuk UI 2D sederhana. Untuk MVP, **URP 2D** dengan post-processing minimal.
-- UI: uGUI + TextMeshPro (bukan UI Toolkit) untuk MVP, karena lebih stabil untuk game.
-- JSON: Newtonsoft.Json (Unity package) untuk save; bukan JsonUtility untuk struktur kompleks.
+- Unity 6 LTS (bukan versi tech stream) — *superseded by `D-013` (Flutter `3.50.0` + Flame `1.38.2`)*.
+- Render pipeline: URP 2D atau Built-in? Rekomendasi URP 2D untuk kontrol warna/lighting, tetapi Built-in lebih ringan untuk UI 2D sederhana. Untuk MVP, **URP 2D** dengan post-processing minimal (pada `D-013`: Flame 2D Canvas + pooled particles).
+- UI: uGUI + TextMeshPro (bukan UI Toolkit) untuk MVP, karena lebih stabil untuk game (pada `D-013`: Flutter Material 3 + ARB localization).
+- JSON: Newtonsoft.Json (Unity package) untuk save; bukan JsonUtility untuk struktur kompleks (pada `D-013`: `dart:convert` + atomic `.json`/`.bak`).
 - Ads: AdMob + UMP, mediation ditambahkan setelah soft launch.
 - Analytics: Firebase Analytics + Crashlytics + Remote Config.
-- IAP: Unity IAP (Google Play Billing 7).
+- IAP: Google Play Billing (`in_app_purchase` + validasi receipt server-side).
 
 ---
 
@@ -56,16 +57,16 @@ Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`0
 
 ```text
 ┌─────────────────────────────────────────────────────────┐
-│                       Unity Layer                        │
-│  Scenes / MonoBehaviour Views / UI / Audio / Haptics     │
+│             Flutter + Flame Layer (D-013)                │
+│  Screens / Flame Scene / Pools / UI / Audio / Haptics    │
 │                                                          │
 │  ┌───────────────┐   events   ┌──────────────────────┐  │
-│  │  RunController│───────────▶│  GameView / UI       │  │
+│  │ AppController │───────────▶│ KuboSnapGame / UI    │  │
 │  └───────┬───────┘            └──────────────────────┘  │
 │          │ uses                                          │
 │  ┌───────▼───────────────────────────────────────────┐  │
-│  │                Blockcrush.Core (pure C#)           │  │
-│  │  BoardModel · PieceCatalog · PieceGenerator        │  │
+│  │        KuboSnap Core (`app/lib/core/`, pure Dart)  │  │
+│  │  BitMask64 · BoardModel · PieceCatalog · Generator │  │
 │  │  ScoreService · RunState · DeterministicRng        │  │
 │  │  DailySeed · RescueService · ReplayLog             │  │
 │  └───────────────────────────────────────────────────┘  │
@@ -76,20 +77,19 @@ Dokumen terkait: [`01-game-design-document.md`](01-game-design-document.md), [`0
 ```
 
 **Aturan dependensi.**
-- `Blockcrush.Core` tidak boleh `using UnityEngine`.
+- `KuboSnap` Core (`app/lib/core/`, setara `KuboSnap.Core`) **zero** import `package:flutter` (atau `UnityEngine` pada referensi C#).
 - View boleh bergantung pada Core; Core tidak boleh bergantung pada View.
-- Services berkomunikasi lewat interface; implementasi nyata dan fake untuk test.
+- Services berkomunikasi lewat interface (`app/lib/core/service_ports.dart`); implementasi nyata dan fake untuk test.
 - Tidak ada singleton global kecuali bootstrap composition root.
-- Event gameplay memakai C# event atau message bus sederhana; jangan over-engineer.
+- Event gameplay memakai callback/notifier sederhana; jangan over-engineer.
 
-**Assembly definitions.**
+**Struktur modul (`D-013` aktual & pemetaan referensi):**
 ```text
-Assets/_Project/Core/Blockcrush.Core.asmdef        (no UnityEngine)
-Assets/_Project/Game/Blockcrush.Game.asmdef        (refs Core)
-Assets/_Project/UI/Blockcrush.UI.asmdef            (refs Core, Game)
-Assets/_Project/Services/Blockcrush.Services.asmdef
-Assets/_Project/Tests/EditMode/...
-Assets/_Project/Tests/PlayMode/...
+app/lib/core/        (pure Dart, zero package:flutter — KuboSnap.Core)
+app/lib/game/        (Flame 1.38 scene & pools — KuboSnap.Game, refs Core)
+app/lib/ui/          (Flutter UI shell & l10n — KuboSnap.UI, refs Core, Game)
+app/lib/services/    (Save, Ads, IAP, Firebase, Consent — KuboSnap.Services)
+app/test/            (core/, game/, services/, ui/ — EditMode/PlayMode parity)
 ```
 
 ---
@@ -311,7 +311,7 @@ Rescue():
 
 ```text
 date = DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd")
-hash = SHA256("blockcrush-v1:" + date)
+hash = SHA256("kubosnap-v1:" + date)
 seed = first 8 bytes as ulong
 ```
 
@@ -472,7 +472,7 @@ public interface ILeaderboardService {
 | `banner_menu_enabled` | true | Banner di menu |
 | `interstitial_enabled` | true | Kill switch |
 | `min_supported_version` | "1.0.0" | Force update |
-| `daily_seed_salt` | "blockcrush-v1" | Salt seed harian |
+| `daily_seed_salt` | "kubosnap-v1" | Salt seed harian |
 | `leaderboard_enabled` | true | Kill switch leaderboard |
 | `pacer_mode` | `cold_start` | `cold_start` / `hybrid` / `off` |
 | `pacer_max_ratio` | 0.8 | Maks rasio pacer per cohort |

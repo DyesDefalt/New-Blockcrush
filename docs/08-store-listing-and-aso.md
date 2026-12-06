@@ -1,43 +1,36 @@
-# Blockcrush — Store Listing & ASO
+# KuboSnap — Store Listing & ASO
 
-Versi: 0.1  
-Dokumen terkait: [`05-safety-guardrails.md`](05-safety-guardrails.md), [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md)
-
----
-
-## 1. Peringatan Nama (Baca Dulu)
-
-Di Google Play sudah ada:
-- **Block Blast!** (Hungry Studio) — pemain genre ini.
-- **Block Crush: Block Puzzle** (Wonderful Studio) — nama sangat mirip dengan "Blockcrush".
-
-**Risiko:** kebingungan konsumen, sengketa merek, penolakan metadata, dan sulit membangun identitas. "Blockcrush" belum tentu bisa dipakai. Sebelum mencetak logo, ajukan nama ke DJKI (Indonesia), USPTO (US), dan EUIPO (EU), serta cek domain dan handle sosial.
-
-**Rekomendasi:**
-- Pakai "Blockcrush" sebagai working title.
-- Siapkan 2–3 nama cadangan yang lebih distintif.
-- Jangan memakai "Block Blast", "Block Crush", "Tetris", "Woodoku", atau merek pesaing lain di metadata.
-- Desain logo yang tidak menyerupai ikon pesaing.
-- Jika ada konflik, rebrand sebelum launch, bukan sesudah.
+Versi: 0.2 (`KuboSnap` / `com.kubosnap.app`, diselaraskan dengan `D-014` / `D-016` & [`14-store-readiness.md`](14-store-readiness.md))  
+Dokumen terkait: [`05-safety-guardrails.md`](05-safety-guardrails.md), [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md), [`14-store-readiness.md`](14-store-readiness.md)
 
 ---
 
-## 2. Kandidat Nama
+## 1. Peringatan Merek Pesaing & Keputusan Nama (Baca Dulu)
 
-| # | Nama | Panjang | Catatan risiko |
+Di Google Play sudah ada judul pesaing:
+- **Block Blast!** (Hungry Studio) — pemain besar di genre ini.
+- **Block Crush: Block Puzzle** (Wonderful Studio) — alasan utama working title awal dihentikan pada `D-014` / `D-016`.
+
+**Keputusan Merek Resmi (`D-014` / `D-016`):**
+- Nama resmi yang disetujui: **KuboSnap** (`com.kubosnap.app`) — 0 tabrakan ditemukan di Google Play.
+- Pencarian dan pendaftaran merek formal **KuboSnap** di DJKI (Indonesia), USPTO (US), dan EUIPO (EU) tetap dilacak sebelum belanja pemasaran skala luas.
+
+**Aturan Keras Metadata (Do NOT Use):**
+- **Jangan** memakai `"Block Blast"`, `"Block Crush"`, `"Tetris"`, `"Woodoku"`, `"1010!"`, atau merek/nama developer pesaing lain di title, short description, long description, keyword, ikon, atau screenshot.
+- Desain ikon dan wordmark **KuboSnap** sepenuhnya orisinal dan tidak menyerupai ikon pesaing.
+
+---
+
+## 2. Keputusan Nama & Variasi Judul Toko
+
+| # | Nama / Variasi | Panjang | Status & Catatan Risiko |
 |---|---|---:|---|
-| 1 | Blockcrush: Puzzle Blok | 23 | Working title; cek kemiripan dengan "Block Crush" |
-| 2 | Blockcrush Origin | 19 | Lebih distintif, tetapi masih membawa "Blockcrush" |
-| 3 | Blokcrush | 9 | Ejaan Indonesia, lebih unik; cek merek |
-| 4 | Kubik Crush | 11 | Nama baru, tidak memakai "Block"; perlu brand building |
-| 5 | Blockcrush 8x8 | 15 | Deskriptif; 8x8 generik |
-| 6 | Blockcrush Classic | 20 | Kata "Classic" generik, lemah secara merek |
-| 7 | Crush Blocks | 12 | Terlalu generik; sulit dilindungi |
-| 8 | Blockcrush Daily | 17 | Menekankan daily; tetapi membatasi positioning |
-| 9 | Blok Crush | 10 | Mirip "Block Crush"; risiko tinggi |
-| 10 | Blockcrush: Teka-Teki | 22 | Relevan untuk pasar ID; cek panjang dan merek |
+| 1 | **KuboSnap: Puzzle Blok** | 21 | **APPROVED (ID — `D-014`/`D-016`)** · Unik, jelas genrenya, ≤ 30 karakter |
+| 2 | **KuboSnap: Block Puzzle** | 22 | **APPROVED (EN — `D-014`/`D-016`)** · Unik, jelas genrenya, ≤ 30 karakter |
+| 3 | **KuboSnap** | 8 | Merek inti (opsi A/B test brand-first); 0 tabrakan Play Store; lacak pendaftaran DJKI/USPTO/EUIPO |
+| — | *Do NOT Use:* `"Block Blast!"`, `"Block Crush"`, `"Crush Blocks"`, `"Blok Crush"` | — | **DITOLAK (Aturan S2 / R1)** · Risiko tinggi konflik merek & kebingungan konsumen dengan game pesaing |
 
-**Rekomendasi awal:** lakukan trademark search untuk #1 dan #3. Jika keduanya bermasalah, gunakan #4 dan bangun identitas dari nol.
+**Keputusan final:** gunakan **KuboSnap: Puzzle Blok** (ID) dan **KuboSnap: Block Puzzle** (EN) untuk rilis MVP; selesaikan pengajuan merek formal **KuboSnap** (kelas Nice 9 & 41) pra-rilis publik.
 
 ---
 
@@ -68,10 +61,10 @@ Di Google Play sudah ada:
 - free puzzle game
 - no wifi game
 - relaxing puzzle
-- block blast alternative? **Jangan** memakai "Block Blast" atau nama pesaing.
 - daily puzzle
+- fair block puzzle
 
-**Jangan pakai:** Block Blast, Block Crush, Tetris, Woodoku, 1010!, nama developer pesaing, atau klaim "paling addicting".
+**Jangan pakai (Do NOT Use):** Block Blast, Block Crush, Tetris, Woodoku, 1010!, nama developer pesaing, atau klaim "paling addicting" / "100% no ads".
 
 ---
 
@@ -79,26 +72,25 @@ Di Google Play sudah ada:
 
 ### 4.1 Title (≤ 30 karakter)
 
-- ID: **Blockcrush: Puzzle Blok** (23)
-- EN: **Blockcrush: Puzzle** (19)
+- ID: **KuboSnap: Puzzle Blok** (21)
+- EN: **KuboSnap: Block Puzzle** (22)
 
-Alternatif jika nama bermasalah:
-- ID: **Blokcrush: Teka-Teki** (21)
-- EN: **Blokcrush: Puzzle** (18)
+Alternatif A/B test brand-first (opsional saat soft launch):
+- ID/EN: **KuboSnap** (8)
 
 ### 4.2 Short Description (≤ 80 karakter)
 
-- ID: **Susun blok, ledakkan baris, pecahkan rekor. Gratis & offline!** (69)
-- EN: **Drag blocks, blast lines, beat your best. Free & offline!** (64)
+- ID: **Susun blok, bersihkan baris, pecahkan rekor di grid 8x8. Gratis & offline!** (74)
+- EN: **Drag blocks, clear lines, chain combos on an 8x8 grid. Free & offline!** (70)
 
 ### 4.3 Long Description — Indonesia
 
 ```text
-Blockcrush adalah puzzle blok yang simpel, memuaskan, dan adil.
+KuboSnap adalah puzzle blok yang simpel, memuaskan, dan adil.
 
 Susun blok di grid 8x8. Isi satu baris atau kolom untuk meledakkannya. Buat combo dengan beberapa baris sekaligus, jaga streak tetap hidup, dan pecahkan rekormu sendiri.
 
-MENGAPA BLOCKCRUSH?
+MENGAPA KUBOSNAP?
 • Mudah dipahami, sulit dikuasai. Tanpa timer, tanpa tekanan.
 • Combo & streak yang memuaskan. Ledakkan 2, 3, atau 4 baris sekaligus.
 • Daily Challenge. Tantangan baru setiap hari dengan seed yang sama untuk semua pemain.
@@ -114,12 +106,12 @@ CARA MAIN
 4. Kejar combo dan streak untuk skor lebih tinggi.
 
 TENTANG MONETISASI
-Blockcrush gratis. Iklan hanya muncul di jeda alami (akhir ronde atau menu) dan bisa dihilangkan dengan pembelian Remove Ads. Iklan berhadiah selalu opsional. Tidak ada loot box, tidak ada pay-to-win, dan tidak ada pembelian yang memengaruhi skor atau leaderboard.
+KuboSnap gratis. Iklan hanya muncul di jeda alami (akhir ronde atau menu) dan bisa dihilangkan dengan pembelian Remove Ads. Iklan berhadiah selalu opsional. Tidak ada loot box, tidak ada pay-to-win, dan tidak ada pembelian yang memengaruhi skor atau leaderboard.
 
 TENTANG LIGA
 Liga mingguan memakai kelompok kecil (50 pemain) dengan tier Bronze sampai Diamond. Peringkat hanya berasal dari skor yang divalidasi server. Saat komunitas masih kecil, beberapa lawan adalah "Pacer" — bot latihan yang selalu diberi label jelas. Pacer tidak menyamar sebagai pemain sungguhan dan akan diganti saat pemain organik bertambah.
 
-Mainkan Blockcrush sekarang dan pecahkan rekormu.
+Mainkan KuboSnap sekarang dan pecahkan rekormu.
 ```
 
 **Aturan klaim liga:**
@@ -136,11 +128,11 @@ Mainkan Blockcrush sekarang dan pecahkan rekormu.
 ### 4.4 Long Description — English
 
 ```text
-Blockcrush is a simple, satisfying, and fair block puzzle.
+KuboSnap is a simple, satisfying, and fair block puzzle.
 
 Drag blocks onto an 8x8 grid. Fill a row or column to clear it. Chain multi-line combos, keep your streak alive, and beat your personal best.
 
-WHY BLOCKCRUSH?
+WHY KUBOSNAP?
 • Easy to learn, hard to master. No timer, no pressure.
 • Satisfying combos and streaks. Clear 2, 3, or 4 lines at once.
 • Daily Challenge. A new seeded puzzle every day, the same for everyone.
@@ -156,12 +148,12 @@ HOW TO PLAY
 4. Chase combos and streaks for a higher score.
 
 ABOUT MONETIZATION
-Blockcrush is free. Ads only appear at natural breaks (end of a run or in menus) and can be removed with the Remove Ads purchase. Rewarded ads are always optional. No loot boxes, no pay-to-win, and no purchase affects your score or leaderboard.
+KuboSnap is free. Ads only appear at natural breaks (end of a run or in menus) and can be removed with the Remove Ads purchase. Rewarded ads are always optional. No loot boxes, no pay-to-win, and no purchase affects your score or leaderboard.
 
 ABOUT THE LEAGUE
 The weekly league groups you with 50 players across tiers from Bronze to Diamond. Rankings come only from server-validated scores. While the community is still small, some opponents are "Pacers" — practice bots that are always clearly labeled. Pacers never pretend to be real players and are replaced as more real players join.
 
-Play Blockcrush and beat your best.
+Play KuboSnap and beat your best.
 ```
 
 **League claim rules:**
@@ -197,16 +189,15 @@ Play Blockcrush and beat your best.
 
 ### 5.2 Ikon
 
-- Konsep: satu blok 3D dengan retakan/ledakan kecil, latar kontras tinggi.
-- Warna: oranye/emas + navy, atau ungu/teal; harus terbaca di 48×48.
-- Tanpa teks (kecuali 1 huruf).
+- Aset siap pakai: [`assets/kubosnap_icon_512.png`](assets/kubosnap_icon_512.png) (Play Store `512×512`) & [`assets/kubosnap_icon_1024.png`](assets/kubosnap_icon_1024.png) (master `1024×1024`) + Android adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`).
+- Konsep: kubus geometris faceted orisinal KuboSnap dengan kilau snap dan kontras tinggi di latar gelap `#0D1526`.
+- Terbaca jelas di `48×48` pada background terang maupun gelap; tanpa teks berlebihan.
 - Tidak menyerupai ikon Block Blast atau Block Crush.
-- Uji di background terang/gelap.
 
 ### 5.3 Feature Graphic (1024×500)
 
-- Board 8x8 dengan satu baris meledak, partikel, logo.
-- Teks maksimal 5 kata: "Susun. Ledakkan. Ulangi."
+- Aset siap pakai: [`assets/kubosnap_feature_1024x500.png`](assets/kubosnap_feature_1024x500.png) (EN: *"Snap. Clear. Repeat."*) & [`assets/kubosnap_feature_id_1024x500.png`](assets/kubosnap_feature_id_1024x500.png) (ID: *"Susun. Bersihkan. Ulangi."*).
+- Board 8x8 KuboSnap dengan efek line clear, partikel halus, dan wordmark KuboSnap.
 - Tidak ada klaim "No Ads" atau "Addictive".
 
 ### 5.4 Video 30 Detik
@@ -346,12 +337,13 @@ Isi sesuai perilaku SDK final. Jangan menyalin tanpa audit.
 
 ## 12. Checklist Rilis Toko
 
-- [ ] Nama sudah dicek merek.
-- [ ] Tidak ada merek pesaing di metadata.
-- [ ] Deskripsi sesuai fitur.
-- [ ] Screenshot dari build nyata.
-- [ ] Ikon orisinal.
-- [ ] Feature graphic orisinal.
+- [x] Nama final disetujui (**KuboSnap**, `com.kubosnap.app`, `D-014` / `D-016`, 0 tabrakan Play Store).
+- [ ] Pendaftaran merek formal **KuboSnap** (DJKI/USPTO/EUIPO) pra-rilis publik.
+- [x] Tidak ada merek pesaing di metadata.
+- [x] Deskripsi sesuai fitur ([`14-store-readiness.md`](14-store-readiness.md) §1).
+- [ ] Screenshot dari build nyata (8 capture RC build dengan label Pacer utuh).
+- [x] Ikon orisinal (`docs/assets/kubosnap_icon_512.png` & `kubosnap_icon_1024.png`).
+- [x] Feature graphic orisinal (`docs/assets/kubosnap_feature_1024x500.png` & `kubosnap_feature_id_1024x500.png`).
 - [ ] Content rating terisi.
 - [ ] Data safety cocok dengan SDK.
 - [ ] Privacy policy URL aktif.

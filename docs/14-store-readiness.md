@@ -108,12 +108,21 @@ Download KuboSnap and set a new personal best today.
 
 ## 2. Store Visual Assets, 8 Screenshot Captions & 30-Second Video Script
 
-### 2.1 App Icon & Feature Graphic Specifications
+### 2.1 App Icon, Brand Kit & Feature Graphic Specifications
 
-| Asset | Dimensions | Design Specification | Policy Check |
+All visual brand assets below are 100% original IP created specifically for **KuboSnap** (`com.kubosnap.app`) via **Antigravity `generate_image`** (zero competitor marks, zero living-artist style imitation) and deterministically packaged by `tools/generate_brand_assets.py` (provenance logged in [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) §14):
+
+| Asset | File Path | Dimensions / Format | Design Specification & Policy Check |
 |---|---|---|---|
-| **App Icon** | `512 × 512` PNG (32-bit, no alpha padding distortion) | Original geometric faceted cube with crisp snap highlight generated via `tools/generate_brand_assets.py`. High-contrast palette tested at `48 × 48` on light and dark backgrounds. Zero text beyond minimal geometric emblem. | Original IP; zero resemblance to competitor icons. |
-| **Feature Graphic** | `1024 × 500` PNG | Clean 8×8 KuboSnap board mid-clear with subtle geometric particles and the KuboSnap wordmark. Short tagline ≤ 5 words: ID `"Susun. Bersihkan. Ulangi."` / EN `"Snap. Clear. Repeat."` | No `"No Ads"` claim, no fake awards, no unverifiable numbers. |
+| **Master App Icon (1024×1024)** | [`assets/kubosnap_icon_1024.png`](assets/kubosnap_icon_1024.png) | `1024 × 1024` PNG (32-bit) | High-resolution master faceted KuboSnap cube emblem with crisp snap highlight on `#0D1526` navy canvas. Original IP; zero competitor resemblance. |
+| **Google Play Store Icon (512×512)** | [`assets/kubosnap_icon_512.png`](assets/kubosnap_icon_512.png) | `512 × 512` PNG (32-bit, ≤ 1 MB) | Exact Google Play Store hi-res icon export; verified legible at `48 × 48` on light and dark backgrounds; zero text clutter. |
+| **Logo Lockup (Dark Surface)** | [`assets/kubosnap_logo_dark.png`](assets/kubosnap_logo_dark.png) | PNG (Dark `#0D1526` surface) | Primary KuboSnap emblem + horizontal wordmark for dark UI surfaces, splash, and dark promotional cards. High contrast (`≥ 4.5:1`). |
+| **Logo Lockup (Light Surface)** | [`assets/kubosnap_logo_light.png`](assets/kubosnap_logo_light.png) | PNG (Light surface) | KuboSnap emblem + wordmark calibrated for light press kits, store slides, and documentation. |
+| **Transparent Emblem Mark** | [`assets/kubosnap_mark_transparent.png`](assets/kubosnap_mark_transparent.png) | PNG (Alpha transparent) | Clean KuboSnap geometric cube mark for overlay compositions and UI surfaces (`app/assets/images/kubosnap_logo_mark.png`, `kubosnap_logo_horizontal.png`). |
+| **Feature Graphic — English (`en-US`)** | [`assets/kubosnap_feature_1024x500.png`](assets/kubosnap_feature_1024x500.png) | `1024 × 500` PNG | Clean 8×8 KuboSnap board mid-clear with subtle particles, wordmark, and ≤ 5-word tagline: *"Snap. Clear. Repeat."* Zero `"No Ads"` claims, zero fake awards, zero unverifiable counts. |
+| **Feature Graphic — Indonesia (`id-ID`)** | [`assets/kubosnap_feature_id_1024x500.png`](assets/kubosnap_feature_id_1024x500.png) | `1024 × 500` PNG | Localized Indonesian Play Store Feature Graphic with ≤ 5-word tagline: *"Susun. Bersihkan. Ulangi."* Policy-compliant, zero competitor trademarks. |
+| **Brand Reference Sheet** | [`assets/kubosnap_brand_sheet.png`](assets/kubosnap_brand_sheet.png) | PNG | Unified visual brand overview covering icon, dark/light wordmarks, color tokens, and usage consistency. |
+| **Android Adaptive Icon & Native Dark Splash** | `app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`, `mipmap-*/ic_launcher_foreground.png`, `drawable*/launch_background.xml` | Adaptive `108dp` (`66dp` safe zone) + `#0D1526` splash | Full Android 8+ (API 26–35) adaptive icon layering + legacy density icons (`mdpi`–`xxxhdpi`), seamless dark `#0D1526` native splash matching Flutter boot, plus matching Web PWA icons (`app/web/icons/*`). |
 
 ### 2.2 Screenshot Plan (8 Screenshots — Real Build Captures Only)
 
@@ -216,9 +225,9 @@ This table mirrors the **actual SDK inventory** wired in `app/pubspec.yaml` and 
 
 | Category (`docs/05` §11) | Checklist Item | Status | Verification / Evidence |
 |---|---|---|---|
-| **Legal & Brand** | Brand collision resolved (`KuboSnap`), unique package name (`com.kubosnap.app`) | `[x]` Ready (Trademark filing pre-launch) | `D-014`; `app/android/app/build.gradle.kts`, `docs/09` §14; DJKI/USPTO/EUIPO trademark clearance recommended before marketing spend |
-| **Legal & Brand** | Zero competitor trademarks in metadata, keywords, UI, or code | `[x]` Ready | Audited across `docs/14`, ARB files, and codebase |
-| **Legal & Brand** | All assets & packages have documented provenance & compatible licenses (zero GPL/AGPL) | `[x]` Ready | [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) §14 |
+| **Legal & Brand** | Brand collision resolved (`KuboSnap`), unique package name (`com.kubosnap.app`), daily salt `'kubosnap-v1:'` | `[x]` Ready (Trademark filing pre-launch) | `D-014` / `D-016` (`RT-11` resolved); `app/android/app/build.gradle.kts`, `docs/09` §14, full studio brand kit in `docs/assets/`; DJKI/USPTO/EUIPO formal trademark filing recommended before marketing spend |
+| **Legal & Brand** | Zero competitor trademarks in metadata, keywords, UI, or code | `[x]` Ready | Audited across `README.md`, `docs/01`–`docs/14`, ARB files, and codebase (`0` active legacy/competitor hits) |
+| **Legal & Brand** | All assets & packages have documented provenance & compatible licenses (zero GPL/AGPL) | `[x]` Ready | [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) §14 (Antigravity `generate_image` studio brand kit + `tools/generate_brand_assets.py` + `tools/generate_audio.py`) |
 | **Legal & Brand** | Privacy Policy & Terms of Service drafted and aligned with SDKs | `[x]` Draft Ready (`[ ]` Host HTTPS URL) | [`privacy-policy.md`](privacy-policy.md), [`terms-of-service.md`](terms-of-service.md) |
 | **Privacy** | Google UMP consent gate runs before AdMob initialization; non-personalized fallback + NPA persistence verified | `[x]` Code Ready (`[ ]` Live UMP IDs) | Neutral Age Gate + fail-closed UMP service + consent tests; configure live UMP form in AdMob console |
 | **Privacy** | Google Play Data Safety table matches actual SDK inventory | `[x]` Ready | Section 4 above |

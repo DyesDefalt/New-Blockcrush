@@ -51,10 +51,21 @@ class _AgeGateScreenState extends State<AgeGateScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           ExcludeSemantics(
-                            child: Icon(
-                              Icons.cake_outlined,
-                              size: 48,
-                              color: scheme.primary,
+                            child: Center(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset(
+                                  'assets/images/kubosnap_logo_mark.png',
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Icon(
+                                    Icons.cake_outlined,
+                                    size: 48,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),

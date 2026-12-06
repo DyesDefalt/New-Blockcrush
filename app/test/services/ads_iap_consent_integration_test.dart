@@ -817,6 +817,7 @@ void main() {
       expect(rc.getBool(RemoteConfigKeys.interstitialEnabled, false), isTrue);
       expect(rc.getBool(RemoteConfigKeys.leaderboardEnabled, false), isTrue);
       expect(rc.getString(RemoteConfigKeys.pacerMode, ''), 'cold_start');
+      expect(rc.getString(RemoteConfigKeys.dailySeedSalt, ''), 'kubosnap-v1');
 
       final offlineFirebaseRc = FirebaseRemoteConfigService();
       await offlineFirebaseRc.fetchAndActivate();
@@ -827,6 +828,10 @@ void main() {
       expect(
         offlineFirebaseRc.getString(RemoteConfigKeys.pacerMode, ''),
         'cold_start',
+      );
+      expect(
+        offlineFirebaseRc.getString(RemoteConfigKeys.dailySeedSalt, ''),
+        'kubosnap-v1',
       );
     });
   });

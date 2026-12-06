@@ -147,66 +147,94 @@
       "name": "daily_scored_2026_12_05",
       "expectValid": true,
       "expectedReason": null,
-      "expectedReplayHash": "46dda7b85d79c6a6ca7638b8506d440d2f7f1014eeda855f5f5dc80987f299b7",
+      "expectedReplayHash": "d64d26757f043713d159ce6a738615b61eff3d040fb9caa3b9a87bb9bffbf9d4",
       "replay": {
-        "seedHex": "d2e59af1597dae20",
+        "seedHex": "235f0878625a50b2",
         "mode": "daily_scored",
         "placements": [
           {
             "trayIndex": 1,
-            "pieceId": "I1",
+            "pieceId": "I2",
+            "variantIndex": 1,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "Z4",
+            "variantIndex": 0,
+            "x": 1,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "U5",
+            "variantIndex": 2,
+            "x": 0,
+            "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 3,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "L4",
+            "variantIndex": 1,
+            "x": 5,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "I4",
             "variantIndex": 0,
             "x": 0,
             "y": 0
           },
           {
-            "trayIndex": 0,
-            "pieceId": "T4",
-            "variantIndex": 1,
-            "x": 0,
+            "trayIndex": 1,
+            "pieceId": "I2",
+            "variantIndex": 0,
+            "x": 4,
             "y": 0
           },
           {
             "trayIndex": 2,
-            "pieceId": "L5",
+            "pieceId": "U5",
             "variantIndex": 3,
-            "x": 4,
-            "y": 6
+            "x": 6,
+            "y": 0
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "L3",
+            "variantIndex": 3,
+            "x": 0,
+            "y": 3
+          },
+          {
+            "trayIndex": 0,
+            "pieceId": "O2",
+            "variantIndex": 0,
+            "x": 3,
+            "y": 2
           },
           {
             "trayIndex": 1,
             "pieceId": "L4",
-            "variantIndex": 3,
-            "x": 4,
-            "y": 5
-          },
-          {
-            "trayIndex": 0,
-            "pieceId": "L4",
-            "variantIndex": 1,
-            "x": 3,
-            "y": 5
-          },
-          {
-            "trayIndex": 2,
-            "pieceId": "R23",
-            "variantIndex": 1,
-            "x": 2,
-            "y": 0
+            "variantIndex": 2,
+            "x": 6,
+            "y": 3
           },
           {
             "trayIndex": 2,
             "pieceId": "V5",
-            "variantIndex": 1,
-            "x": 0,
-            "y": 6
-          },
-          {
-            "trayIndex": 1,
-            "pieceId": "T4",
-            "variantIndex": 3,
-            "x": 0,
-            "y": 2
+            "variantIndex": 2,
+            "x": 4,
+            "y": 3
           },
           {
             "trayIndex": 0,
@@ -217,92 +245,64 @@
           },
           {
             "trayIndex": 2,
-            "pieceId": "I3",
-            "variantIndex": 1,
+            "pieceId": "O2",
+            "variantIndex": 0,
             "x": 0,
             "y": 5
           },
           {
             "trayIndex": 1,
-            "pieceId": "O2",
-            "variantIndex": 0,
-            "x": 1,
+            "pieceId": "T4",
+            "variantIndex": 1,
+            "x": 2,
             "y": 5
           },
           {
             "trayIndex": 0,
-            "pieceId": "L5",
-            "variantIndex": 2,
-            "x": 1,
-            "y": 4
-          },
-          {
-            "trayIndex": 0,
             "pieceId": "I2",
-            "variantIndex": 0,
-            "x": 3,
-            "y": 6
-          },
-          {
-            "trayIndex": 2,
-            "pieceId": "L4",
-            "variantIndex": 0,
-            "x": 4,
-            "y": 2
-          },
-          {
-            "trayIndex": 1,
-            "pieceId": "T5",
-            "variantIndex": 0,
-            "x": 4,
-            "y": 1
-          },
-          {
-            "trayIndex": 0,
-            "pieceId": "I2",
-            "variantIndex": 1,
-            "x": 2,
-            "y": 2
-          },
-          {
-            "trayIndex": 1,
-            "pieceId": "I2",
-            "variantIndex": 1,
-            "x": 2,
-            "y": 0
-          },
-          {
-            "trayIndex": 2,
-            "pieceId": "R23",
-            "variantIndex": 1,
-            "x": 6,
-            "y": 2
-          },
-          {
-            "trayIndex": 2,
-            "pieceId": "T4",
-            "variantIndex": 2,
-            "x": 1,
-            "y": 6
-          },
-          {
-            "trayIndex": 1,
-            "pieceId": "T4",
             "variantIndex": 0,
             "x": 2,
             "y": 0
           },
           {
+            "trayIndex": 1,
+            "pieceId": "L3",
+            "variantIndex": 2,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "I3",
+            "variantIndex": 0,
+            "x": 0,
+            "y": 7
+          },
+          {
             "trayIndex": 0,
-            "pieceId": "V5",
+            "pieceId": "I2",
             "variantIndex": 1,
-            "x": 2,
+            "x": 5,
             "y": 2
+          },
+          {
+            "trayIndex": 1,
+            "pieceId": "I4",
+            "variantIndex": 0,
+            "x": 4,
+            "y": 0
+          },
+          {
+            "trayIndex": 2,
+            "pieceId": "T4",
+            "variantIndex": 2,
+            "x": 4,
+            "y": 6
           }
         ],
         "rescueAfterPlacementIndices": [],
-        "score": 592,
-        "lines": 7,
+        "score": 400,
+        "lines": 5,
         "rescues": 0
       }
     },

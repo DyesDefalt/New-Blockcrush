@@ -312,7 +312,6 @@ abstract final class DisplayNameValidator {
     'support',
     'system',
     'kubosnap',
-    'blockcrush',
     'developer',
     'gamemaster',
     'pacer',

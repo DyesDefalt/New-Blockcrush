@@ -185,6 +185,12 @@ void main() {
         );
         if (expectValid) {
           validCount++;
+          if (name == 'daily_scored_2026_12_05') {
+            expect(
+              log.seedHex,
+              DailySeed.computeDailySeed('2026-12-05').toHex(),
+            );
+          }
           expect(result.computedScore, log.score);
           expect(result.computedLines, log.linesCleared);
           expect(result.computedRescues, log.rescuesUsed);

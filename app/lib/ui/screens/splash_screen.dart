@@ -21,18 +21,27 @@ class SplashScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ExcludeSemantics(
-                  child: Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: scheme.primary, width: 2),
-                    ),
-                    child: Icon(
-                      Icons.grid_view_rounded,
-                      size: 46,
-                      color: scheme.onPrimaryContainer,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Image.asset(
+                      'assets/images/kubosnap_logo_mark.png',
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: scheme.primary, width: 2),
+                        ),
+                        child: Icon(
+                          Icons.grid_view_rounded,
+                          size: 48,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
                     ),
                   ),
                 ),

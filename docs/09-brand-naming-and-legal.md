@@ -1,9 +1,10 @@
-# Blockcrush — Brand, Naming & Legal
+# KuboSnap — Brand, Naming & Legal
 
-Versi: 0.1  
+Versi: 0.2 (`D-014` / `D-016`)  
+**Keputusan Nama Resmi:** **APPROVED — KuboSnap (`com.kubosnap.app`)** (`D-014` / `D-016`)  
 Dokumen ini bukan nasihat hukum. Gunakan sebagai checklist untuk dibawa ke counsel.
 
-Dokumen terkait: [`05-safety-guardrails.md`](05-safety-guardrails.md), [`08-store-listing-and-aso.md`](08-store-listing-and-aso.md)
+Dokumen terkait: [`05-safety-guardrails.md`](05-safety-guardrails.md), [`08-store-listing-and-aso.md`](08-store-listing-and-aso.md), [`14-store-readiness.md`](14-store-readiness.md)
 
 ---
 
@@ -11,58 +12,57 @@ Dokumen terkait: [`05-safety-guardrails.md`](05-safety-guardrails.md), [`08-stor
 
 | Risiko | Tingkat | Catatan |
 |---|---|---|
-| Nama "Blockcrush" mirip "Block Crush: Block Puzzle" | Tinggi | Sudah ada di Google Play (Wonderful Studio) |
-| Nama "Block Blast!" milik Hungry Studio | Tinggi | Jangan dipakai di metadata, kode, atau marketing |
-| UI/art terlalu mirip game lain | Sedang | Mekanik boleh, ekspresi tidak |
-| Aset AI tanpa lisensi jelas | Sedang | Perlu provenance dan review |
-| Klaim "no ads" menyesatkan | Sedang | Rewarded ads tetap ada |
-| Data safety tidak cocok dengan SDK | Sedang | Penyebab umum penolakan |
-| Musik/font tanpa lisensi komersial | Sedang | Simpan bukti lisensi |
+| Konflik working title awal (`D-006`) dengan "Block Crush: Block Puzzle" | **Terselesaikan (`D-014`/`D-016`)** | Working title awal dihentikan penuh; rilis menggunakan merek resmi **KuboSnap** (`com.kubosnap.app`, 0 tabrakan Play Store) |
+| Nama "Block Blast!" milik Hungry Studio | Tinggi (Guardrail S2) | Jangan dipakai di metadata, kode, atau marketing |
+| Pendaftaran merek formal **KuboSnap** | Sedang (Pra-Rilis) | Ajukan search & registrasi formal DJKI/USPTO/EUIPO (Nice Kelas 9 & 41) sebelum belanja marketing besar |
+| UI/art terlalu mirip game lain | Rendah (Terkontrol) | Mekanik boleh, ekspresi tidak; 100% visual & audio orisinal KuboSnap (§14) |
+| Aset AI tanpa lisensi jelas | Rendah (Terkontrol) | Semua aset studio brand KuboSnap memiliki log provenance & review manusia (§6 & §14) |
+| Klaim "no ads" menyesatkan | Sedang | Rewarded ads tetap ada; copy toko & Settings transparan |
+| Data safety tidak cocok dengan SDK | Sedang | Penyebab umum penolakan; selaras dengan [`14-store-readiness.md`](14-store-readiness.md) §4 |
+| Musik/font tanpa lisensi komersial | Rendah (Terkontrol) | Audio 100% prosedural internal; font OS/Apache-2.0; 0 GPL/AGPL (§14) |
 
 ---
 
-## 2. Analisis Nama
+## 2. Analisis Nama & Keputusan Final
 
-### 2.1 Fakta
+### 2.1 Fakta & Latar Belakang Historis (`D-006` → `D-014` / `D-016`)
 
 - "Block Blast!" adalah game puzzle blok populer dari Hungry Studio.
-- "Block Crush: Block Puzzle" adalah game lain dari Wonderful Studio yang sudah ada di Google Play.
-- "Blockcrush" (satu kata) secara fonetik sangat dekat dengan "Block Crush" (dua kata).
-- Merek terdaftar atau tidak, risiko kebingungan konsumen tetap ada.
+- "Block Crush: Block Puzzle" adalah game lain dari Wonderful Studio yang sudah ada di Google Play (ditemukan 8+ aplikasi menggunakan frasa "Block Crush").
+- Working title awal proyek (`D-006`, telah dicabut oleh `D-014` / `D-016`) secara fonetik terlalu dekat dengan "Block Crush" sehingga menimbulkan risiko kebingungan konsumen.
+- **Keputusan Resmi (`D-014` / `D-016`):** Proyek telah resmi di-rebrand penuh ke **KuboSnap** (`com.kubosnap.app`) di seluruh kode, salt seed harian (`"kubosnap-v1:"`), aset visual, dan dokumentasi.
 
-### 2.2 Implikasi
+### 2.2 Implikasi Kebijakan
 
 - Google Play dapat menolak metadata jika dianggap menyesatkan atau melanggar hak merek.
 - Pemilik merek dapat mengajukan complain/takedown.
-- ASO akan sulit karena pengguna mencari "Block Blast", bukan "Blockcrush".
-- Rebrand setelah launch mahal: logo, screenshot, domain, sosial, ulasan, dan ingatan pemain.
+- Menggunakan nama orisinal **KuboSnap** mempermudah pembangunan brand, meminimalkan risiko sengketa merek, dan menghindari biaya rebrand pasca-launch.
 
-### 2.3 Opsi
+### 2.3 Keputusan Nama & Opsi yang Dievaluasi
 
-| Opsi | Kelebihan | Kekurangan | Rekomendasi |
+| Opsi | Kelebihan | Kekurangan | Keputusan |
 |---|---|---|---|
-| Pertahankan "Blockcrush" | Nama sudah dipakai di brief; mudah diingat | Risiko konflik tinggi | Hanya jika search clear + logo distintif |
-| "Blokcrush" (ejaan ID) | Sedikit lebih unik; relevan pasar ID | Masih dekat secara fonetik | Cek merek; opsi kedua |
-| "Kubik Crush" | Jauh dari konflik; mudah diucapkan | Perlu brand building | Opsi aman |
-| "Blockcrush: [subjudul distintif]" | Mempertahankan nama + diferensiasi | Tidak menghilangkan risiko utama | Sementara, sambil cek legal |
-| Ganti total | Risiko rendah | Kehilangan identitas awal | Jika search menemukan konflik |
+| **KuboSnap** (`com.kubosnap.app`) | 100% orisinal, 0 tabrakan Play Store, mudah diingat lintas ID/EN, selaras identitas kubus geometris | Perlu brand building & registrasi formal DJKI/USPTO/EUIPO | **APPROVED (`D-014` / `D-016`)** |
+| Pertahankan working title awal (`D-006`) | Nama lama di brief awal | Risiko konflik sangat tinggi dengan "Block Crush" | **Ditolak / Superseded (`D-014`/`D-016`)** |
+| Variasi ejaan lokal dari working title | Sedikit lebih unik | Masih terlalu dekat secara fonetik dengan "Block Crush" | **Ditolak (`D-014`/`D-016`)** |
+| "Kubik Crush" | Jauh dari "Block" | Masih membawa kata generik "Crush" | **Ditolak** (dipilih **KuboSnap**) |
 
-### 2.4 Rencana Pencarian Merek
+### 2.4 Rencana Pencarian & Registrasi Merek Formal (**KuboSnap**)
 
 1. **DJKI** (Direktorat Jenderal Kekayaan Intelektual) — kelas Nice 9 (perangkat lunak/game) dan 41 (hiburan).
 2. **USPTO TESS** — kelas 9/41.
 3. **EUIPO eSearch** — kelas 9/41.
 4. **WIPO Global Brand Database**.
-5. **Google Play / App Store** — cek nama dan ikon.
-6. **Domain** — `.com`, `.id`, `.game`; handle sosial.
+5. **Google Play / App Store** — cek nama dan ikon (*Play Store dicek: 0 tabrakan untuk `KuboSnap`*).
+6. **Domain** — `kubosnap.app`, `.com`, `.id`; handle sosial.
 7. **Common law** — cari penggunaan sebelumnya di komunitas/game.
 
-**Keputusan:** jika ada merek terdaftar yang identik/mirip di kelas 9/41, jangan pakai nama tersebut tanpa pendapat counsel.
+**Keputusan:** jika ada merek terdaftar yang identik/mirip di kelas 9/41, konsultasikan dengan counsel sebelum rilis komersial luas.
 
 ### 2.5 Nama Paket
 
-- Gunakan `com.<studio>.blockcrush` atau `com.<studio>.blokcrush`.
-- Jangan memakai `com.block.*`, `com.blockblast.*`, atau pola yang menyerupai game lain.
+- **Aktif (`D-014` / `D-016`):** **`com.kubosnap.app`** (unik, konsisten dengan merek resmi, 0 tabrakan Play Store).
+- Jangan memakai `com.block.*`, `com.blockblast.*`, atau pola apa pun yang menyerupai game pesaing.
 - Nama paket tidak terlihat pemain, tetapi bisa menjadi bukti itikad buruk jika menyerupai pesaing.
 
 ---
@@ -273,57 +273,60 @@ Jika kita merasa ditiru:
 
 ## 12. Checklist Legal Sebelum Launch
 
-- [ ] Trademark search "Blockcrush"/"Blokcrush" selesai.
-- [ ] Keputusan nama final dan cadangan.
-- [ ] Nama paket unik.
-- [ ] Semua aset punya lisensi/provenance.
-- [ ] Aset AI direview dan didokumentasikan.
-- [ ] Font/musik/SFX berlisensi komersial.
-- [ ] Tidak ada merek pesaing di metadata.
-- [ ] Privacy policy sesuai UU PDP/GDPR/COPPA.
-- [ ] Terms of service tersedia.
-- [ ] Data safety cocok dengan SDK.
-- [ ] Content rating terisi.
-- [ ] IAP/refund policy jelas.
-- [ ] Takedown contact tersedia.
+- [x] Keputusan nama final disetujui: **KuboSnap** (`com.kubosnap.app`, `D-014` / `D-016`, 0 tabrakan di Google Play).
+- [ ] Pencarian & pendaftaran merek formal **KuboSnap** (DJKI/USPTO/EUIPO, kelas Nice 9 & 41) selesai sebelum rilis publik.
+- [x] Nama paket unik (`com.kubosnap.app`).
+- [x] Semua aset punya lisensi/provenance (§14 di bawah).
+- [x] Aset AI studio brand direview dan didokumentasikan (§6 & §14).
+- [x] Font/musik/SFX berlisensi komersial / 100% Own IP.
+- [x] Tidak ada merek pesaing di metadata.
+- [ ] Privacy policy sesuai UU PDP/GDPR/COPPA di-host di URL HTTPS publik (draf siap: [`privacy-policy.md`](privacy-policy.md)).
+- [ ] Terms of service di-host di URL HTTPS publik (draf siap: [`terms-of-service.md`](terms-of-service.md)).
+- [x] Data safety cocok dengan SDK ([`14-store-readiness.md`](14-store-readiness.md) §4).
+- [x] Content rating terisi ([`14-store-readiness.md`](14-store-readiness.md) §3).
+- [x] IAP/refund policy jelas.
+- [ ] Takedown contact aktif (`support@kubosnap.app` / `privacy@kubosnap.app`).
 - [ ] Counsel review untuk risiko tinggi.
-- [ ] Kebijakan display name & moderasi tersedia.
-- [ ] Mekanisme report/block dan SLA respons.
-- [ ] Pacer berlabel di semua permukaan (app, screenshot, video).
-- [ ] Leaderboard opt-out dan deletion request berfungsi.
-- [ ] ToS mencakup UGC (display name) dan perilaku terlarang.
+- [x] Kebijakan display name & moderasi tersedia.
+- [x] Mekanisme report/block dan SLA respons.
+- [x] Pacer berlabel di semua permukaan (app, screenshot, video).
+- [x] Leaderboard opt-out dan deletion request berfungsi.
+- [x] ToS mencakup UGC (display name) dan perilaku terlarang.
 
 ---
 
 ## 13. Keputusan yang Dibutuhkan
 
-1. Apakah "Blockcrush" dipertahankan atau diganti?
-2. Siapa yang melakukan trademark search dan kapan?
-3. Apakah perlu mendaftarkan merek di DJKI?
+1. ~~Apakah working title awal dipertahankan atau diganti?~~ **APPROVED (`D-014` / `D-016`):** Diganti penuh ke **KuboSnap** (`com.kubosnap.app`).
+2. Siapa yang melakukan trademark search & pendaftaran formal **KuboSnap** (DJKI/USPTO/EUIPO) dan kapan?
+3. Apakah perlu mendaftarkan merek **KuboSnap** di DJKI sejak soft launch?
 4. Apakah perlu DPA dengan vendor analytics/ads?
 5. Apakah target pasar mencakup EU/UK/US (menentukan GDPR/COPPA)?
 6. Apakah game akan masuk Families program?
 7. Siapa counsel/advisor yang menangani sengketa?
 8. Apakah display name boleh dikustomisasi bebas, atau hanya preset + nomor?
-9. Berapa lama data leaderboard disimpan dan bagaimana proses hapusnya?
+9. Berapa lama data leaderboard disimpan dan bagaimana proses hapusnya? *(Tercatat di [`privacy-policy.md`](privacy-policy.md) §6: League 12 bln, Daily 90 hari, Report 12 bln, Analytics 14 bln.)*
 10. Apakah perlu DPA dengan Firebase/AdMob untuk pengguna EU?
 
 ---
 
 ## 14. Log Provenance Aset & Audit Lisensi Paket (MVP)
 
-**Keputusan Merek & Paket Final (`D-014`):**  
-Untuk menghilangkan risiko konflik merek dari working title awal (lihat Bagian 1–2 di atas), rilis MVP menggunakan identitas merek orisinal **`KuboSnap`** dengan package ID unik **`com.kubosnap.app`**. Seluruh metadata toko, privasi, ketentuan layanan, ikon, dan audio diproduksi secara orisinal untuk `KuboSnap` (lihat [`14-store-readiness.md`](14-store-readiness.md), [`privacy-policy.md`](privacy-policy.md), dan [`terms-of-service.md`](terms-of-service.md)).
+**Keputusan Merek & Paket Final (`D-014` / `D-016` — APPROVED: KuboSnap):**  
+Untuk menghilangkan risiko konflik merek dari working title awal (lihat Bagian 1–2 di atas), rilis MVP menggunakan identitas merek resmi **`KuboSnap`** dengan package ID unik **`com.kubosnap.app`** dan salt Daily Challenge **`"kubosnap-v1:"`**. Seluruh metadata toko, privasi, ketentuan layanan, studio brand asset suite, dan audio diproduksi secara orisinal untuk `KuboSnap` (lihat [`14-store-readiness.md`](14-store-readiness.md), [`privacy-policy.md`](privacy-policy.md), dan [`terms-of-service.md`](terms-of-service.md)).
 
-### 14.1 Log Provenance Aset Orisinal (100% Own IP)
+### 14.1 Log Provenance Aset Orisinal (100% Original IP)
 
-Seluruh aset audio dan identitas visual MVP dibuat secara prosedural menggunakan skrip Python internal tanpa sampel pihak ketiga, tanpa stok komersial yang membatasi redistribusi, dan tanpa model generatif AI berisiko hak cipta.
+Seluruh aset audio dibuat secara prosedural murni menggunakan Python internal tanpa sampel pihak ketiga. Seluruh **KuboSnap Studio Brand Asset Suite** dihasilkan secara orisinal melalui **Antigravity `generate_image`** (mematuhi penuh Bagian 6: tanpa meniru gaya artis hidup, tanpa karakter/merek pihak ketiga, lulus review manusia/audit) dan dipaketkan secara deterministik lintas dimensi/platform oleh skrip internal `tools/generate_brand_assets.py`.
 
-| Aset / Kelompok Aset | Skrip Sumber | Metode Pembuatan | Lisensi & Kepemilikan | Tanggal Audit | Catatan Kepatuhan |
+| Aset / Kelompok Aset | File / Path Aset | Metode & Skrip Sumber | Lisensi & Kepemilikan | Tanggal Audit | Catatan Kepatuhan |
 |---|---|---|---|---|---|
-| **Audio SFX & Musik Prosedural** (`app/assets/audio/*.wav`) | `tools/generate_audio.py` | Sintesis gelombang prosedural murni (Python standard library: `math`, `wave`, `struct`) — envelope ADSR, harmonik, dan perkusi sintetis orisinal untuk pickup, snap, invalid, line clear 1–4, combo, perfect clear, game over, UI tap, coin, reward, serta dual-layer BGM (`bgm_base.wav`, `bgm_combo.wav`). | **100% Own IP** (karya orisinal internal; bebas klaim royalti pihak ketiga) | 2026-12-05 | Zero sampel eksternal; zero audio AI; siap penggunaan komersial lintas platform. |
-| **Ikon Aplikasi, Adaptive Layers & Aset Merek Geometris** (`app/android/app/src/main/res/mipmap-*/ic_launcher.png`, ikon web, ikon toko `512×512`, feature graphic `1024×500`) | `tools/generate_brand_assets.py` | Rendering karya geometris prosedural (kubus faceted orisinal `KuboSnap` dengan palet kontras tinggi dan simbol geometris ramah buta warna). | **100% Own IP** (karya orisinal internal) | 2026-12-05 | Zero aset stok/ripped; zero model gambar AI; tidak menyerupai ikon kompetitor. |
-| **Tipografi UI** | Sistem Android (`Roboto`) & Flutter Material default | Font bawaan OS / Flutter SDK. | Lisensi OS / Apache-2.0 (Roboto) | 2026-12-05 | Tidak meredistribusikan file font pihak ketiga tanpa lisensi. |
+| **Audio SFX & Musik Prosedural** | `app/assets/audio/*.wav` (13 SFX + `bgm_base.wav`, `bgm_combo.wav`) | Sintesis gelombang prosedural murni (`tools/generate_audio.py`, Python stdlib `math`/`wave`/`struct`) — envelope ADSR, harmonik, dan perkusi sintetis orisinal. | **100% Own IP** (karya orisinal internal; bebas klaim royalti pihak ketiga) | 2026-12-05 | Zero sampel eksternal; zero audio AI; siap penggunaan komersial lintas platform. |
+| **KuboSnap Studio Brand Kit — Store & Press Assets** | `docs/assets/kubosnap_icon_1024.png`, `docs/assets/kubosnap_icon_512.png`, `docs/assets/kubosnap_logo_dark.png`, `docs/assets/kubosnap_logo_light.png`, `docs/assets/kubosnap_mark_transparent.png`, `docs/assets/kubosnap_feature_1024x500.png`, `docs/assets/kubosnap_feature_id_1024x500.png`, `docs/assets/kubosnap_brand_sheet.png`, `docs/assets/masters/*` | Dihasilkan secara orisinal via **Antigravity `generate_image`** + dipaketkan/di-compose secara deterministik oleh `tools/generate_brand_assets.py` (kubus geometris faceted orisinal KuboSnap di latar `#0D1526` / terang). | **100% Original IP** (commercial use cleared per tool terms; milik proyek KuboSnap) | 2026-12-05 | Mematuhi §6 AI Asset Policy: zero gaya artis hidup, zero merek/ikon kompetitor, zero klaim `"No Ads"` pada feature graphic, lulus review visual. |
+| **In-App Brand UI Marks** | `app/assets/images/kubosnap_logo_mark.png`, `app/assets/images/kubosnap_logo_horizontal.png` | Turunan deterministik dari master KuboSnap via `tools/generate_brand_assets.py`. | **100% Original IP** | 2026-12-05 | Dipakai pada Splash, Home, dan brand surfaces; teruji kontras tinggi. |
+| **Android Adaptive Icons & Native Dark Splash** | `app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`, `mipmap-*/ic_launcher_foreground.png`, `mipmap-*/ic_launcher.png`, `drawable*/launch_background.xml` & splash mark (`#0D1526`) | Turunan deterministik dari master KuboSnap via `tools/generate_brand_assets.py` dengan safe-zone adaptive icon Android (`108dp` canvas / `66dp` safe zone) & latar gelap `#0D1526`. | **100% Original IP** | 2026-12-05 | Zero kemiripan dengan ikon kompetitor; terbaca jelas pada `48×48` di latar terang/gelap. |
+| **Web PWA Icons & Favicon** | `app/web/icons/Icon-192.png`, `Icon-512.png`, `Icon-maskable-192.png`, `Icon-maskable-512.png`, `app/web/favicon.png` | Turunan deterministik dari master KuboSnap via `tools/generate_brand_assets.py`. | **100% Original IP** | 2026-12-05 | Selaras dengan `app/web/manifest.json` (`KuboSnap`, `#0D1526`). |
+| **Tipografi UI** | Sistem Android (`Roboto`) & Flutter Material default | Font bawaan OS / Flutter SDK. | Lisensi OS / Apache-2.0 (`Roboto`) | 2026-12-05 | Tidak meredistribusikan file font pihak ketiga tanpa lisensi. |
 
 ### 14.2 Audit Lisensi Paket Flutter / Dart (`app/pubspec.yaml` & `app/pubspec.lock`)
 

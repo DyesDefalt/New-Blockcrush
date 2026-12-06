@@ -159,10 +159,12 @@ void main() {
     });
 
     test('computeDailySeed is deterministic and differs across dates', () {
+      expect(Tuning.dailySalt, 'kubosnap-v1:');
       final s1 = computeDailySeed('2026-12-05');
       final s2 = computeDailySeed('2026-12-05');
       final s3 = computeDailySeed('2026-12-06');
       expect(s1, s2);
+      expect(s1.toHex(), '235f0878625a50b2');
       expect(s1, isNot(s3));
       expect(s1.isNotZero, isTrue);
     });

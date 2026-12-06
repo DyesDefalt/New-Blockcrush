@@ -4,7 +4,7 @@ import { GameMode, LIMITS, ReplayPayload, ReplayPlacement } from './types';
 export const BOARD_SIZE = 8;
 export const TRAY_SIZE = 3;
 export const COLOR_COUNT = 6;
-export const DAILY_SALT = 'blockcrush-v1:';
+export const DAILY_SALT = 'kubosnap-v1:';
 
 export const TIER_A_TO_B_SCORE = 2500;
 export const TIER_B_TO_C_SCORE = 10000;

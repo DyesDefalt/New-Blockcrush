@@ -1,6 +1,6 @@
-# Blockcrush — AI Workflow
+# KuboSnap — AI Workflow
 
-Versi: 0.1  
+Versi: 0.2 (`KuboSnap` / `com.kubosnap.app`, diselaraskan dengan `D-013` / `D-014` / `D-016`)  
 Tujuan: mengubah AI dari "chatbot yang menghasilkan teks" menjadi bagian dari pipeline produksi yang bisa direview, diuji, dan dipertanggungjawabkan.
 
 Dokumen terkait: [`03-ai-prompt-pack.md`](03-ai-prompt-pack.md), [`05-safety-guardrails.md`](05-safety-guardrails.md)
@@ -68,7 +68,7 @@ Model punya batas konteks dan cenderung "lupa" detail di tengah percakapan panja
 
 **Context pack (maksimal 1 halaman):**
 ```text
-PROJECT: Blockcrush
+PROJECT: KuboSnap (com.kubosnap.app)
 STAGE: <concept/rules/prototype/...>
 GOAL: <one sentence>
 DECISIONS: <3-7 bullet keputusan yang relevan>
@@ -270,14 +270,14 @@ STATUS: proposed / accepted / superseded
 ## 13. Template Context Pack
 
 ```text
-PROJECT: Blockcrush
+PROJECT: KuboSnap (com.kubosnap.app)
 STAGE: <concept/rules/algorithm/prototype/...>
 GOAL: <one sentence>
 DECISIONS:
 - D-001 ...
-- D-002 ...
+- D-013 / D-014 / D-016 ...
 CONSTRAINTS:
-- Platform: Android first, Unity 6
+- Platform: Android first, Web, Flutter + Flame (D-013)
 - Policy: no dark patterns, family-safe ads
 - Performance: 60fps mid-range
 ARTIFACT:

@@ -8,7 +8,7 @@ abstract final class Tuning {
   static const int boardCells = boardSize * boardSize; // 64
   static const int traySize = 3;
   static const int colorCount = 6;
-  static const String dailySalt = 'blockcrush-v1:';
+  static const String dailySalt = 'kubosnap-v1:';
 
   // Difficulty tiers
   static const int tierAToBScore = 2500;

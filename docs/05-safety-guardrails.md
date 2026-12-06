@@ -1,6 +1,6 @@
-# Blockcrush — Safety Guardrails
+# KuboSnap — Safety Guardrails
 
-Versi: 1.0  
+Versi: 1.1 (`KuboSnap` / `com.kubosnap.app`)  
 Berlaku untuk: desain, kode, monetisasi, marketing, dan penggunaan AI.  
 Dokumen terkait: [`02-monetization-and-economy.md`](02-monetization-and-economy.md), [`03-ai-prompt-pack.md`](03-ai-prompt-pack.md), [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md)
 
@@ -85,7 +85,7 @@ Dokumen ini mendefinisikan batas yang tidak boleh dilewati. Tujuannya bukan memp
 
 ## 5. Perlindungan Minor
 
-**Posisi produk:** Blockcrush ditujukan untuk 13+, tetapi tampilannya ramah keluarga. Karena puzzle blok menarik semua umur, kita harus menganggap ada kemungkinan pengguna anak-anak.
+**Posisi produk:** **KuboSnap** (`com.kubosnap.app`) ditujukan untuk 13+, tetapi tampilannya ramah keluarga. Karena puzzle blok menarik semua umur, kita harus menganggap ada kemungkinan pengguna anak-anak.
 
 **Default yang wajib:**
 - Iklan family-safe (`maxAdContentRating` G/PG).
@@ -193,14 +193,14 @@ Dokumen ini mendefinisikan batas yang tidak boleh dilewati. Tujuannya bukan memp
 **Wajib:**
 - Semua aset original, commissioned, atau berlisensi jelas.
 - Simpan provenance: sumber, lisensi, tanggal, pembuat.
-- Cek merek "Blockcrush" sebelum rilis (DJKI, USPTO, EUIPO, app store, domain, sosial).
-- Gunakan nama paket yang unik, bukan menyerupai game lain.
+- Cek dan daftarkan merek **KuboSnap** sebelum rilis publik luas (DJKI, USPTO, EUIPO, app store, domain, sosial).
+- Gunakan nama paket yang unik (`com.kubosnap.app`), bukan menyerupai game lain.
 - Jangan memakai nama, ikon, atau screenshot pesaing.
 - Jangan memakai kata kunci merek pesaing di metadata.
 - Jangan memakai karakter, font, atau musik tanpa lisensi.
 - Untuk aset AI: cek terms of service, hindari gaya artis hidup, hindari merek/karakter terkenal, review manusia.
 
-**Catatan penting:** sudah ada game "Block Crush: Block Puzzle" di Google Play. Nama "Blockcrush" berisiko membingungkan. Lihat [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) sebelum mencetak logo atau mengajukan nama.
+**Catatan merek (`D-014` / `D-016`):** karena sudah ada game "Block Crush: Block Puzzle" di Google Play, working title awal telah diganti sepenuhnya menjadi merek orisinal **KuboSnap** (`com.kubosnap.app`, 0 tabrakan Play Store). Lihat [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) untuk log provenance aset dan status pendaftaran merek formal.
 
 ---
 
@@ -261,11 +261,12 @@ Dokumen ini mendefinisikan batas yang tidak boleh dilewati. Tujuannya bukan memp
 ## 11. Checklist Pra-Rilis
 
 **Legal & merek**
-- [ ] Trademark search "Blockcrush" selesai.
-- [ ] Nama paket unik dan tidak menyerupai pesaing.
-- [ ] Semua aset punya lisensi/provenance.
-- [ ] Tidak ada merek pesaing di metadata.
-- [ ] Privacy policy dan terms tersedia.
+- [x] Konflik merek awal diselesaikan ke **KuboSnap** (`com.kubosnap.app`, `D-014` / `D-016`, 0 tabrakan Play Store).
+- [ ] Pencarian & pendaftaran merek formal **KuboSnap** (DJKI/USPTO/EUIPO) selesai sebelum rilis publik.
+- [x] Nama paket unik (`com.kubosnap.app`) dan tidak menyerupai pesaing.
+- [x] Semua aset punya lisensi/provenance ([`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) §14).
+- [x] Tidak ada merek pesaing di metadata.
+- [ ] Privacy policy dan terms tersedia di URL HTTPS publik (draf siap di [`privacy-policy.md`](privacy-policy.md) & [`terms-of-service.md`](terms-of-service.md)).
 
 **Privasi**
 - [ ] Consent (UMP) muncul sebelum ad SDK init.
