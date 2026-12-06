@@ -614,5 +614,286 @@
         "type": "int"
       }
     }
+  },
+
+  "ageGateTitle": "Confirm Your Birth Year",
+  "@ageGateTitle": {
+    "description": "Title of the neutral age-screening gate shown before ad/consent setup"
+  },
+  "ageGateBody": "Enter your birth year so KuboSnap can apply the right privacy, advertising, and leaderboard protections for your age.",
+  "@ageGateBody": {
+    "description": "Neutral explanation text on the age-screening screen"
+  },
+  "ageGatePromptYear": "Birth Year",
+  "@ageGatePromptYear": {
+    "description": "Label for the birth year input or picker on the age-screening screen"
+  },
+  "ageGateConfirm": "Continue",
+  "@ageGateConfirm": {
+    "description": "Confirm button label on the age-screening screen"
+  },
+  "ageGateChildNotice": "Players under 13 use Child-Safe Mode: personalized ads, behavioral analytics, public leaderboards, and custom display names are turned off automatically.",
+  "@ageGateChildNotice": {
+    "description": "Notice explaining protections enabled for players under 13"
+  },
+  "ageGateSelectYear": "Select your birth year",
+  "@ageGateSelectYear": {
+    "description": "Hint or dropdown prompt asking the user to pick their birth year"
+  },
+  "ageGateUnder13Badge": "Under 13 · Child-Safe Mode",
+  "@ageGateUnder13Badge": {
+    "description": "Badge displayed in settings or profile when under-13 protections are active"
+  },
+
+  "privacyPolicySummaryBody": "KuboSnap collects the minimum data needed to run fairly and safely.\n\n• Anonymous Account: We use an anonymous Firebase Auth ID to sync scores and prevent cheating — no email, phone number, or real name is required.\n• Local Save & Preferences: Game progress, themes, and accessibility settings are stored locally on your device.\n• Ads & Consent: Ads load only after your consent choice (GDPR / UU PDP). Players under 13 receive only non-personalized G-rated ads, with behavioral analytics and public leaderboards disabled.\n• Analytics: Telemetry is scrubbed of personal identifiers and requires consent (and age 13+).\n• Your Rights & Deletion: You can update ad preferences or permanently delete your server profile, leaderboard entries, and anonymous ID anytime in Settings → Delete My Data.",
+  "@privacyPolicySummaryBody": {
+    "description": "Accurate offline Privacy Policy summary shown in the in-app Privacy Policy dialog"
+  },
+  "termsOfServiceSummaryBody": "By playing KuboSnap, you agree to these core terms:\n\n• Fair Play: Ranked Classic and Daily Challenge runs include deterministic replay verification. Forged scores, tampering, or abusive display names may result in score rejection or leaderboard restriction.\n• Pacer Transparency: When league cohorts are small, clearly labeled \"Pacer\" benchmark entries may fill empty slots. Pacers never claim human coin rewards.\n• In-App Purchases: All purchases are processed securely by Google Play Billing and verified server-side. Remove Ads removes forced interstitial and banner ads; rewarded ads remain optional. Refunds follow Google Play policies.\n• Age & Safety: Players under 13 play in Child-Safe Mode without public leaderboards or personalized ads.\n• Support & Appeals: Contact support with your anonymous Support ID found in Settings → About.",
+  "@termsOfServiceSummaryBody": {
+    "description": "Accurate offline Terms of Service summary shown in the in-app Terms of Service dialog"
+  },
+  "privacyPolicyUrlLabel": "https://kubosnap.app/privacy",
+  "@privacyPolicyUrlLabel": {
+    "description": "Canonical Privacy Policy HTTPS URL"
+  },
+  "termsOfServiceUrlLabel": "https://kubosnap.app/terms",
+  "@termsOfServiceUrlLabel": {
+    "description": "Canonical Terms of Service HTTPS URL"
+  },
+
+  "settingsLicensesTitle": "Open Source Licenses",
+  "@settingsLicensesTitle": {
+    "description": "Settings menu tile title opening Flutter open-source license attributions"
+  },
+  "settingsLicensesSubtitle": "View third-party package licenses and notices.",
+  "@settingsLicensesSubtitle": {
+    "description": "Settings menu tile subtitle for Open Source Licenses"
+  },
+  "settingsAboutTitle": "About & Support ID",
+  "@settingsAboutTitle": {
+    "description": "Settings menu tile title for app version and support ID"
+  },
+  "settingsSupportIdLabel": "Anonymous Support ID",
+  "@settingsSupportIdLabel": {
+    "description": "Label above the copyable anonymous Firebase/support identifier"
+  },
+  "settingsCopyId": "Copy ID",
+  "@settingsCopyId": {
+    "description": "Action button to copy the anonymous support ID to clipboard"
+  },
+  "settingsDeleteFailed": "Could not reach the server to delete your online data. Please connect to the internet and try again.",
+  "@settingsDeleteFailed": {
+    "description": "Honest error shown when server data deletion fails or is offline"
+  },
+
+  "leagueMaintenanceTitle": "League Under Maintenance",
+  "@leagueMaintenanceTitle": {
+    "description": "Heading displayed when leaderboards are disabled via Remote Config or fail-closed guard"
+  },
+  "leagueMaintenanceBody": "Online leaderboards are temporarily paused for maintenance. Your Classic and Daily gameplay continue normally.",
+  "@leagueMaintenanceBody": {
+    "description": "Body copy when leaderboards are paused for maintenance"
+  },
+  "leagueMinorBlockedTitle": "Public Leaderboards Disabled",
+  "@leagueMinorBlockedTitle": {
+    "description": "Heading shown when an under-13 Child-Safe Mode player opens the League view"
+  },
+  "leagueMinorBlockedBody": "To protect players under 13, public leaderboards and custom display names are turned off in Child-Safe Mode. Enjoy Classic and Daily Challenge offline anytime!",
+  "@leagueMinorBlockedBody": {
+    "description": "Explanation shown when public leaderboards are disabled for under-13 accounts"
+  },
+  "leagueReportFailed": "Could not submit report right now. Please check your connection and try again.",
+  "@leagueReportFailed": {
+    "description": "Error snackbar shown when reportPlayer returns false"
+  },
+  "leagueReportSuccess": "Report submitted. Thank you for helping keep KuboSnap fair.",
+  "@leagueReportSuccess": {
+    "description": "Success snackbar shown only after reportPlayer succeeds on the server"
+  },
+  "leagueBadgePromotion": "Promote",
+  "@leagueBadgePromotion": {
+    "description": "Short pill badge for top-10 promotion zone rows"
+  },
+  "leagueBadgeSafe": "Safe",
+  "@leagueBadgeSafe": {
+    "description": "Short pill badge for safe-zone rows"
+  },
+  "leagueBadgeDemotion": "Demote",
+  "@leagueBadgeDemotion": {
+    "description": "Short pill badge for bottom-10 demotion zone rows"
+  },
+
+  "shopRestoreNoneFound": "No previous non-consumable purchases were found for this account.",
+  "@shopRestoreNoneFound": {
+    "description": "Feedback shown when Restore Purchases completes with zero restorable items"
+  },
+  "shopRestoreCount": "Restored {count} purchase(s).",
+  "@shopRestoreCount": {
+    "description": "Feedback showing exact count of restored non-consumable purchases",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "a11yPiecePlaced": "Placed",
+  "@a11yPiecePlaced": {
+    "description": "Accessibility status word when a tray piece has already been placed"
+  },
+  "a11yPieceStatusPlaceable": "placeable",
+  "@a11yPieceStatusPlaceable": {
+    "description": "Accessibility status word when a tray piece can legally fit on the board"
+  },
+  "a11yPieceStatusBlocked": "blocked",
+  "@a11yPieceStatusBlocked": {
+    "description": "Accessibility status word when a tray piece cannot fit anywhere on the board"
+  },
+  "a11yPieceSummary": "{name}, {cells} cells, {status}",
+  "@a11yPieceSummary": {
+    "description": "Localized screen reader summary of a single tray piece",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cells": {
+        "type": "int"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "a11yBoardSummary": "{filled} of 64 cells filled, row {row} is fullest, {available} of 3 tray pieces placeable",
+  "@a11yBoardSummary": {
+    "description": "Localized live screen reader summary of the 8x8 puzzle board",
+    "placeholders": {
+      "filled": {
+        "type": "int"
+      },
+      "row": {
+        "type": "int"
+      },
+      "available": {
+        "type": "int"
+      }
+    }
+  },
+  "a11yShapeI1": "Single dot",
+  "@a11yShapeI1": {
+    "description": "Accessible shape name for piece I1 (1x1)"
+  },
+  "a11yShapeI2": "2-cell bar",
+  "@a11yShapeI2": {
+    "description": "Accessible shape name for piece I2 (1x2)"
+  },
+  "a11yShapeI3": "3-cell bar",
+  "@a11yShapeI3": {
+    "description": "Accessible shape name for piece I3 (1x3)"
+  },
+  "a11yShapeI4": "4-cell bar",
+  "@a11yShapeI4": {
+    "description": "Accessible shape name for piece I4 (1x4)"
+  },
+  "a11yShapeI5": "5-cell bar",
+  "@a11yShapeI5": {
+    "description": "Accessible shape name for piece I5 (1x5)"
+  },
+  "a11yShapeO2": "2 by 2 square",
+  "@a11yShapeO2": {
+    "description": "Accessible shape name for piece O2 (2x2)"
+  },
+  "a11yShapeO3": "3 by 3 square",
+  "@a11yShapeO3": {
+    "description": "Accessible shape name for piece O3 (3x3)"
+  },
+  "a11yShapeL3": "Small corner",
+  "@a11yShapeL3": {
+    "description": "Accessible shape name for piece L3 (3-cell L corner)"
+  },
+  "a11yShapeL4": "L-shape",
+  "@a11yShapeL4": {
+    "description": "Accessible shape name for piece L4 (4-cell L)"
+  },
+  "a11yShapeJ4": "J-shape",
+  "@a11yShapeJ4": {
+    "description": "Accessible shape name for piece J4 (4-cell J)"
+  },
+  "a11yShapeT4": "T-shape",
+  "@a11yShapeT4": {
+    "description": "Accessible shape name for piece T4 (4-cell T)"
+  },
+  "a11yShapeS4": "S-zigzag",
+  "@a11yShapeS4": {
+    "description": "Accessible shape name for piece S4 (4-cell S)"
+  },
+  "a11yShapeZ4": "Z-zigzag",
+  "@a11yShapeZ4": {
+    "description": "Accessible shape name for piece Z4 (4-cell Z)"
+  },
+  "a11yShapeR23": "2 by 3 rectangle",
+  "@a11yShapeR23": {
+    "description": "Accessible shape name for piece R23 (2x3 rectangle)"
+  },
+  "a11yShapeP5": "Plus cross",
+  "@a11yShapeP5": {
+    "description": "Accessible shape name for piece P5 (5-cell plus)"
+  },
+  "a11yShapeC5": "Big corner",
+  "@a11yShapeC5": {
+    "description": "Accessible shape name for piece C5 (3x3 L corner)"
+  },
+  "a11yShapeU5": "U-shape",
+  "@a11yShapeU5": {
+    "description": "Accessible shape name for piece U5 (5-cell U)"
+  },
+  "a11yShapeV5": "Thumb block",
+  "@a11yShapeV5": {
+    "description": "Accessible shape name for piece V5 (5-cell P-pentomino)"
+  },
+  "a11yShapeW5": "Staircase",
+  "@a11yShapeW5": {
+    "description": "Accessible shape name for piece W5 (5-cell W-stair)"
+  },
+  "a11yShapeL5": "Long L-shape",
+  "@a11yShapeL5": {
+    "description": "Accessible shape name for piece L5 (5-cell long L)"
+  },
+  "a11yShapeT5": "Tall T-shape",
+  "@a11yShapeT5": {
+    "description": "Accessible shape name for piece T5 (5-cell tall T)"
+  },
+
+  "gameComboLabel": "COMBO x{count}",
+  "@gameComboLabel": {
+    "description": "Localized floating canvas popup for multi-line combos",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameStreakLabel": "STREAK {count}",
+  "@gameStreakLabel": {
+    "description": "Localized floating canvas popup for consecutive clear streaks",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gamePerfectClearPopup": "PERFECT!",
+  "@gamePerfectClearPopup": {
+    "description": "Localized floating canvas popup for clearing the entire board"
+  },
+  "gameRescueCountdown": "{seconds}s left",
+  "@gameRescueCountdown": {
+    "description": "Localized countdown label shown on the rescue offer screen",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
   }
 }

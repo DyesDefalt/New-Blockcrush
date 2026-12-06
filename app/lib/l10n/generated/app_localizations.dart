@@ -1542,6 +1542,354 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Score {score}, best {best}'**
   String semanticsScoreSummary(int score, int best);
+
+  /// Title of the neutral age-screening gate shown before ad/consent setup
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Your Birth Year'**
+  String get ageGateTitle;
+
+  /// Neutral explanation text on the age-screening screen
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your birth year so KuboSnap can apply the right privacy, advertising, and leaderboard protections for your age.'**
+  String get ageGateBody;
+
+  /// Label for the birth year input or picker on the age-screening screen
+  ///
+  /// In en, this message translates to:
+  /// **'Birth Year'**
+  String get ageGatePromptYear;
+
+  /// Confirm button label on the age-screening screen
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get ageGateConfirm;
+
+  /// Notice explaining protections enabled for players under 13
+  ///
+  /// In en, this message translates to:
+  /// **'Players under 13 use Child-Safe Mode: personalized ads, behavioral analytics, public leaderboards, and custom display names are turned off automatically.'**
+  String get ageGateChildNotice;
+
+  /// Hint or dropdown prompt asking the user to pick their birth year
+  ///
+  /// In en, this message translates to:
+  /// **'Select your birth year'**
+  String get ageGateSelectYear;
+
+  /// Badge displayed in settings or profile when under-13 protections are active
+  ///
+  /// In en, this message translates to:
+  /// **'Under 13 · Child-Safe Mode'**
+  String get ageGateUnder13Badge;
+
+  /// Accurate offline Privacy Policy summary shown in the in-app Privacy Policy dialog
+  ///
+  /// In en, this message translates to:
+  /// **'KuboSnap collects the minimum data needed to run fairly and safely.\n\n• Anonymous Account: We use an anonymous Firebase Auth ID to sync scores and prevent cheating — no email, phone number, or real name is required.\n• Local Save & Preferences: Game progress, themes, and accessibility settings are stored locally on your device.\n• Ads & Consent: Ads load only after your consent choice (GDPR / UU PDP). Players under 13 receive only non-personalized G-rated ads, with behavioral analytics and public leaderboards disabled.\n• Analytics: Telemetry is scrubbed of personal identifiers and requires consent (and age 13+).\n• Your Rights & Deletion: You can update ad preferences or permanently delete your server profile, leaderboard entries, and anonymous ID anytime in Settings → Delete My Data.'**
+  String get privacyPolicySummaryBody;
+
+  /// Accurate offline Terms of Service summary shown in the in-app Terms of Service dialog
+  ///
+  /// In en, this message translates to:
+  /// **'By playing KuboSnap, you agree to these core terms:\n\n• Fair Play: Ranked Classic and Daily Challenge runs include deterministic replay verification. Forged scores, tampering, or abusive display names may result in score rejection or leaderboard restriction.\n• Pacer Transparency: When league cohorts are small, clearly labeled \"Pacer\" benchmark entries may fill empty slots. Pacers never claim human coin rewards.\n• In-App Purchases: All purchases are processed securely by Google Play Billing and verified server-side. Remove Ads removes forced interstitial and banner ads; rewarded ads remain optional. Refunds follow Google Play policies.\n• Age & Safety: Players under 13 play in Child-Safe Mode without public leaderboards or personalized ads.\n• Support & Appeals: Contact support with your anonymous Support ID found in Settings → About.'**
+  String get termsOfServiceSummaryBody;
+
+  /// Canonical Privacy Policy HTTPS URL
+  ///
+  /// In en, this message translates to:
+  /// **'https://kubosnap.app/privacy'**
+  String get privacyPolicyUrlLabel;
+
+  /// Canonical Terms of Service HTTPS URL
+  ///
+  /// In en, this message translates to:
+  /// **'https://kubosnap.app/terms'**
+  String get termsOfServiceUrlLabel;
+
+  /// Settings menu tile title opening Flutter open-source license attributions
+  ///
+  /// In en, this message translates to:
+  /// **'Open Source Licenses'**
+  String get settingsLicensesTitle;
+
+  /// Settings menu tile subtitle for Open Source Licenses
+  ///
+  /// In en, this message translates to:
+  /// **'View third-party package licenses and notices.'**
+  String get settingsLicensesSubtitle;
+
+  /// Settings menu tile title for app version and support ID
+  ///
+  /// In en, this message translates to:
+  /// **'About & Support ID'**
+  String get settingsAboutTitle;
+
+  /// Label above the copyable anonymous Firebase/support identifier
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous Support ID'**
+  String get settingsSupportIdLabel;
+
+  /// Action button to copy the anonymous support ID to clipboard
+  ///
+  /// In en, this message translates to:
+  /// **'Copy ID'**
+  String get settingsCopyId;
+
+  /// Honest error shown when server data deletion fails or is offline
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server to delete your online data. Please connect to the internet and try again.'**
+  String get settingsDeleteFailed;
+
+  /// Heading displayed when leaderboards are disabled via Remote Config or fail-closed guard
+  ///
+  /// In en, this message translates to:
+  /// **'League Under Maintenance'**
+  String get leagueMaintenanceTitle;
+
+  /// Body copy when leaderboards are paused for maintenance
+  ///
+  /// In en, this message translates to:
+  /// **'Online leaderboards are temporarily paused for maintenance. Your Classic and Daily gameplay continue normally.'**
+  String get leagueMaintenanceBody;
+
+  /// Heading shown when an under-13 Child-Safe Mode player opens the League view
+  ///
+  /// In en, this message translates to:
+  /// **'Public Leaderboards Disabled'**
+  String get leagueMinorBlockedTitle;
+
+  /// Explanation shown when public leaderboards are disabled for under-13 accounts
+  ///
+  /// In en, this message translates to:
+  /// **'To protect players under 13, public leaderboards and custom display names are turned off in Child-Safe Mode. Enjoy Classic and Daily Challenge offline anytime!'**
+  String get leagueMinorBlockedBody;
+
+  /// Error snackbar shown when reportPlayer returns false
+  ///
+  /// In en, this message translates to:
+  /// **'Could not submit report right now. Please check your connection and try again.'**
+  String get leagueReportFailed;
+
+  /// Success snackbar shown only after reportPlayer succeeds on the server
+  ///
+  /// In en, this message translates to:
+  /// **'Report submitted. Thank you for helping keep KuboSnap fair.'**
+  String get leagueReportSuccess;
+
+  /// Short pill badge for top-10 promotion zone rows
+  ///
+  /// In en, this message translates to:
+  /// **'Promote'**
+  String get leagueBadgePromotion;
+
+  /// Short pill badge for safe-zone rows
+  ///
+  /// In en, this message translates to:
+  /// **'Safe'**
+  String get leagueBadgeSafe;
+
+  /// Short pill badge for bottom-10 demotion zone rows
+  ///
+  /// In en, this message translates to:
+  /// **'Demote'**
+  String get leagueBadgeDemotion;
+
+  /// Feedback shown when Restore Purchases completes with zero restorable items
+  ///
+  /// In en, this message translates to:
+  /// **'No previous non-consumable purchases were found for this account.'**
+  String get shopRestoreNoneFound;
+
+  /// Feedback showing exact count of restored non-consumable purchases
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {count} purchase(s).'**
+  String shopRestoreCount(int count);
+
+  /// Accessibility status word when a tray piece has already been placed
+  ///
+  /// In en, this message translates to:
+  /// **'Placed'**
+  String get a11yPiecePlaced;
+
+  /// Accessibility status word when a tray piece can legally fit on the board
+  ///
+  /// In en, this message translates to:
+  /// **'placeable'**
+  String get a11yPieceStatusPlaceable;
+
+  /// Accessibility status word when a tray piece cannot fit anywhere on the board
+  ///
+  /// In en, this message translates to:
+  /// **'blocked'**
+  String get a11yPieceStatusBlocked;
+
+  /// Localized screen reader summary of a single tray piece
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {cells} cells, {status}'**
+  String a11yPieceSummary(String name, int cells, String status);
+
+  /// Localized live screen reader summary of the 8x8 puzzle board
+  ///
+  /// In en, this message translates to:
+  /// **'{filled} of 64 cells filled, row {row} is fullest, {available} of 3 tray pieces placeable'**
+  String a11yBoardSummary(int filled, int row, int available);
+
+  /// Accessible shape name for piece I1 (1x1)
+  ///
+  /// In en, this message translates to:
+  /// **'Single dot'**
+  String get a11yShapeI1;
+
+  /// Accessible shape name for piece I2 (1x2)
+  ///
+  /// In en, this message translates to:
+  /// **'2-cell bar'**
+  String get a11yShapeI2;
+
+  /// Accessible shape name for piece I3 (1x3)
+  ///
+  /// In en, this message translates to:
+  /// **'3-cell bar'**
+  String get a11yShapeI3;
+
+  /// Accessible shape name for piece I4 (1x4)
+  ///
+  /// In en, this message translates to:
+  /// **'4-cell bar'**
+  String get a11yShapeI4;
+
+  /// Accessible shape name for piece I5 (1x5)
+  ///
+  /// In en, this message translates to:
+  /// **'5-cell bar'**
+  String get a11yShapeI5;
+
+  /// Accessible shape name for piece O2 (2x2)
+  ///
+  /// In en, this message translates to:
+  /// **'2 by 2 square'**
+  String get a11yShapeO2;
+
+  /// Accessible shape name for piece O3 (3x3)
+  ///
+  /// In en, this message translates to:
+  /// **'3 by 3 square'**
+  String get a11yShapeO3;
+
+  /// Accessible shape name for piece L3 (3-cell L corner)
+  ///
+  /// In en, this message translates to:
+  /// **'Small corner'**
+  String get a11yShapeL3;
+
+  /// Accessible shape name for piece L4 (4-cell L)
+  ///
+  /// In en, this message translates to:
+  /// **'L-shape'**
+  String get a11yShapeL4;
+
+  /// Accessible shape name for piece J4 (4-cell J)
+  ///
+  /// In en, this message translates to:
+  /// **'J-shape'**
+  String get a11yShapeJ4;
+
+  /// Accessible shape name for piece T4 (4-cell T)
+  ///
+  /// In en, this message translates to:
+  /// **'T-shape'**
+  String get a11yShapeT4;
+
+  /// Accessible shape name for piece S4 (4-cell S)
+  ///
+  /// In en, this message translates to:
+  /// **'S-zigzag'**
+  String get a11yShapeS4;
+
+  /// Accessible shape name for piece Z4 (4-cell Z)
+  ///
+  /// In en, this message translates to:
+  /// **'Z-zigzag'**
+  String get a11yShapeZ4;
+
+  /// Accessible shape name for piece R23 (2x3 rectangle)
+  ///
+  /// In en, this message translates to:
+  /// **'2 by 3 rectangle'**
+  String get a11yShapeR23;
+
+  /// Accessible shape name for piece P5 (5-cell plus)
+  ///
+  /// In en, this message translates to:
+  /// **'Plus cross'**
+  String get a11yShapeP5;
+
+  /// Accessible shape name for piece C5 (3x3 L corner)
+  ///
+  /// In en, this message translates to:
+  /// **'Big corner'**
+  String get a11yShapeC5;
+
+  /// Accessible shape name for piece U5 (5-cell U)
+  ///
+  /// In en, this message translates to:
+  /// **'U-shape'**
+  String get a11yShapeU5;
+
+  /// Accessible shape name for piece V5 (5-cell P-pentomino)
+  ///
+  /// In en, this message translates to:
+  /// **'Thumb block'**
+  String get a11yShapeV5;
+
+  /// Accessible shape name for piece W5 (5-cell W-stair)
+  ///
+  /// In en, this message translates to:
+  /// **'Staircase'**
+  String get a11yShapeW5;
+
+  /// Accessible shape name for piece L5 (5-cell long L)
+  ///
+  /// In en, this message translates to:
+  /// **'Long L-shape'**
+  String get a11yShapeL5;
+
+  /// Accessible shape name for piece T5 (5-cell tall T)
+  ///
+  /// In en, this message translates to:
+  /// **'Tall T-shape'**
+  String get a11yShapeT5;
+
+  /// Localized floating canvas popup for multi-line combos
+  ///
+  /// In en, this message translates to:
+  /// **'COMBO x{count}'**
+  String gameComboLabel(int count);
+
+  /// Localized floating canvas popup for consecutive clear streaks
+  ///
+  /// In en, this message translates to:
+  /// **'STREAK {count}'**
+  String gameStreakLabel(int count);
+
+  /// Localized floating canvas popup for clearing the entire board
+  ///
+  /// In en, this message translates to:
+  /// **'PERFECT!'**
+  String get gamePerfectClearPopup;
+
+  /// Localized countdown label shown on the rescue offer screen
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s left'**
+  String gameRescueCountdown(int seconds);
 }
 
 class _AppLocalizationsDelegate

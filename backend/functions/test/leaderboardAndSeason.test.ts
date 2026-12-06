@@ -381,5 +381,161 @@ describe('finalizeSeason', () => {
     expect(season?.status).toBe('closed');
     const lock = await store.getSeasonLock(seasonId);
     expect(lock?.status).toBe('completed');
+
+    // Verify claimable pending_rewards persisted ONLY for real human u1 (NOT for pacer_1!)
+    const u1Pending = await store.listUnclaimedPendingSeasonRewards('u1');
+    expect(u1Pending).toHaveLength(1);
+    expect(u1Pending[0]).toMatchObject({
+      seasonId,
+      uid: 'u1',
+      tier: 'bronze',
+      newTier: 'silver',
+      rank: 2,
+      coins: 100,
+      seasonTop3Badge: true,
+      seasonTop10Particles: true,
+      claimed: false,
+    });
+    expect(await store.listUnclaimedPendingSeasonRewards('pacer_1')).toHaveLength(0);
+  });
+
+  it('applies enforcePacerTopCaps identically to getLeaderboard so humans keep top-3 and top-10 rewards (RT-08)', async () => {
+    const store = new InMemoryLeaderboardStore();
+    const seasonId = '2026-W50';
+    const cohortId = `${seasonId}_gold_1`;
+    const bounds = getSeasonBoundsUtcMs(seasonId);
+
+    await store.setSeason({
+      seasonId,
+      startsAt: bounds.startsAt,
+      endsAt: bounds.endsAt,
+      status: 'active',
+    });
+    await store.setCohort({
+      cohortId,
+      seasonId,
+      tier: 'gold',
+      memberCount: 14,
+      createdAt: bounds.startsAt,
+    });
+
+    // 4 Pacers with higher scores than all 10 humans
+    for (let i = 1; i <= 4; i++) {
+      const uid = `pacer_${i}`;
+      await store.setPlayerPublic({
+        uid,
+        displayName: `Pacer-0${i}`,
+        createdAt: bounds.startsAt,
+        isBot: true,
+        botProfile: { targetPercentile: 90 - i, label: PACER_LABEL },
+        leaderboardOptOut: false,
+        tier: 'gold',
+        avatarId: 'bot_geometric_01',
+      });
+      await store.setLeagueEntry(
+        makeEntry({ uid, seasonId, cohortId, score: 50_000 - i * 500, isBot: true }),
+      );
+    }
+
+    for (let i = 1; i <= 10; i++) {
+      const uid = `human_${i}`;
+      await store.setPlayerPublic({
+        uid,
+        displayName: `Human${i}`,
+        createdAt: bounds.startsAt,
+        isBot: false,
+        leaderboardOptOut: false,
+        tier: 'gold',
+        avatarId: 'avatar_01',
+      });
+      await store.setLeagueEntry(
+        makeEntry({ uid, seasonId, cohortId, score: 30_000 - i * 1_000, isBot: false }),
+      );
+    }
+
+    // Compare live leaderboard ranking with finalized standings — MUST match 1:1!
+    const lb = await handleGetLeaderboard(
+      store,
+      'human_1',
+      { type: 'league', seasonId, cohortId },
+      bounds.endsAt - 1000,
+    );
+    const fin = await handleFinalizeSeason(store, seasonId, bounds.endsAt);
+    const standings = fin.standingsByCohort[cohortId];
+
+    expect(standings.map((s) => s.uid)).toEqual(lb.rows.map((r) => r.uid));
+    // Max 1 Pacer in top 3 and max 3 Pacers in top 10
+    expect(standings.slice(0, 3).filter((s) => s.isBot)).toHaveLength(1);
+    expect(standings.slice(0, 10).filter((s) => s.isBot)).toHaveLength(3);
+    // human_1 and human_2 are guaranteed ranks #2 and #3 (Top 3 badge + 300 Gold coins!)
+    expect(standings[1].uid).toBe('human_1');
+    expect(standings[1].coinsAwarded).toBe(300);
+    expect(standings[1].seasonTop3Badge).toBe(true);
+    expect(standings[2].uid).toBe('human_2');
+    expect(standings[2].coinsAwarded).toBe(300);
+    expect(standings[2].seasonTop3Badge).toBe(true);
+
+    // None of the 4 Pacers received any pending reward
+    for (let i = 1; i <= 4; i++) {
+      expect(await store.listUnclaimedPendingSeasonRewards(`pacer_${i}`)).toHaveLength(0);
+    }
+  });
+
+  it('claims pending season rewards transactionally and idempotently via claimPendingSeasonRewards (RT-08)', async () => {
+    const store = new InMemoryLeaderboardStore();
+    const { handleClaimPendingSeasonRewards } = await import('../src/finalizeSeason');
+
+    // Unauthenticated rejected
+    await expect(handleClaimPendingSeasonRewards(store, undefined, 1_000)).rejects.toMatchObject({
+      code: 'unauthenticated',
+    });
+
+    // Seed two unclaimed seasons for u-claimer
+    await store.setPendingSeasonReward({
+      seasonId: '2026-W49',
+      uid: 'u-claimer',
+      tier: 'bronze',
+      newTier: 'silver',
+      tierOutcome: 'promoted',
+      rank: 1,
+      coins: 150,
+      seasonTop3Badge: true,
+      seasonTop10Particles: true,
+      claimed: false,
+      awardedAt: 1_000,
+    });
+    await store.setPendingSeasonReward({
+      seasonId: '2026-W50',
+      uid: 'u-claimer',
+      tier: 'silver',
+      newTier: 'gold',
+      tierOutcome: 'promoted',
+      rank: 3,
+      coins: 175,
+      seasonTop3Badge: true,
+      seasonTop10Particles: true,
+      claimed: false,
+      awardedAt: 2_000,
+    });
+
+    const firstClaim = await handleClaimPendingSeasonRewards(store, 'u-claimer', 5_000);
+    expect(firstClaim.claimedCoins).toBe(325);
+    expect(firstClaim.rewards).toHaveLength(2);
+    expect(firstClaim.rewards.every((r) => r.claimed && r.claimedAt === 5_000)).toBe(true);
+
+    // Second claim is an idempotent no-op returning 0 coins!
+    const secondClaim = await handleClaimPendingSeasonRewards(store, 'u-claimer', 6_000);
+    expect(secondClaim.claimedCoins).toBe(0);
+    expect(secondClaim.rewards).toEqual([]);
+
+    // Banned account cannot claim rewards
+    await store.setPlayerPrivate({
+      uid: 'u-banned-claim',
+      consentState: 'accepted',
+      banned: true,
+    });
+    await expect(
+      handleClaimPendingSeasonRewards(store, 'u-banned-claim', 7_000),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
   });
 });

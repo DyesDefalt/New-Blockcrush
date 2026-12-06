@@ -220,26 +220,26 @@ This table mirrors the **actual SDK inventory** wired in `app/pubspec.yaml` and 
 | **Legal & Brand** | Zero competitor trademarks in metadata, keywords, UI, or code | `[x]` Ready | Audited across `docs/14`, ARB files, and codebase |
 | **Legal & Brand** | All assets & packages have documented provenance & compatible licenses (zero GPL/AGPL) | `[x]` Ready | [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) §14 |
 | **Legal & Brand** | Privacy Policy & Terms of Service drafted and aligned with SDKs | `[x]` Draft Ready (`[ ]` Host HTTPS URL) | [`privacy-policy.md`](privacy-policy.md), [`terms-of-service.md`](terms-of-service.md) |
-| **Privacy** | Google UMP consent gate runs before AdMob initialization; non-personalized fallback verified | `[x]` Implemented (`[ ]` Live UMP IDs) | Consent service unit & integration tests; live UMP form configured in AdMob console |
+| **Privacy** | Google UMP consent gate runs before AdMob initialization; non-personalized fallback + NPA persistence verified | `[x]` Code Ready (`[ ]` Live UMP IDs) | Neutral Age Gate + fail-closed UMP service + consent tests; configure live UMP form in AdMob console |
 | **Privacy** | Google Play Data Safety table matches actual SDK inventory | `[x]` Ready | Section 4 above |
-| **Privacy** | Zero PII in Firebase Analytics or crash logs | `[x]` Verified | PII-free event schema & service tests |
-| **Privacy** | In-app data deletion & opt-out flows functional | `[x]` Ready (`[ ]` Live email endpoint) | Settings deletion flow + `optOutLeaderboard` callable + Privacy Policy §8 |
-| **Ads** | Zero ads during active gameplay, FTUE (first 3 runs), Daily Challenge, consent, or IAP flows | `[x]` Verified | 11-gate `InterstitialPolicy` unit test matrix |
+| **Privacy** | Zero PII in Firebase Analytics or crash logs | `[x]` Verified | PII-free event schema, child-account analytics block & service tests |
+| **Privacy** | In-app data deletion & opt-out flows functional | `[x]` Code Ready (`[ ]` Deploy & live email) | Server `deleteUserData` + Auth erasure + `optOutLeaderboard` tested (`[ ]` Deploy Functions & activate `privacy@kubosnap.app`) |
+| **Ads** | Zero ads during active gameplay, FTUE (first 3 runs), Daily Challenge, consent, or IAP flows | `[x]` Verified | 11-gate `InterstitialPolicy` + persisted `sessionCount` unit test matrix |
 | **Ads** | Interstitial frequency caps (`1/180s`, `2/session`, `6/day`, `90s` post-rewarded, `24h` post-IAP) tested | `[x]` Verified | `InterstitialPolicy` & `AdService` tests |
 | **Ads** | Honest Remove Ads copy (removes forced ads; optional rewarded ads toggleable in Settings) | `[x]` Verified | `docs/14` §1, Shop UI copy, `terms-of-service.md` §3 |
-| **Ads** | Production ad unit IDs configured (no test ads in production) | `[ ]` Pending Pre-Launch | Requires live AdMob App ID & Ad Unit IDs before release AAB upload |
-| **IAP** | Play Billing only (no external payment links), products registered, prices loaded from store | `[x]` Code Ready (`[ ]` Play Console SKUs) | `PlayBillingIapService`; configure SKUs in Play Console |
-| **IAP** | Restore Purchases, pending/cancel/error handling, server receipt validation active | `[x]` Code Ready (`[ ]` Live Play API key) | Never fakes success on unverified receipts |
-| **Content & Minors** | IARC Content Rating answers prepared; `MaxAdContentRating.g` family-safe ads enforced | `[x]` Ready | Section 3 above; AdMob request config |
-| **Content & Minors** | Zero loot boxes/gambling; zero buy pressure on minors; global leaderboard disabled for `< 13` | `[x]` Verified | Age gate / minor restriction in leaderboard & consent config |
-| **Content & Minors** | Display names filtered (max 14 chars, no profanity/URL/phone/impersonation); no photo/chat/DM | `[x]` Verified | Core & Cloud Functions display name filter |
-| **Leaderboard** | All Pacers carry hard-coded bot icon + `"Pacer"` badge (never disabled by config); UI fail-closed test | `[x]` Verified | `PacerBadge` widget & UI test |
-| **Leaderboard** | Pacers never use real human names/photos, online status, DM, or Friends tab; max 1 top-3 / 3 top-10 | `[x]` Verified | Core & `seedPacers` unit tests |
-| **Leaderboard** | Zero paid ranks/boosts; server-validated scores + async top-10 replay validation; kill switch tested | `[x]` Verified | `firestore.rules`, `submitRun`, `ReplayValidator`, Remote Config kill switch |
-| **Leaderboard** | Opt-out, Report, Block, and rate limiting tested; marketing screenshots preserve Pacer label | `[x]` Ready | Backend callables & Section 2.2 screenshot rules |
-| **Accessibility** | Colorblind palette + geometric shapes, reduced motion, separate audio/haptic toggles, `≥48dp` targets, `≥4.5:1` contrast, `≤3Hz` flash, screen reader summary | `[x]` Verified | UI & accessibility test suite |
-| **Technical** | Offline core play, UTC+7 timezone daily seed, atomic save + migration, zero secrets in repo | `[x]` Verified | Core tests, `.gitignore`, CI checks |
-| **Technical** | Release keystore signing, low-end physical device test, crash-free `≥99.5%` in internal track | `[ ]` Pending Pre-Launch | Requires upload keystore & closed testing cohort (20–50 testers) |
+| **Ads** | Production ad unit IDs & App ID configured (no test ads in production) | `[ ]` Pending Gate B | CI release build enforces non-test `ADMOB_*` IDs; supply live AdMob secrets before AAB upload |
+| **IAP** | Play Billing only (no external payment links), products registered, prices loaded from store | `[x]` Code Ready (`[ ]` Play Console SKUs) | `PlayBillingIapService`; configure 9 SKUs in Play Console |
+| **IAP** | Restore Purchases, pending/cancel/error handling, server receipt validation active | `[x]` Code Ready (`[ ]` Play API secret) | `verifyPlayPurchase` Cloud Function (fail-closed) + `autoConsume: false`; wire `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` & test with Play License Testers |
+| **Content & Minors** | IARC Content Rating answers prepared; `MaxAdContentRating.g` family-safe ads enforced | `[x]` Ready | Section 3 above; `AdMobAdService` `RequestConfiguration` |
+| **Content & Minors** | Zero loot boxes/gambling; zero buy pressure on minors; global leaderboard disabled for `< 13` | `[x]` Verified | Neutral `< 13` `AgeGateScreen`, child-safe consent/ad/analytics enforcement & league lockout tests |
+| **Content & Minors** | Display names filtered (max 14 chars, no profanity/URL/phone/leetspeak impersonation); no photo/chat/DM | `[x]` Verified | Core & Cloud Functions display name filter + leetspeak normalization |
+| **Leaderboard** | All Pacers carry hard-coded bot icon + `"Pacer"` badge (never disabled by config); UI fail-closed test | `[x]` Verified | `PacerBadge` widget & Weekly + Daily `LeagueFailClosedGuard` tests |
+| **Leaderboard** | Pacers never use real human names/photos, online status, DM, or Friends tab; max 1 top-3 / 3 top-10 | `[x]` Verified | Core, `getLeaderboard`, `finalizeSeason`, & `seedPacers` unit tests |
+| **Leaderboard** | Zero paid ranks/boosts; server-validated scores + unconditional replay validation; kill switch tested | `[x]` Verified | `firestore.rules`, `submitRun` (`#11+` validated, prior best preserved), Remote Config kill switch |
+| **Leaderboard** | Opt-out, Report, Block, idempotent season rewards, and rate limiting tested; marketing screenshots preserve Pacer label | `[x]` Code Ready (`[ ]` Deploy Functions) | Server callables + Vitest + UI persistence tests (`claimPendingSeasonRewards`, `blockedUids`, `offlineQueue`) |
+| **Accessibility** | Colorblind palette + geometric shapes, reduced motion (`MediaQuery.disableAnimationsOf`), separate audio/haptic toggles, `≥48dp` targets, `≥4.5:1` / `≥3.0:1` contrast, `≤3Hz` flash, tap/keyboard playability, screen reader semantics | `[x]` Verified | `flutter_a11y_agent` audit items `C1–C2`, `H1–H4`, `M1–M4` fixed; `meetsGuideline` EN/ID suite passing |
+| **Technical** | Offline core play, UTC+7 timezone daily seed, atomic save + migration, zero secrets in repo, R8 minification | `[x]` Verified | Core tests, `.gitignore`, CI checks, R8/ProGuard config |
+| **Technical** | Release keystore signing, low-end physical device test, crash-free `≥99.5%` in internal track | `[ ]` Pending Gate B | Requires upload keystore & closed testing cohort (20–50 testers) |
 | **AI Safety** | Human-reviewed code, verified SDK versions/licenses, zero unlicensed AI assets, prompt-injection defense | `[x]` Verified | `docs/09` §14, `docs/11`, automated test suites |
 
 ### 6.2 Mapping to `docs/07-roadmap-and-backlog.md` §9 (Launch Readiness Gate)
@@ -247,11 +247,11 @@ This table mirrors the **actual SDK inventory** wired in `app/pubspec.yaml` and 
 | Gate Area (`docs/07` §9) | Exit Requirement | Current Status | Blocking / Next Action |
 |---|---|---|---|
 | **Product** | Core loop stable (0 dead trays / 0 soft-locks), 3-step FTUE `<30s`, Daily Challenge active, atomic save & migration safe | **PASS (Code & Tests)** | Run 20–50 tester closed track for qualitative sign-off |
-| **Monetization** | Ads cap & UMP consent verified, Play Billing IAP & restore verified, honest Remove Ads copy, zero dark patterns | **PASS (Code) / PENDING (Live IDs)** | Configure live AdMob/UMP IDs & Play Console IAP SKUs |
-| **Compliance** | Privacy Policy, Terms of Service, Data Safety, IARC Content Rating, complete SDK inventory, 0 Critical red-team findings | **PASS (Docs) / PENDING (Hosting)** | Publish `privacy-policy.md` & `terms-of-service.md` to live HTTPS URLs; counsel review |
-| **Leaderboard** | Server submit/rank verified, hard-coded Pacer label + fail-closed UI test, top-10 replay validation, opt-out/report/ban, idempotent season rollover, kill switch, no paid rank | **PASS (Code & Tests) / PENDING (Deploy)** | Deploy Firestore rules, indexes & Cloud Functions with `FIREBASE_TOKEN` + enable App Check Play Integrity |
-| **Technical** | Crash-free `≥99.5%`, 60fps mid-range, offline core verified, zero secrets in repo | **PASS (Build/CI) / PENDING (Device QA)** | Sign release AAB with production keystore & benchmark on low-end Android device |
-| **Marketing** | Store listing ID/EN finalized, real-build screenshots (with Pacer label intact), zero competitor marks, review responses ready | **PASS (Copy) / PENDING (Captures)** | Capture final 8 real-build screenshots & 30s promo video from signed RC build |
+| **Monetization** | Ads cap & UMP consent verified, Play Billing IAP + fail-closed server receipt validation & restore verified, honest Remove Ads copy, zero dark patterns | **PASS (Code) / PENDING (Gate B Live IDs)** | Configure live AdMob/UMP IDs, Play Console IAP SKUs & `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` |
+| **Compliance** | Privacy Policy, Terms of Service, Data Safety, IARC Content Rating, neutral `< 13` age gate, in-app deletion, 0 Critical/High QA findings | **PASS (Gate A Code/Docs) / PENDING (Gate B Hosting)** | Publish `privacy-policy.md` & `terms-of-service.md` to live HTTPS URLs; counsel review |
+| **Leaderboard** | Server submit/rank verified, hard-coded Pacer label + fail-closed UI test, unconditional replay validation, opt-out/report/ban/delete, idempotent season rollover/claim, kill switch, no paid rank | **PASS (Code & Tests) / PENDING (Gate B Deploy)** | Deploy Firestore rules, indexes & Cloud Functions (`asia-southeast2`) with `FIREBASE_TOKEN` + enable App Check Play Integrity |
+| **Technical** | Crash-free `≥99.5%`, 60fps mid-range, offline core verified, R8 enabled, zero secrets in repo | **PASS (Build/CI) / PENDING (Gate B Device QA)** | Sign release AAB with production keystore & benchmark on low-end Android device |
+| **Marketing** | Store listing ID/EN finalized, real-build screenshots (with Pacer label intact), zero competitor marks, review responses ready | **PASS (Copy) / PENDING (Gate B Captures)** | Capture final 8 real-build screenshots & 30s promo video from signed RC build |
 
 ---
 

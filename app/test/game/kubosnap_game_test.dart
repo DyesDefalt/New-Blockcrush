@@ -621,4 +621,189 @@ void main() {
       expect(engine.tray[0].placed, isTrue);
     });
   });
+
+  group('Accessibility & Performance Hardening (C1, H1, M2, RT-16, RT-17)', () {
+    test('C1: tap-to-select tray slot + tap-to-place cell places piece without dragging', () {
+      final i1 = PieceCatalog.byId('I1');
+      final engine = RunEngine()
+        ..startRun(
+          seed: const BitMask64(101, 0),
+          customInitialTray: [
+            TraySlot(piece: i1, variantIndex: 0, colorId: 1),
+            TraySlot(piece: i1, variantIndex: 0, colorId: 2),
+            TraySlot(piece: i1, variantIndex: 0, colorId: 3),
+          ],
+        );
+      final audio = _FakeAudioPort();
+      final game = KuboSnapGame(
+        runEngine: engine,
+        audio: audio,
+        haptics: _FakeHapticPort(),
+      )..onGameResize(Vector2(390, 844));
+
+      // Tap tray slot 1 to select it.
+      final slot1Center = game.traySlotRects[1].center;
+      game.handleTapAt(Vector2(slot1Center.dx, slot1Center.dy));
+      expect(game.selectedSlotIndex, 1);
+      expect(audio.playedSfx, contains(SfxId.pick));
+
+      // Tap board cell (4, 5) to place without dragging.
+      final cellCenterX = game.boardRect.left + 4.5 * game.cellSize;
+      final cellCenterY = game.boardRect.top + 5.5 * game.cellSize;
+      final outcome = game.handleTapAt(Vector2(cellCenterX, cellCenterY));
+      expect(outcome?.accepted, isTrue);
+      expect(engine.board.isOccupied(4, 5), isTrue);
+      expect(engine.tray[1].placed, isTrue);
+      expect(game.selectedSlotIndex, isNull);
+    });
+
+    test('C1: keyboard cursor selects slot, moves cursor, renders preview, and places piece', () {
+      final i3 = PieceCatalog.byId('I3');
+      final i1 = PieceCatalog.byId('I1');
+      final board = BoardModel();
+      for (var x = 0; x < 5; x++) {
+        board.place(i1.variants[0], x, 0, 1);
+      }
+      final engine = RunEngine()
+        ..startRun(
+          seed: const BitMask64(102, 0),
+          initialBoard: board,
+          customInitialTray: [
+            TraySlot(piece: i3, variantIndex: 0, colorId: 1),
+            TraySlot(piece: i1, variantIndex: 0, colorId: 2),
+            TraySlot(piece: i1, variantIndex: 0, colorId: 3),
+          ],
+        );
+      final game = KuboSnapGame(
+        runEngine: engine,
+        audio: _FakeAudioPort(),
+        haptics: _FakeHapticPort(),
+      )..onGameResize(Vector2(390, 844));
+
+      // Select slot 0 (I3 3x1) and move cursor to (5, 0) where row 0 completes.
+      expect(game.selectTraySlot(0), isTrue);
+      expect(game.isKeyboardCursorActive, isTrue);
+      expect(game.selectedSlotIndex, 0);
+
+      // Render invalid ghost (at 0,0 which overlaps occupied cells) -> exercises H1 dashed+X crosshatch!
+      final recorder1 = PictureRecorder();
+      game.render(Canvas(recorder1));
+      recorder1.endRecording().dispose();
+
+      // Move cursor 5 columns right (clamped to maxCol = 8 - 3 = 5).
+      for (var i = 0; i < 6; i++) {
+        game.moveCursor(1, 0);
+      }
+      expect(game.cursorCol, 5);
+      expect(game.cursorRow, 0);
+
+      // Render valid keyboard ghost + cursor frame.
+      final recorder2 = PictureRecorder();
+      game.render(Canvas(recorder2));
+      recorder2.endRecording().dispose();
+
+      // Place via Enter/Space action -> clears row 0!
+      final outcome = game.placeSelectedAtCursor();
+      expect(outcome?.accepted, isTrue);
+      expect(outcome?.clearResult.lineCount, 1);
+      expect(engine.board.isEmpty, isTrue);
+
+      // Cycle to next unplaced slot (slot 1).
+      expect(game.cycleSelectedTraySlot(), isTrue);
+      expect(game.selectedSlotIndex, 1);
+      game.clearSelection();
+      expect(game.selectedSlotIndex, isNull);
+      expect(game.isKeyboardCursorActive, isFalse);
+    });
+
+    test('M2: board clear flash enforces <= 3 Hz cooldown (>= 334ms)', () {
+      final board = BoardModel();
+      final i1 = PieceCatalog.byId('I1');
+      for (var y = 0; y < 2; y++) {
+        for (var x = 0; x < 7; x++) {
+          board.place(i1.variants[0], x, y, 1);
+        }
+      }
+      final engine = RunEngine()
+        ..startRun(
+          seed: const BitMask64(103, 0),
+          initialBoard: board,
+          customInitialTray: [
+            TraySlot(piece: i1, variantIndex: 0, colorId: 1),
+            TraySlot(piece: i1, variantIndex: 0, colorId: 2),
+            TraySlot(piece: i1, variantIndex: 0, colorId: 3),
+          ],
+        );
+      final game = KuboSnapGame(
+        runEngine: engine,
+        audio: _FakeAudioPort(),
+        haptics: _FakeHapticPort(),
+      )..onGameResize(Vector2(390, 844));
+
+      // First clear triggers board flash and starts >= 334ms cooldown.
+      game.selectTraySlot(0);
+      game.moveCursor(7, 0);
+      final o1 = game.placeSelectedAtCursor();
+      expect(o1?.clearResult.lineCount, 1);
+      expect(game.isClearFlashActive, isTrue);
+      expect(
+        game.flashCooldownRemaining,
+        closeTo(KuboSnapGame.flashCooldownSeconds, 0.001),
+      );
+
+      // Advance 200ms (flash finishes at 180ms, but 334ms cooldown still active).
+      for (var i = 0; i < 4; i++) {
+        game.update(0.05);
+      }
+      expect(game.isClearFlashActive, isFalse);
+      expect(game.flashCooldownRemaining, greaterThan(0.0));
+
+      // Second immediate clear within 334ms must NOT re-trigger flash.
+      game.selectTraySlot(1);
+      game.moveCursor(7, 1);
+      final o2 = game.placeSelectedAtCursor();
+      expect(o2?.clearResult.lineCount, 1);
+      expect(game.isClearFlashActive, isFalse);
+    });
+
+    test(
+      'RT-16: localized KuboGamePopupStrings are used for canvas popups',
+      () {
+        final board = BoardModel();
+        final i1 = PieceCatalog.byId('I1');
+        for (var x = 0; x < 7; x++) {
+          board.place(i1.variants[0], x, 0, 1);
+        }
+        final engine = RunEngine()
+          ..startRun(
+            seed: const BitMask64(104, 0),
+            initialBoard: board,
+            customInitialTray: [
+              TraySlot(piece: i1, variantIndex: 0, colorId: 1),
+              TraySlot(piece: i1, variantIndex: 0, colorId: 2),
+              TraySlot(piece: i1, variantIndex: 0, colorId: 3),
+            ],
+          );
+        final game = KuboSnapGame(
+          runEngine: engine,
+          audio: _FakeAudioPort(),
+          haptics: _FakeHapticPort(),
+          popupStrings: KuboGamePopupStrings(
+            comboLabel: (n) => 'KOMBO x$n',
+            streakLabel: (n) => 'BERUNTUN $n',
+            perfectClearPopup: 'SEMPURNA!',
+            newBestPopup: 'REKOR BARU!',
+          ),
+        )..onGameResize(Vector2(390, 844));
+
+        game.selectTraySlot(0);
+        game.moveCursor(7, 0);
+        game.placeSelectedAtCursor();
+        expect(game.floatingTextPool.activeLabels, contains('SEMPURNA!'));
+
+        game.triggerNewBestCelebration();
+        expect(game.floatingTextPool.activeLabels, contains('REKOR BARU!'));
+      },
+    );
+  });
 }

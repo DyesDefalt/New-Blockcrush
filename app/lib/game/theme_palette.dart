@@ -334,7 +334,7 @@ final class KuboThemePalette {
     const validFill = Color(0x5910B981);
     const validOutline = Color(0xFF34D399);
     const invalidFill = Color(0x47EF4444);
-    const invalidOutline = Color(0xFFF87171);
+    const invalidOutline = Color(0xFFFF8080);
 
     switch (themeId) {
       case KuboThemeId.classic:
@@ -346,21 +346,23 @@ final class KuboThemePalette {
           canvasBackground: const Color(0xFF0F172A),
           boardSurface: const Color(0xFF1E293B),
           boardBorder: highContrast
-              ? const Color(0xFF94A3B8)
-              : const Color(0xFF334155),
+              ? const Color(0xFFCBD5E1)
+              : const Color(0xFF7D92AD),
           emptyCell: const Color(0xFF273549),
           gridLine: highContrast
-              ? const Color(0xFF64748B)
-              : const Color(0xFF334155),
+              ? const Color(0xFFB8C7DC)
+              : const Color(0xFF8CA0BA),
           traySurface: const Color(0xFF172133),
           traySlotFill: const Color(0xFF1E293B),
           traySlotBorder: highContrast
-              ? const Color(0xFF94A3B8)
-              : const Color(0xFF334155),
+              ? const Color(0xFFCBD5E1)
+              : const Color(0xFF7D92AD),
           validGhostFill: validFill,
           validGhostOutline: validOutline,
           invalidGhostFill: invalidFill,
-          invalidGhostOutline: invalidOutline,
+          invalidGhostOutline: highContrast
+              ? const Color(0xFFFCA5A5)
+              : invalidOutline,
           flashColor: const Color(0xFFFFFFFF),
           comboGold: const Color(0xFFFACC15),
           uiSurface: const Color(0xFF1E293B),
@@ -383,21 +385,23 @@ final class KuboThemePalette {
           canvasBackground: const Color(0xFF1C1226),
           boardSurface: const Color(0xFF2B1C3A),
           boardBorder: highContrast
-              ? const Color(0xFFC4B5FD)
-              : const Color(0xFF4C3366),
+              ? const Color(0xFFDDD6FE)
+              : const Color(0xFF9A7EB8),
           emptyCell: const Color(0xFF38254B),
           gridLine: highContrast
-              ? const Color(0xFF8B6FA8)
-              : const Color(0xFF4C3366),
+              ? const Color(0xFFC4B5FD)
+              : const Color(0xFFA186BF),
           traySurface: const Color(0xFF241731),
           traySlotFill: const Color(0xFF2E1E3E),
           traySlotBorder: highContrast
-              ? const Color(0xFFC4B5FD)
-              : const Color(0xFF4C3366),
+              ? const Color(0xFFDDD6FE)
+              : const Color(0xFF9A7EB8),
           validGhostFill: validFill,
           validGhostOutline: validOutline,
           invalidGhostFill: invalidFill,
-          invalidGhostOutline: invalidOutline,
+          invalidGhostOutline: highContrast
+              ? const Color(0xFFFCA5A5)
+              : invalidOutline,
           flashColor: const Color(0xFFFFFFFF),
           comboGold: const Color(0xFFFDE047),
           uiSurface: const Color(0xFF2B1C3A),
@@ -421,16 +425,16 @@ final class KuboThemePalette {
           boardSurface: const Color(0xFF13172B),
           boardBorder: highContrast
               ? const Color(0xFF67E8F9)
-              : const Color(0xFF2E3761),
+              : const Color(0xFF7082C7),
           emptyCell: const Color(0xFF1C223D),
           gridLine: highContrast
-              ? const Color(0xFF5B6CA8)
-              : const Color(0xFF2B345C),
+              ? const Color(0xFF93C5FD)
+              : const Color(0xFF788BCE),
           traySurface: const Color(0xFF101426),
           traySlotFill: const Color(0xFF171D36),
           traySlotBorder: highContrast
               ? const Color(0xFF67E8F9)
-              : const Color(0xFF2E3761),
+              : const Color(0xFF7082C7),
           validGhostFill: validFill,
           validGhostOutline: const Color(0xFF4ADE80),
           invalidGhostFill: invalidFill,
@@ -454,16 +458,16 @@ final class KuboThemePalette {
           usesOkabeItoPalette: true,
           canvasBackground: const Color(0xFF0D0F14),
           boardSurface: const Color(0xFF171B24),
-          boardBorder: const Color(0xFFCBD5E1),
+          boardBorder: const Color(0xFFE2E8F0),
           emptyCell: const Color(0xFF222834),
-          gridLine: const Color(0xFF64748B),
+          gridLine: const Color(0xFF94A3B8),
           traySurface: const Color(0xFF141821),
           traySlotFill: const Color(0xFF1B202C),
-          traySlotBorder: const Color(0xFF94A3B8),
+          traySlotBorder: const Color(0xFFCBD5E1),
           validGhostFill: validFill,
           validGhostOutline: const Color(0xFF4ADE80),
           invalidGhostFill: invalidFill,
-          invalidGhostOutline: const Color(0xFFF87171),
+          invalidGhostOutline: const Color(0xFFFCA5A5),
           flashColor: const Color(0xFFFFFFFF),
           comboGold: const Color(0xFFFDE047),
           uiSurface: const Color(0xFF171B24),
@@ -476,6 +480,15 @@ final class KuboThemePalette {
         );
     }
   }
+
+  /// Opacity applied when rendering board grid lines (`1.0` in High Contrast /
+  /// Monochrome, `0.85` in standard palettes so `gridLine` vs `emptyCell`
+  /// consistently meets WCAG >= 3.0:1 non-text contrast).
+  double get gridLineOpacity =>
+      (colorblindMode == ColorblindMode.highContrast ||
+          themeId == KuboThemeId.monochrome)
+      ? 1.0
+      : 0.85;
 
   /// Deterministically maps `colorId` (`1..6`) to one of the 6 swatches.
   BlockSwatch swatchForColorId(int colorId) {

@@ -853,4 +853,201 @@ class AppLocalizationsId extends AppLocalizations {
   String semanticsScoreSummary(int score, int best) {
     return 'Skor $score, terbaik $best';
   }
+
+  @override
+  String get ageGateTitle => 'Konfirmasi Tahun Lahir Anda';
+
+  @override
+  String get ageGateBody =>
+      'Masukkan tahun lahir Anda agar KuboSnap dapat menerapkan perlindungan privasi, iklan, dan papan peringkat yang sesuai dengan usia Anda.';
+
+  @override
+  String get ageGatePromptYear => 'Tahun Lahir';
+
+  @override
+  String get ageGateConfirm => 'Lanjutkan';
+
+  @override
+  String get ageGateChildNotice =>
+      'Pemain di bawah 13 tahun menggunakan Mode Ramah Anak: iklan personal, analitik perilaku, papan peringkat publik, dan nama tampilan khusus otomatis dinonaktifkan.';
+
+  @override
+  String get ageGateSelectYear => 'Pilih tahun lahir Anda';
+
+  @override
+  String get ageGateUnder13Badge => 'Di bawah 13 · Mode Ramah Anak';
+
+  @override
+  String get privacyPolicySummaryBody =>
+      'KuboSnap hanya mengumpulkan data minimal yang diperlukan agar permainan berjalan adil dan aman.\n\n• Akun Anonim: Kami menggunakan ID Firebase Auth anonim untuk menyinkronkan skor dan mencegah kecurangan — tanpa email, nomor telepon, atau nama asli.\n• Penyimpanan Lokal: Progres permainan, tema, dan pengaturan aksesibilitas disimpan langsung di perangkat Anda.\n• Iklan & Persetujuan: Iklan hanya dimuat setelah pilihan persetujuan Anda (UU PDP / GDPR). Pemain di bawah 13 tahun hanya melihat iklan non-personal berating G, tanpa analitik perilaku maupun papan peringkat publik.\n• Analitik: Telemetri dibersihkan dari pengenal pribadi dan memerlukan persetujuan (serta usia 13+).\n• Hak & Penghapusan Data: Anda dapat mengubah preferensi iklan atau menghapus profil server, entri papan peringkat, dan ID anonim secara permanen kapan saja di Pengaturan → Hapus Data Saya.';
+
+  @override
+  String get termsOfServiceSummaryBody =>
+      'Dengan memainkan KuboSnap, Anda menyetujui ketentuan utama berikut:\n\n• Permainan Adil: Run Klasik berperingkat dan Tantangan Harian menggunakan verifikasi replay deterministik. Skor palsu, manipulasi, atau nama tidak pantas dapat ditolak atau dibatasi dari papan peringkat.\n• Transparansi Pacer: Saat grup liga masih kecil, entri pembanding berlabel \"Pacer\" dapat mengisi slot kosong. Pacer tidak pernah mengambil hadiah koin pemain.\n• Pembelian Dalam Aplikasi: Semua pembelian diproses aman melalui Google Play Billing dan diverifikasi di server. Hilangkan Iklan menghapus iklan paksa (interstitial & banner); iklan berhadiah tetap opsional. Pengembalian dana mengikuti kebijakan Google Play.\n• Usia & Keamanan: Pemain di bawah 13 tahun bermain dalam Mode Ramah Anak tanpa papan peringkat publik atau iklan personal.\n• Dukungan & Banding: Hubungi dukungan dengan menyertakan ID Dukungan anonim Anda di Pengaturan → Tentang.';
+
+  @override
+  String get privacyPolicyUrlLabel => 'https://kubosnap.app/privacy';
+
+  @override
+  String get termsOfServiceUrlLabel => 'https://kubosnap.app/terms';
+
+  @override
+  String get settingsLicensesTitle => 'Lisensi Sumber Terbuka';
+
+  @override
+  String get settingsLicensesSubtitle =>
+      'Lihat lisensi dan pemberitahuan paket pihak ketiga.';
+
+  @override
+  String get settingsAboutTitle => 'Tentang & ID Dukungan';
+
+  @override
+  String get settingsSupportIdLabel => 'ID Dukungan Anonim';
+
+  @override
+  String get settingsCopyId => 'Salin ID';
+
+  @override
+  String get settingsDeleteFailed =>
+      'Tidak dapat menghubungi server untuk menghapus data online Anda. Pastikan perangkat terhubung ke internet lalu coba lagi.';
+
+  @override
+  String get leagueMaintenanceTitle => 'Liga Sedang Pemeliharaan';
+
+  @override
+  String get leagueMaintenanceBody =>
+      'Papan peringkat online sedang dijeda sementara untuk pemeliharaan. Permainan Klasik dan Tantangan Harian tetap berjalan normal.';
+
+  @override
+  String get leagueMinorBlockedTitle => 'Papan Peringkat Publik Dinonaktifkan';
+
+  @override
+  String get leagueMinorBlockedBody =>
+      'Untuk melindungi pemain di bawah 13 tahun, papan peringkat publik dan nama tampilan khusus dinonaktifkan dalam Mode Ramah Anak. Nikmati mode Klasik dan Tantangan Harian kapan saja!';
+
+  @override
+  String get leagueReportFailed =>
+      'Laporan tidak dapat dikirim saat ini. Periksa koneksi internet Anda lalu coba lagi.';
+
+  @override
+  String get leagueReportSuccess =>
+      'Laporan terkirim. Terima kasih telah membantu menjaga KuboSnap tetap adil.';
+
+  @override
+  String get leagueBadgePromotion => 'Promosi';
+
+  @override
+  String get leagueBadgeSafe => 'Aman';
+
+  @override
+  String get leagueBadgeDemotion => 'Degradasi';
+
+  @override
+  String get shopRestoreNoneFound =>
+      'Tidak ditemukan pembelian non-habis pakai sebelumnya untuk akun ini.';
+
+  @override
+  String shopRestoreCount(int count) {
+    return '$count pembelian berhasil dipulihkan.';
+  }
+
+  @override
+  String get a11yPiecePlaced => 'Terpasang';
+
+  @override
+  String get a11yPieceStatusPlaceable => 'dapat dipasang';
+
+  @override
+  String get a11yPieceStatusBlocked => 'terhalang';
+
+  @override
+  String a11yPieceSummary(String name, int cells, String status) {
+    return '$name, $cells sel, $status';
+  }
+
+  @override
+  String a11yBoardSummary(int filled, int row, int available) {
+    return '$filled dari 64 sel terisi, baris $row paling penuh, $available dari 3 bidak tray dapat dipasang';
+  }
+
+  @override
+  String get a11yShapeI1 => 'Kotak tunggal';
+
+  @override
+  String get a11yShapeI2 => 'Batang 2 sel';
+
+  @override
+  String get a11yShapeI3 => 'Batang 3 sel';
+
+  @override
+  String get a11yShapeI4 => 'Batang 4 sel';
+
+  @override
+  String get a11yShapeI5 => 'Batang 5 sel';
+
+  @override
+  String get a11yShapeO2 => 'Persegi 2 kali 2';
+
+  @override
+  String get a11yShapeO3 => 'Persegi 3 kali 3';
+
+  @override
+  String get a11yShapeL3 => 'Sudut kecil';
+
+  @override
+  String get a11yShapeL4 => 'Bentuk L';
+
+  @override
+  String get a11yShapeJ4 => 'Bentuk J';
+
+  @override
+  String get a11yShapeT4 => 'Bentuk T';
+
+  @override
+  String get a11yShapeS4 => 'Zigzag S';
+
+  @override
+  String get a11yShapeZ4 => 'Zigzag Z';
+
+  @override
+  String get a11yShapeR23 => 'Persegi panjang 2 kali 3';
+
+  @override
+  String get a11yShapeP5 => 'Bentuk plus';
+
+  @override
+  String get a11yShapeC5 => 'Sudut besar';
+
+  @override
+  String get a11yShapeU5 => 'Bentuk U';
+
+  @override
+  String get a11yShapeV5 => 'Blok jempol';
+
+  @override
+  String get a11yShapeW5 => 'Tangga';
+
+  @override
+  String get a11yShapeL5 => 'Bentuk L panjang';
+
+  @override
+  String get a11yShapeT5 => 'Bentuk T tinggi';
+
+  @override
+  String gameComboLabel(int count) {
+    return 'KOMBO x$count';
+  }
+
+  @override
+  String gameStreakLabel(int count) {
+    return 'BERUNTUN $count';
+  }
+
+  @override
+  String get gamePerfectClearPopup => 'SEMPURNA!';
+
+  @override
+  String gameRescueCountdown(int seconds) {
+    return 'Sisa ${seconds}d';
+  }
 }

@@ -260,4 +260,153 @@ describe('submitRun', () => {
       handleSubmitRun(store, 'u-daily', { ...secondRun, date }, BASE_NOW_MS + 70_000),
     ).rejects.toMatchObject({ code: 'already-exists' });
   });
+
+  it('always validates #11+ replays and rejects forged runs with rejected_cheat while preserving prior valid personal best (RT-08)', async () => {
+    const store = new InMemoryLeaderboardStore();
+    const seasonId = getUtcPlus7SeasonId(BASE_NOW_MS);
+    const bounds = getSeasonBoundsUtcMs(seasonId);
+    const cohortId = `${seasonId}_bronze_1`;
+
+    await store.setSeason({
+      seasonId,
+      startsAt: bounds.startsAt,
+      endsAt: bounds.endsAt,
+      status: 'active',
+    });
+    await store.setCohort({
+      cohortId,
+      seasonId,
+      tier: 'bronze',
+      memberCount: 12,
+      createdAt: bounds.startsAt,
+    });
+
+    // Seed 12 real players with high scores so our test user places #13 (strictly outside top 10!)
+    for (let i = 1; i <= 12; i++) {
+      const uid = `top-player-${i}`;
+      await store.setPlayerPublic({
+        uid,
+        displayName: `Top${i}`,
+        createdAt: bounds.startsAt,
+        isBot: false,
+        leaderboardOptOut: false,
+        tier: 'bronze',
+        avatarId: 'avatar_01',
+      });
+      await store.setLeagueEntry({
+        entryId: `${seasonId}_${uid}`,
+        seasonId,
+        cohortId,
+        uid,
+        mode: 'classic',
+        score: 50_000 - i * 1_000,
+        lines: 100,
+        rescues: 0,
+        durationMs: 120_000,
+        submittedAt: bounds.startsAt + i * 100,
+        replayHash: `hash-${i}`,
+        replayStatus: 'verified',
+        replayValidated: true,
+        isBot: false,
+        flagged: false,
+      });
+    }
+
+    // 1. Legitimate initial submission placing #13
+    const validRun = simulateValidRun('0000000000000777', 'classic', 18);
+    const first = await handleSubmitRun(store, 'u-rank13', validRun, BASE_NOW_MS);
+    expect(first.accepted).toBe(true);
+    expect(first.status).toBe('accepted');
+    expect(first.replayStatus).toBe('verified');
+    expect(first.rank).toBe(13);
+    expect(first.bestScore).toBe(validRun.score);
+
+    // 2. Submit a forged higher score that STILL places #13 (below all 12 top players) with slow speed
+    const forgedRank13 = {
+      ...validRun,
+      score: validRun.score + 400,
+      durationMs: 600_000, // slow speed to prove we never rely on speed heuristic
+    };
+    const cheatRes = await handleSubmitRun(
+      store,
+      'u-rank13',
+      forgedRank13,
+      BASE_NOW_MS + 40_000,
+    );
+    expect(cheatRes.accepted).toBe(false);
+    expect(cheatRes.status).toBe('rejected_cheat');
+    expect(cheatRes.reason).toBe('rejected_cheat');
+    expect(cheatRes.replayStatus).toBe('rejected');
+    expect(cheatRes.flagged).toBe(true);
+    expect(cheatRes.bestScore).toBe(validRun.score);
+
+    // 3. Prior valid personal best MUST remain completely intact and verified!
+    const preserved = await store.getLeagueEntry(first.entryId);
+    expect(preserved).not.toBeNull();
+    expect(preserved?.score).toBe(validRun.score);
+    expect(preserved?.replayStatus).toBe('verified');
+    expect(preserved?.replayValidated).toBe(true);
+    expect(preserved?.flagged).toBe(false);
+
+    const lb = await handleGetLeaderboard(
+      store,
+      'u-rank13',
+      { type: 'league', seasonId, cohortId },
+      BASE_NOW_MS + 40_000,
+    );
+    const meRow = lb.rows.find((r) => r.uid === 'u-rank13');
+    expect(meRow?.score).toBe(validRun.score);
+    expect(meRow?.rank).toBe(13);
+  });
+
+  it('bounds daily leaderboard queries to 100 and uses atomic daily/{date} entryCount for totals/percentiles (RT-06)', async () => {
+    const store = new InMemoryLeaderboardStore();
+    const date = '2026-12-09';
+    const seedHex = computeDailySeed(date).toHex();
+
+    // Seed 140 daily entries + set atomic entryCount = 140
+    for (let i = 1; i <= 140; i++) {
+      const uid = `daily-u-${i}`;
+      await store.setPlayerPublic({
+        uid,
+        displayName: `D${i}`,
+        createdAt: BASE_NOW_MS,
+        isBot: false,
+        leaderboardOptOut: false,
+        tier: 'bronze',
+        avatarId: 'avatar_01',
+      });
+      await store.setDailyEntry({
+        date,
+        uid,
+        score: 20_000 - i * 10,
+        lines: 10,
+        rescues: 0,
+        submittedAt: BASE_NOW_MS + i,
+        replayHash: `dh-${i}`,
+        replayStatus: 'verified',
+        replayValidated: true,
+        isBot: false,
+        flagged: false,
+      });
+    }
+    await store.incrementDailyEntryCount(date, 140, BASE_NOW_MS);
+
+    // Submit one more valid daily run -> atomic counter increments to 141
+    const run = simulateValidRun(seedHex, 'daily_scored', 12);
+    const sub = await handleSubmitRun(store, 'daily-new', { ...run, date }, BASE_NOW_MS + 5_000);
+    expect(sub.accepted).toBe(true);
+    expect(await store.getDailyEntryCount(date)).toBe(141);
+
+    // listDailyEntries is strictly bounded to 100
+    const listed = await store.listDailyEntries(date);
+    expect(listed).toHaveLength(100);
+
+    // getLeaderboard(daily) returns at most 100 rows, while totalEntries reports 141 from atomic counter
+    const lb = await handleGetLeaderboard(store, 'daily-u-1', { type: 'daily', date }, BASE_NOW_MS + 6_000);
+    expect(lb.rows).toHaveLength(100);
+    expect(lb.totalEntries).toBe(141);
+    expect(lb.me?.rank).toBe(1);
+    expect(lb.percentile).toBe(1);
+  });
 });

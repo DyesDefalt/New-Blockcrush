@@ -4,6 +4,7 @@ import { compareLeagueEntries } from './finalizeSeason';
 import { enforcePacerTopCaps } from './pacerEngine';
 import { FirestoreLeaderboardStore, LeaderboardStore } from './store';
 import {
+  FUNCTIONS_REGION,
   LIMITS,
   LeagueTier,
   PACER_LABEL,
@@ -97,7 +98,10 @@ export async function handleGetLeaderboard(
       Math.min(maxLimit, typeof req.limit === 'number' ? Math.trunc(req.limit) : maxLimit),
     );
 
-    const rawEntries = await store.listDailyEntries(date);
+    const [rawEntries, dailyEntryCount] = await Promise.all([
+      store.listDailyEntries(date, maxLimit),
+      store.getDailyEntryCount(date),
+    ]);
     const uids = rawEntries.map((e) => e.uid);
     const [playersPub, playersPriv] = await Promise.all([
       store.getPlayersPublicByIds(uids),
@@ -137,15 +141,16 @@ export async function handleGetLeaderboard(
     const page = ranked.slice(offset, offset + limit);
     const nextCursor = offset + limit < ranked.length ? encodeCursor(offset + limit) : null;
     const me = ranked.find((r) => r.uid === authUid) ?? null;
+    const totalEntries = Math.max(ranked.length, dailyEntryCount);
     const percentile =
-      me && ranked.length > 0 ? Math.max(1, Math.ceil((me.rank / ranked.length) * 100)) : null;
+      me && totalEntries > 0 ? Math.max(1, Math.ceil((me.rank / totalEntries) * 100)) : null;
 
     return {
       type: 'daily',
       date,
       rows: page,
       me,
-      totalEntries: ranked.length,
+      totalEntries,
       percentile,
       nextCursor,
       cacheControlSeconds: LIMITS.leaderboardCacheSeconds,
@@ -239,7 +244,13 @@ export async function handleGetLeaderboard(
   };
 }
 
-export const getLeaderboard = onCall({ enforceAppCheck: true }, async (request) => {
-  const store = new FirestoreLeaderboardStore(getFirestore());
-  return handleGetLeaderboard(store, request.auth?.uid, request.data);
-});
+export const getLeaderboard = onCall(
+  {
+    region: FUNCTIONS_REGION,
+    enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+  },
+  async (request) => {
+    const store = new FirestoreLeaderboardStore(getFirestore());
+    return handleGetLeaderboard(store, request.auth?.uid, request.data);
+  },
+);

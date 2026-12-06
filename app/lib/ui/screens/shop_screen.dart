@@ -43,17 +43,26 @@ class ShopScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    l10n.shopTitle,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.shopTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
-                KuboStatPill(
-                  icon: Icons.monetization_on_rounded,
-                  label: l10n.coinsCount(save.player.coins),
-                  color: controller.palette.comboGold,
+                const SizedBox(width: 4),
+                // M1 & H4: Flexible coin pill avoids overflow at 320dp @ 1.5x and reads full units.
+                Flexible(
+                  child: KuboStatPill(
+                    key: const Key('shop_coin_balance_pill'),
+                    icon: Icons.monetization_on_rounded,
+                    label: l10n.coinsCount(save.player.coins),
+                    semanticsLabel: l10n.coinsWithLabel(save.player.coins),
+                    color: controller.palette.comboGold,
+                  ),
                 ),
                 const SizedBox(width: 4),
                 QuickA11yIconButton(controller: controller),
@@ -86,7 +95,7 @@ class ShopScreen extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                           const SizedBox(width: 10),
-                          Text(l10n.loading),
+                          Flexible(child: Text(l10n.loading)),
                         ],
                       ),
                     )
@@ -205,7 +214,7 @@ class ShopScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  // Restore Purchases button
+                  // Restore Purchases button with honest count feedback (RT-13)
                   OutlinedButton.icon(
                     key: const Key('shop_restore_button'),
                     style: OutlinedButton.styleFrom(
@@ -214,11 +223,22 @@ class ShopScreen extends StatelessWidget {
                     icon: const Icon(Icons.restore_rounded),
                     label: Text(l10n.shopRestorePurchases),
                     onPressed: () async {
-                      await controller.restorePurchases();
+                      final restored = await controller.restorePurchases();
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.shopRestoreSuccess)),
-                      );
+                      final count = restored
+                          .where((r) => r.status == IapPurchaseStatus.purchased)
+                          .length;
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              count > 0
+                                  ? l10n.shopRestoreCount(count)
+                                  : l10n.shopRestoreNoneFound,
+                            ),
+                          ),
+                        );
                     },
                   ),
                   const SizedBox(height: 12),
@@ -242,10 +262,13 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w800),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
       ),
     );
   }

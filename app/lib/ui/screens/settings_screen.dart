@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -8,7 +9,8 @@ import '../widgets/kubo_shell_widgets.dart';
 import '../widgets/quick_a11y_sheet.dart';
 
 /// Settings screen covering Audio/Haptics, Accessibility, Ad Preferences,
-/// Language (`id`/`en`), Leaderboard profile controls, and Privacy/Deletion.
+/// Language (`id`/`en`), Leaderboard profile controls, Open Source Licenses,
+/// About/Support ID, and Privacy/Deletion.
 class SettingsScreen extends StatelessWidget {
   final AppController controller;
 
@@ -20,6 +22,7 @@ class SettingsScreen extends StatelessWidget {
     final save = controller.save;
     final settings = save.settings;
     final cb = controller.activeColorblindMode;
+    final isChild = controller.isChildAccount;
 
     return Scaffold(
       key: const Key('settings_screen'),
@@ -40,11 +43,14 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    l10n.settingsTitle,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.settingsTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
                 QuickA11yIconButton(controller: controller),
@@ -54,6 +60,21 @@ class SettingsScreen extends StatelessWidget {
             Expanded(
               child: ListView(
                 children: [
+                  if (isChild)
+                    Card(
+                      key: const Key('settings_child_safe_banner'),
+                      child: ListTile(
+                        leading: ExcludeSemantics(
+                          child: Icon(
+                            Icons.shield_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                        title: Text(l10n.ageGateUnder13Badge),
+                        subtitle: Text(l10n.ageGateChildNotice),
+                      ),
+                    ),
+
                   // Audio & Haptics
                   _SettingsSectionTitle(l10n.settingsSectionAudio),
                   Card(
@@ -107,31 +128,50 @@ class SettingsScreen extends StatelessWidget {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              ChoiceChip(
-                                label: Text(l10n.colorblindOff),
-                                selected: cb == ColorblindMode.off,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.padded,
-                                onSelected: (_) => controller.setColorblindMode(
-                                  ColorblindMode.off,
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 56,
+                                  minHeight: 48,
+                                ),
+                                child: ChoiceChip(
+                                  label: Text(l10n.colorblindOff),
+                                  selected: cb == ColorblindMode.off,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  onSelected: (_) => controller
+                                      .setColorblindMode(ColorblindMode.off),
                                 ),
                               ),
-                              ChoiceChip(
-                                label: Text(l10n.colorblindSymbols),
-                                selected: cb == ColorblindMode.symbols,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.padded,
-                                onSelected: (_) => controller.setColorblindMode(
-                                  ColorblindMode.symbols,
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 56,
+                                  minHeight: 48,
+                                ),
+                                child: ChoiceChip(
+                                  label: Text(l10n.colorblindSymbols),
+                                  selected: cb == ColorblindMode.symbols,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  onSelected: (_) =>
+                                      controller.setColorblindMode(
+                                        ColorblindMode.symbols,
+                                      ),
                                 ),
                               ),
-                              ChoiceChip(
-                                label: Text(l10n.colorblindHighContrast),
-                                selected: cb == ColorblindMode.highContrast,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.padded,
-                                onSelected: (_) => controller.setColorblindMode(
-                                  ColorblindMode.highContrast,
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 56,
+                                  minHeight: 48,
+                                ),
+                                child: ChoiceChip(
+                                  label: Text(l10n.colorblindHighContrast),
+                                  selected: cb == ColorblindMode.highContrast,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  onSelected: (_) =>
+                                      controller.setColorblindMode(
+                                        ColorblindMode.highContrast,
+                                      ),
                                 ),
                               ),
                             ],
@@ -150,19 +190,33 @@ class SettingsScreen extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          ChoiceChip(
-                            key: const Key('settings_lang_id'),
-                            label: Text(l10n.languageIndonesian),
-                            selected: settings.language == 'id',
-                            materialTapTargetSize: MaterialTapTargetSize.padded,
-                            onSelected: (_) => controller.setLanguage('id'),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 64,
+                              minHeight: 48,
+                            ),
+                            child: ChoiceChip(
+                              key: const Key('settings_lang_id'),
+                              label: Text(l10n.languageIndonesian),
+                              selected: settings.language == 'id',
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              onSelected: (_) => controller.setLanguage('id'),
+                            ),
                           ),
-                          ChoiceChip(
-                            key: const Key('settings_lang_en'),
-                            label: Text(l10n.languageEnglish),
-                            selected: settings.language == 'en',
-                            materialTapTargetSize: MaterialTapTargetSize.padded,
-                            onSelected: (_) => controller.setLanguage('en'),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 64,
+                              minHeight: 48,
+                            ),
+                            child: ChoiceChip(
+                              key: const Key('settings_lang_en'),
+                              label: Text(l10n.languageEnglish),
+                              selected: settings.language == 'en',
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              onSelected: (_) => controller.setLanguage('en'),
+                            ),
                           ),
                         ],
                       ),
@@ -184,18 +238,36 @@ class SettingsScreen extends StatelessWidget {
                               : null,
                         ),
                         ListTile(
-                          leading: const Icon(Icons.privacy_tip_outlined),
+                          leading: const ExcludeSemantics(
+                            child: Icon(Icons.privacy_tip_outlined),
+                          ),
                           title: Text(l10n.settingManageAdConsent),
                           onTap: () => controller.openAdConsentOptions(),
                         ),
                         ListTile(
-                          leading: const Icon(Icons.restore_rounded),
+                          key: const Key('settings_restore_purchases_tile'),
+                          leading: const ExcludeSemantics(
+                            child: Icon(Icons.restore_rounded),
+                          ),
                           title: Text(l10n.shopRestorePurchases),
                           onTap: () async {
-                            await controller.restorePurchases();
+                            final restored = await controller
+                                .restorePurchases();
                             if (!context.mounted) return;
+                            final count = restored
+                                .where(
+                                  (r) =>
+                                      r.status == IapPurchaseStatus.purchased,
+                                )
+                                .length;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.shopRestoreSuccess)),
+                              SnackBar(
+                                content: Text(
+                                  count > 0
+                                      ? l10n.shopRestoreCount(count)
+                                      : l10n.shopRestoreNoneFound,
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -203,55 +275,94 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
 
-                  // Leaderboard Profile
-                  _SettingsSectionTitle(l10n.league),
-                  Card(
-                    child: Column(
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.badge_outlined),
-                          title: Text(l10n.leagueEditDisplayName),
-                          subtitle: Text(save.leaderboard.displayName),
-                          onTap: () => _showNameDialog(context, l10n),
-                        ),
-                        SwitchListTile(
-                          title: Text(l10n.leagueOptOutTitle),
-                          subtitle: Text(l10n.leagueOptOutSubtitle),
-                          value: save.leaderboard.optOut,
-                          onChanged: (v) => controller.setOptOut(v),
-                        ),
-                      ],
+                  // Leaderboard Profile (disabled for under-13 Child-Safe Mode, RT-03)
+                  if (!isChild) ...[
+                    _SettingsSectionTitle(l10n.league),
+                    Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const ExcludeSemantics(
+                              child: Icon(Icons.badge_outlined),
+                            ),
+                            title: Text(l10n.leagueEditDisplayName),
+                            subtitle: Text(save.leaderboard.displayName),
+                            onTap: () => _showNameDialog(context, l10n),
+                          ),
+                          SwitchListTile(
+                            title: Text(l10n.leagueOptOutTitle),
+                            subtitle: Text(l10n.leagueOptOutSubtitle),
+                            value: save.leaderboard.optOut,
+                            onChanged: (v) => controller.setOptOut(v),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
 
-                  // Privacy & Legal
+                  // Privacy, Legal, Open Source Licenses & Support ID (RT-09, RT-04)
                   _SettingsSectionTitle(l10n.settingsSectionPrivacy),
                   Card(
                     child: Column(
                       children: [
                         ListTile(
-                          leading: const Icon(Icons.description_outlined),
+                          key: const Key('settings_privacy_policy_tile'),
+                          leading: const ExcludeSemantics(
+                            child: Icon(Icons.description_outlined),
+                          ),
                           title: Text(l10n.settingPrivacyPolicy),
                           onTap: () => showLegalDialog(
                             context,
                             title: l10n.settingPrivacyPolicy,
-                            body: l10n.consentBody,
+                            body: l10n.privacyPolicySummaryBody,
+                            urlLabel: l10n.privacyPolicyUrlLabel,
                           ),
                         ),
                         ListTile(
-                          leading: const Icon(Icons.gavel_rounded),
+                          key: const Key('settings_terms_of_service_tile'),
+                          leading: const ExcludeSemantics(
+                            child: Icon(Icons.gavel_rounded),
+                          ),
                           title: Text(l10n.settingTermsOfService),
                           onTap: () => showLegalDialog(
                             context,
                             title: l10n.settingTermsOfService,
-                            body: l10n.leagueHowRankingBody,
+                            body: l10n.termsOfServiceSummaryBody,
+                            urlLabel: l10n.termsOfServiceUrlLabel,
                           ),
                         ),
                         ListTile(
+                          key: const Key('settings_licenses_tile'),
+                          leading: const ExcludeSemantics(
+                            child: Icon(Icons.article_outlined),
+                          ),
+                          title: Text(l10n.settingsLicensesTitle),
+                          subtitle: Text(l10n.settingsLicensesSubtitle),
+                          onTap: () => showLicensePage(
+                            context: context,
+                            applicationName: l10n.appTitle,
+                            applicationVersion: '1.0.0',
+                          ),
+                        ),
+                        ListTile(
+                          key: const Key('settings_about_tile'),
+                          leading: const ExcludeSemantics(
+                            child: Icon(Icons.info_outline_rounded),
+                          ),
+                          title: Text(l10n.settingsAboutTitle),
+                          subtitle: Text(
+                            'v1.0.0 • ${controller.supportId}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _showAboutSupportDialog(context, l10n),
+                        ),
+                        ListTile(
                           key: const Key('settings_delete_data_tile'),
-                          leading: Icon(
-                            Icons.delete_forever_rounded,
-                            color: Theme.of(context).colorScheme.error,
+                          leading: ExcludeSemantics(
+                            child: Icon(
+                              Icons.delete_forever_rounded,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                           title: Text(
                             l10n.settingDeleteMyData,
@@ -276,6 +387,60 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _showAboutSupportDialog(
+    BuildContext context,
+    AppLocalizations l10n,
+  ) {
+    final supportId = controller.supportId;
+    return showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Semantics(header: true, child: Text(l10n.settingsAboutTitle)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${l10n.appTitle} v1.0.0',
+                style: Theme.of(dialogCtx).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.settingsSupportIdLabel,
+                style: Theme.of(dialogCtx).textTheme.labelMedium,
+              ),
+              const SizedBox(height: 4),
+              SelectableText(
+                supportId,
+                key: const Key('settings_support_id_value'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton.tonal(
+            key: const Key('settings_copy_support_id_button'),
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: supportId));
+              if (dialogCtx.mounted) {
+                Navigator.of(dialogCtx).pop();
+              }
+            },
+            child: Text(l10n.settingsCopyId),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text(l10n.close),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showNameDialog(
     BuildContext context,
     AppLocalizations l10n,
@@ -289,7 +454,10 @@ class SettingsScreen extends StatelessWidget {
       builder: (dialogCtx) {
         return StatefulBuilder(
           builder: (ctx, setState) => AlertDialog(
-            title: Text(l10n.leagueEditDisplayName),
+            title: Semantics(
+              header: true,
+              child: Text(l10n.leagueEditDisplayName),
+            ),
             content: SingleChildScrollView(
               child: TextField(
                 controller: textController,
@@ -302,10 +470,12 @@ class SettingsScreen extends StatelessWidget {
             ),
             actions: [
               TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
                 onPressed: () => Navigator.of(dialogCtx).pop(),
                 child: Text(l10n.cancel),
               ),
               FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
                 onPressed: () async {
                   final res = await controller.setDisplayName(
                     textController.text,
@@ -347,15 +517,20 @@ class SettingsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text(l10n.deleteDataConfirmTitle),
+        title: Semantics(
+          header: true,
+          child: Text(l10n.deleteDataConfirmTitle),
+        ),
         content: SingleChildScrollView(child: Text(l10n.deleteDataConfirmBody)),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
             onPressed: () => Navigator.of(dialogCtx).pop(false),
             child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
+              minimumSize: const Size(64, 48),
               backgroundColor: Theme.of(dialogCtx).colorScheme.error,
               foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
             ),
@@ -366,10 +541,17 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
-      await controller.deleteMyData();
+      final deleted = await controller.deleteMyData();
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.deleteDataSuccess)));
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                deleted ? l10n.deleteDataSuccess : l10n.settingsDeleteFailed,
+              ),
+            ),
+          );
       }
     }
   }
@@ -384,10 +566,13 @@ class _SettingsSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w800),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
       ),
     );
   }

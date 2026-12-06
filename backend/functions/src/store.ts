@@ -1,13 +1,22 @@
-import { Firestore } from 'firebase-admin/firestore';
+import {
+  DocumentReference,
+  FieldValue,
+  Firestore,
+  Transaction,
+} from 'firebase-admin/firestore';
 import {
   COLLECTIONS,
   CohortDoc,
   DailyEntryDoc,
+  DailyMetaDoc,
+  LIMITS,
   LeagueEntryDoc,
   LeagueTier,
+  PendingSeasonRewardDoc,
   PlayerPrivateDoc,
   PlayerPublicDoc,
   ReplayPayload,
+  ScrubbedBannedPlayerPrivateDoc,
   SeasonDoc,
 } from './types';
 
@@ -42,6 +51,15 @@ export interface PrivateReplayDoc extends ReplayPayload {
   submittedAt: number;
 }
 
+export interface UserDataDeletionSummary {
+  readonly deletedPlayerPublic: boolean;
+  readonly deletedLeagueEntries: number;
+  readonly deletedDailyEntries: number;
+  readonly deletedPrivateReplays: number;
+  readonly deletedPendingRewards: number;
+  readonly playerPrivateAction: 'deleted' | 'scrubbed_banned' | 'none';
+}
+
 export interface LeaderboardStore {
   getPlayerPublic(uid: string): Promise<PlayerPublicDoc | null>;
   setPlayerPublic(doc: PlayerPublicDoc): Promise<void>;
@@ -59,6 +77,7 @@ export interface LeaderboardStore {
 
   getCohort(cohortId: string): Promise<CohortDoc | null>;
   setCohort(doc: CohortDoc): Promise<void>;
+  incrementCohortMemberCount(cohortId: string, delta: number): Promise<void>;
   listCohortsBySeason(seasonId: string): Promise<CohortDoc[]>;
   findOpenCohort(seasonId: string, tier: LeagueTier, maxMembers: number): Promise<CohortDoc | null>;
 
@@ -69,13 +88,21 @@ export interface LeaderboardStore {
 
   getDailyEntry(date: string, uid: string): Promise<DailyEntryDoc | null>;
   setDailyEntry(doc: DailyEntryDoc): Promise<void>;
-  listDailyEntries(date: string): Promise<DailyEntryDoc[]>;
+  listDailyEntries(date: string, limit?: number): Promise<DailyEntryDoc[]>;
+  getDailyEntryCount(date: string): Promise<number>;
+  incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void>;
 
   savePrivateReplay(doc: PrivateReplayDoc): Promise<void>;
   getPrivateReplay(entryId: string): Promise<PrivateReplayDoc | null>;
 
+  setPendingSeasonReward(doc: PendingSeasonRewardDoc): Promise<void>;
+  listUnclaimedPendingSeasonRewards(uid: string): Promise<PendingSeasonRewardDoc[]>;
+  markPendingSeasonRewardClaimed(uid: string, seasonId: string, claimedAt: number): Promise<void>;
+
   createReport(doc: ReportDoc): Promise<void>;
   listReports(): Promise<ReportDoc[]>;
+
+  deleteUserDataRecords(uid: string, nowMs: number): Promise<UserDataDeletionSummary>;
 
   /**
    * Atomically acquires a lock for `seasonId`.
@@ -87,6 +114,295 @@ export interface LeaderboardStore {
 
   /** Executes callback inside a transaction (serialized in-memory or Firestore runTransaction). */
   runTransaction<T>(fn: (txStore: LeaderboardStore) => Promise<T>): Promise<T>;
+}
+
+function normalizeDailyLimit(limit?: number): number {
+  const requested = typeof limit === 'number' && Number.isFinite(limit)
+    ? Math.trunc(limit)
+    : LIMITS.dailyLeaderboardLimit;
+  return Math.max(1, Math.min(LIMITS.dailyLeaderboardLimit, requested));
+}
+
+/**
+ * Real Firestore Transaction-bound store (`RT-06`).
+ * Every read uses `tx.get` / `tx.getAll` and every write uses `tx.set` / `tx.update` / `tx.delete` / `tx.create`.
+ * Callers MUST execute all reads before any writes inside `runTransaction`.
+ */
+export class FirestoreTxStore implements LeaderboardStore {
+  constructor(
+    private readonly db: Firestore,
+    private readonly tx: Transaction,
+  ) {}
+
+  async getPlayerPublic(uid: string): Promise<PlayerPublicDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.players).doc(uid));
+    return snap.exists ? (snap.data() as PlayerPublicDoc) : null;
+  }
+
+  async setPlayerPublic(doc: PlayerPublicDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.players).doc(doc.uid), doc, { merge: true });
+  }
+
+  async getPlayersPublicByIds(uids: readonly string[]): Promise<Map<string, PlayerPublicDoc>> {
+    const map = new Map<string, PlayerPublicDoc>();
+    if (uids.length === 0) return map;
+    const refs = uids.map((uid) => this.db.collection(COLLECTIONS.players).doc(uid));
+    const snaps = await this.tx.getAll(...refs);
+    for (const snap of snaps) {
+      if (snap.exists) {
+        map.set(snap.id, snap.data() as PlayerPublicDoc);
+      }
+    }
+    return map;
+  }
+
+  async getPlayerPrivate(uid: string): Promise<PlayerPrivateDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.playersPrivate).doc(uid));
+    return snap.exists ? (snap.data() as PlayerPrivateDoc) : null;
+  }
+
+  async setPlayerPrivate(doc: PlayerPrivateDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.playersPrivate).doc(doc.uid), doc, { merge: true });
+  }
+
+  async getPlayersPrivateByIds(uids: readonly string[]): Promise<Map<string, PlayerPrivateDoc>> {
+    const map = new Map<string, PlayerPrivateDoc>();
+    if (uids.length === 0) return map;
+    const refs = uids.map((uid) => this.db.collection(COLLECTIONS.playersPrivate).doc(uid));
+    const snaps = await this.tx.getAll(...refs);
+    for (const snap of snaps) {
+      if (snap.exists) {
+        map.set(snap.id, snap.data() as PlayerPrivateDoc);
+      }
+    }
+    return map;
+  }
+
+  async getBan(uid: string): Promise<BanDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.bans).doc(uid));
+    return snap.exists ? (snap.data() as BanDoc) : null;
+  }
+
+  async setBan(doc: BanDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.bans).doc(doc.uid), doc);
+  }
+
+  async getSeason(seasonId: string): Promise<SeasonDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.seasons).doc(seasonId));
+    return snap.exists ? (snap.data() as SeasonDoc) : null;
+  }
+
+  async setSeason(doc: SeasonDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.seasons).doc(doc.seasonId), doc, { merge: true });
+  }
+
+  async getCohort(cohortId: string): Promise<CohortDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.cohorts).doc(cohortId));
+    return snap.exists ? (snap.data() as CohortDoc) : null;
+  }
+
+  async setCohort(doc: CohortDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.cohorts).doc(doc.cohortId), doc, { merge: true });
+  }
+
+  async incrementCohortMemberCount(cohortId: string, delta: number): Promise<void> {
+    this.tx.update(this.db.collection(COLLECTIONS.cohorts).doc(cohortId), {
+      memberCount: FieldValue.increment(delta),
+    });
+  }
+
+  async listCohortsBySeason(seasonId: string): Promise<CohortDoc[]> {
+    const query = this.db.collection(COLLECTIONS.cohorts).where('seasonId', '==', seasonId);
+    const snap = await this.tx.get(query);
+    return snap.docs.map((d) => d.data() as CohortDoc);
+  }
+
+  async findOpenCohort(
+    seasonId: string,
+    tier: LeagueTier,
+    maxMembers: number,
+  ): Promise<CohortDoc | null> {
+    const query = this.db
+      .collection(COLLECTIONS.cohorts)
+      .where('seasonId', '==', seasonId)
+      .where('tier', '==', tier)
+      .where('memberCount', '<', maxMembers)
+      .orderBy('memberCount', 'asc')
+      .limit(1);
+    const snap = await this.tx.get(query);
+    if (snap.empty) return null;
+    return snap.docs[0].data() as CohortDoc;
+  }
+
+  async getLeagueEntry(entryId: string): Promise<LeagueEntryDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.entries).doc(entryId));
+    return snap.exists ? (snap.data() as LeagueEntryDoc) : null;
+  }
+
+  async setLeagueEntry(doc: LeagueEntryDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.entries).doc(doc.entryId), doc);
+  }
+
+  async deleteLeagueEntry(entryId: string): Promise<void> {
+    this.tx.delete(this.db.collection(COLLECTIONS.entries).doc(entryId));
+  }
+
+  async listLeagueEntriesByCohort(seasonId: string, cohortId: string): Promise<LeagueEntryDoc[]> {
+    const query = this.db
+      .collection(COLLECTIONS.entries)
+      .where('seasonId', '==', seasonId)
+      .where('cohortId', '==', cohortId)
+      .orderBy('score', 'desc')
+      .orderBy('submittedAt', 'asc');
+    const snap = await this.tx.get(query);
+    return snap.docs.map((d) => d.data() as LeagueEntryDoc);
+  }
+
+  async getDailyEntry(date: string, uid: string): Promise<DailyEntryDoc | null> {
+    const ref = this.db
+      .collection(COLLECTIONS.daily)
+      .doc(date)
+      .collection('entries')
+      .doc(uid);
+    const snap = await this.tx.get(ref);
+    return snap.exists ? (snap.data() as DailyEntryDoc) : null;
+  }
+
+  async setDailyEntry(doc: DailyEntryDoc): Promise<void> {
+    const ref = this.db
+      .collection(COLLECTIONS.daily)
+      .doc(doc.date)
+      .collection('entries')
+      .doc(doc.uid);
+    this.tx.set(ref, doc);
+  }
+
+  async listDailyEntries(date: string, limit?: number): Promise<DailyEntryDoc[]> {
+    const bounded = normalizeDailyLimit(limit);
+    const query = this.db
+      .collection(COLLECTIONS.daily)
+      .doc(date)
+      .collection('entries')
+      .orderBy('score', 'desc')
+      .orderBy('submittedAt', 'asc')
+      .limit(bounded);
+    const snap = await this.tx.get(query);
+    return snap.docs.map((d) => d.data() as DailyEntryDoc);
+  }
+
+  async getDailyEntryCount(date: string): Promise<number> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.daily).doc(date));
+    if (!snap.exists) return 0;
+    const data = snap.data() as Partial<DailyMetaDoc>;
+    return typeof data.entryCount === 'number' && Number.isFinite(data.entryCount)
+      ? Math.max(0, Math.trunc(data.entryCount))
+      : 0;
+  }
+
+  async incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void> {
+    const ref = this.db.collection(COLLECTIONS.daily).doc(date);
+    this.tx.set(
+      ref,
+      {
+        date,
+        entryCount: FieldValue.increment(delta),
+        updatedAt: nowMs,
+      },
+      { merge: true },
+    );
+  }
+
+  async savePrivateReplay(doc: PrivateReplayDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.replaysPrivate).doc(doc.entryId), doc);
+  }
+
+  async getPrivateReplay(entryId: string): Promise<PrivateReplayDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.replaysPrivate).doc(entryId));
+    return snap.exists ? (snap.data() as PrivateReplayDoc) : null;
+  }
+
+  async setPendingSeasonReward(doc: PendingSeasonRewardDoc): Promise<void> {
+    const ref = this.db
+      .collection(COLLECTIONS.playersPrivate)
+      .doc(doc.uid)
+      .collection(COLLECTIONS.pendingRewards)
+      .doc(doc.seasonId);
+    this.tx.set(ref, doc);
+  }
+
+  async listUnclaimedPendingSeasonRewards(uid: string): Promise<PendingSeasonRewardDoc[]> {
+    const query = this.db
+      .collection(COLLECTIONS.playersPrivate)
+      .doc(uid)
+      .collection(COLLECTIONS.pendingRewards)
+      .where('claimed', '==', false);
+    const snap = await this.tx.get(query);
+    return snap.docs.map((d) => d.data() as PendingSeasonRewardDoc);
+  }
+
+  async markPendingSeasonRewardClaimed(
+    uid: string,
+    seasonId: string,
+    claimedAt: number,
+  ): Promise<void> {
+    const ref = this.db
+      .collection(COLLECTIONS.playersPrivate)
+      .doc(uid)
+      .collection(COLLECTIONS.pendingRewards)
+      .doc(seasonId);
+    this.tx.update(ref, {
+      claimed: true,
+      claimedAt,
+    });
+  }
+
+  async createReport(doc: ReportDoc): Promise<void> {
+    this.tx.set(this.db.collection(COLLECTIONS.reports).doc(doc.reportId), doc);
+  }
+
+  async listReports(): Promise<ReportDoc[]> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.reports));
+    return snap.docs.map((d) => d.data() as ReportDoc);
+  }
+
+  async deleteUserDataRecords(): Promise<UserDataDeletionSummary> {
+    throw new Error('deleteUserDataRecords must be executed outside a Firestore transaction.');
+  }
+
+  async acquireSeasonLock(seasonId: string, nowMs: number): Promise<boolean> {
+    const ref = this.db.collection(COLLECTIONS.seasonLocks).doc(seasonId);
+    const snap = await this.tx.get(ref);
+    if (snap.exists) return false;
+    const lock: SeasonLockDoc = {
+      seasonId,
+      status: 'locked',
+      lockedAt: nowMs,
+    };
+    this.tx.create(ref, lock);
+    return true;
+  }
+
+  async completeSeasonLock(seasonId: string, nowMs: number): Promise<void> {
+    this.tx.set(
+      this.db.collection(COLLECTIONS.seasonLocks).doc(seasonId),
+      {
+        seasonId,
+        status: 'completed',
+        completedAt: nowMs,
+      },
+      { merge: true },
+    );
+  }
+
+  async getSeasonLock(seasonId: string): Promise<SeasonLockDoc | null> {
+    const snap = await this.tx.get(this.db.collection(COLLECTIONS.seasonLocks).doc(seasonId));
+    return snap.exists ? (snap.data() as SeasonLockDoc) : null;
+  }
+
+  async runTransaction<T>(fn: (txStore: LeaderboardStore) => Promise<T>): Promise<T> {
+    // Already inside a Firestore transaction; reuse this transaction store.
+    return fn(this);
+  }
 }
 
 export class FirestoreLeaderboardStore implements LeaderboardStore {
@@ -164,6 +480,12 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
     await this.db.collection(COLLECTIONS.cohorts).doc(doc.cohortId).set(doc, { merge: true });
   }
 
+  async incrementCohortMemberCount(cohortId: string, delta: number): Promise<void> {
+    await this.db.collection(COLLECTIONS.cohorts).doc(cohortId).update({
+      memberCount: FieldValue.increment(delta),
+    });
+  }
+
   async listCohortsBySeason(seasonId: string): Promise<CohortDoc[]> {
     const snap = await this.db
       .collection(COLLECTIONS.cohorts)
@@ -232,15 +554,40 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
       .set(doc);
   }
 
-  async listDailyEntries(date: string): Promise<DailyEntryDoc[]> {
+  async listDailyEntries(date: string, limit?: number): Promise<DailyEntryDoc[]> {
+    const bounded = normalizeDailyLimit(limit);
     const snap = await this.db
       .collection(COLLECTIONS.daily)
       .doc(date)
       .collection('entries')
       .orderBy('score', 'desc')
       .orderBy('submittedAt', 'asc')
+      .limit(bounded)
       .get();
     return snap.docs.map((d) => d.data() as DailyEntryDoc);
+  }
+
+  async getDailyEntryCount(date: string): Promise<number> {
+    const snap = await this.db.collection(COLLECTIONS.daily).doc(date).get();
+    if (!snap.exists) return 0;
+    const data = snap.data() as Partial<DailyMetaDoc>;
+    return typeof data.entryCount === 'number' && Number.isFinite(data.entryCount)
+      ? Math.max(0, Math.trunc(data.entryCount))
+      : 0;
+  }
+
+  async incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void> {
+    await this.db
+      .collection(COLLECTIONS.daily)
+      .doc(date)
+      .set(
+        {
+          date,
+          entryCount: FieldValue.increment(delta),
+          updatedAt: nowMs,
+        },
+        { merge: true },
+      );
   }
 
   async savePrivateReplay(doc: PrivateReplayDoc): Promise<void> {
@@ -252,6 +599,41 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
     return snap.exists ? (snap.data() as PrivateReplayDoc) : null;
   }
 
+  async setPendingSeasonReward(doc: PendingSeasonRewardDoc): Promise<void> {
+    await this.db
+      .collection(COLLECTIONS.playersPrivate)
+      .doc(doc.uid)
+      .collection(COLLECTIONS.pendingRewards)
+      .doc(doc.seasonId)
+      .set(doc);
+  }
+
+  async listUnclaimedPendingSeasonRewards(uid: string): Promise<PendingSeasonRewardDoc[]> {
+    const snap = await this.db
+      .collection(COLLECTIONS.playersPrivate)
+      .doc(uid)
+      .collection(COLLECTIONS.pendingRewards)
+      .where('claimed', '==', false)
+      .get();
+    return snap.docs.map((d) => d.data() as PendingSeasonRewardDoc);
+  }
+
+  async markPendingSeasonRewardClaimed(
+    uid: string,
+    seasonId: string,
+    claimedAt: number,
+  ): Promise<void> {
+    await this.db
+      .collection(COLLECTIONS.playersPrivate)
+      .doc(uid)
+      .collection(COLLECTIONS.pendingRewards)
+      .doc(seasonId)
+      .update({
+        claimed: true,
+        claimedAt,
+      });
+  }
+
   async createReport(doc: ReportDoc): Promise<void> {
     await this.db.collection(COLLECTIONS.reports).doc(doc.reportId).set(doc);
   }
@@ -259,6 +641,98 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
   async listReports(): Promise<ReportDoc[]> {
     const snap = await this.db.collection(COLLECTIONS.reports).get();
     return snap.docs.map((d) => d.data() as ReportDoc);
+  }
+
+  async deleteUserDataRecords(uid: string, nowMs: number): Promise<UserDataDeletionSummary> {
+    const playerPubRef = this.db.collection(COLLECTIONS.players).doc(uid);
+    const playerPrivRef = this.db.collection(COLLECTIONS.playersPrivate).doc(uid);
+
+    const [playerPubSnap, playerPrivSnap, leagueEntriesSnap, replaysSnap, pendingRewardsSnap, dailyDocRefs] =
+      await Promise.all([
+        playerPubRef.get(),
+        playerPrivRef.get(),
+        this.db.collection(COLLECTIONS.entries).where('uid', '==', uid).get(),
+        this.db.collection(COLLECTIONS.replaysPrivate).where('uid', '==', uid).get(),
+        playerPrivRef.collection(COLLECTIONS.pendingRewards).get(),
+        this.db.collection(COLLECTIONS.daily).listDocuments(),
+      ]);
+
+    const dailyEntryRefsToDelete: DocumentReference[] = [];
+    if (dailyDocRefs.length > 0) {
+      const candidateRefs = dailyDocRefs.map((dailyRef) => dailyRef.collection('entries').doc(uid));
+      const CHUNK = 400;
+      for (let i = 0; i < candidateRefs.length; i += CHUNK) {
+        const chunk = candidateRefs.slice(i, i + CHUNK);
+        const snaps = await this.db.getAll(...chunk);
+        for (const snap of snaps) {
+          if (snap.exists) {
+            dailyEntryRefsToDelete.push(snap.ref);
+          }
+        }
+      }
+    }
+
+    const refsToDelete: DocumentReference[] = [];
+    if (playerPubSnap.exists) {
+      refsToDelete.push(playerPubRef);
+    }
+    for (const d of leagueEntriesSnap.docs) {
+      refsToDelete.push(d.ref);
+    }
+    for (const ref of dailyEntryRefsToDelete) {
+      refsToDelete.push(ref);
+    }
+    for (const d of replaysSnap.docs) {
+      refsToDelete.push(d.ref);
+    }
+    for (const d of pendingRewardsSnap.docs) {
+      refsToDelete.push(d.ref);
+    }
+
+    let playerPrivateAction: UserDataDeletionSummary['playerPrivateAction'] = 'none';
+    let scrubBannedDoc: ScrubbedBannedPlayerPrivateDoc | null = null;
+    if (playerPrivSnap.exists) {
+      const privData = playerPrivSnap.data() as Partial<PlayerPrivateDoc>;
+      if (privData.banned === true) {
+        scrubBannedDoc = {
+          banned: true,
+          scrubbed: true,
+          deletedAt: nowMs,
+        };
+        playerPrivateAction = 'scrubbed_banned';
+      } else {
+        refsToDelete.push(playerPrivRef);
+        playerPrivateAction = 'deleted';
+      }
+    }
+
+    const BATCH_LIMIT = 400;
+    for (let i = 0; i < refsToDelete.length; i += BATCH_LIMIT) {
+      const batch = this.db.batch();
+      const slice = refsToDelete.slice(i, i + BATCH_LIMIT);
+      for (const ref of slice) {
+        batch.delete(ref);
+      }
+      if (scrubBannedDoc !== null && i + BATCH_LIMIT >= refsToDelete.length) {
+        // Overwrite without merge so all PII/metadata fields are stripped completely.
+        batch.set(playerPrivRef, scrubBannedDoc);
+        scrubBannedDoc = null;
+      }
+      await batch.commit();
+    }
+
+    if (scrubBannedDoc !== null) {
+      await playerPrivRef.set(scrubBannedDoc);
+    }
+
+    return {
+      deletedPlayerPublic: playerPubSnap.exists,
+      deletedLeagueEntries: leagueEntriesSnap.size,
+      deletedDailyEntries: dailyEntryRefsToDelete.length,
+      deletedPrivateReplays: replaysSnap.size,
+      deletedPendingRewards: pendingRewardsSnap.size,
+      playerPrivateAction,
+    };
   }
 
   async acquireSeasonLock(seasonId: string, nowMs: number): Promise<boolean> {
@@ -295,20 +769,25 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
   }
 
   async runTransaction<T>(fn: (txStore: LeaderboardStore) => Promise<T>): Promise<T> {
-    return this.db.runTransaction(async () => fn(this));
+    return this.db.runTransaction(async (tx) => fn(new FirestoreTxStore(this.db, tx)));
   }
 }
 
 /** Deterministic in-memory store for fast Vitest unit & integration tests. */
 export class InMemoryLeaderboardStore implements LeaderboardStore {
   public readonly players = new Map<string, PlayerPublicDoc>();
-  public readonly playersPrivate = new Map<string, PlayerPrivateDoc>();
+  public readonly playersPrivate = new Map<
+    string,
+    PlayerPrivateDoc | ScrubbedBannedPlayerPrivateDoc
+  >();
   public readonly bans = new Map<string, BanDoc>();
   public readonly seasons = new Map<string, SeasonDoc>();
   public readonly cohorts = new Map<string, CohortDoc>();
   public readonly entries = new Map<string, LeagueEntryDoc>();
   public readonly dailyEntries = new Map<string, DailyEntryDoc>();
+  public readonly dailyMeta = new Map<string, DailyMetaDoc>();
   public readonly privateReplays = new Map<string, PrivateReplayDoc>();
+  public readonly pendingRewards = new Map<string, PendingSeasonRewardDoc>();
   public readonly reports = new Map<string, ReportDoc>();
   public readonly seasonLocks = new Map<string, SeasonLockDoc>();
 
@@ -335,7 +814,20 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
 
   async getPlayerPrivate(uid: string): Promise<PlayerPrivateDoc | null> {
     const d = this.playersPrivate.get(uid);
-    return d ? { ...d, awardedSeasons: d.awardedSeasons ? [...d.awardedSeasons] : undefined } : null;
+    if (!d) return null;
+    if ('awardedSeasons' in d) {
+      return {
+        ...d,
+        awardedSeasons: d.awardedSeasons ? [...d.awardedSeasons] : undefined,
+      };
+    }
+    return {
+      uid,
+      consentState: 'unknown',
+      banned: d.banned,
+      scrubbed: d.scrubbed,
+      deletedAt: d.deletedAt,
+    };
   }
 
   async setPlayerPrivate(doc: PlayerPrivateDoc): Promise<void> {
@@ -379,6 +871,16 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
 
   async setCohort(doc: CohortDoc): Promise<void> {
     this.cohorts.set(doc.cohortId, { ...doc });
+  }
+
+  async incrementCohortMemberCount(cohortId: string, delta: number): Promise<void> {
+    const existing = this.cohorts.get(cohortId);
+    if (existing) {
+      this.cohorts.set(cohortId, {
+        ...existing,
+        memberCount: existing.memberCount + delta,
+      });
+    }
   }
 
   async listCohortsBySeason(seasonId: string): Promise<CohortDoc[]> {
@@ -426,10 +928,27 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
     this.dailyEntries.set(`${doc.date}_${doc.uid}`, { ...doc });
   }
 
-  async listDailyEntries(date: string): Promise<DailyEntryDoc[]> {
+  async listDailyEntries(date: string, limit?: number): Promise<DailyEntryDoc[]> {
+    const bounded = normalizeDailyLimit(limit);
     return [...this.dailyEntries.values()]
       .filter((e) => e.date === date)
+      .sort((a, b) => b.score - a.score || a.submittedAt - b.submittedAt)
+      .slice(0, bounded)
       .map((e) => ({ ...e }));
+  }
+
+  async getDailyEntryCount(date: string): Promise<number> {
+    const meta = this.dailyMeta.get(date);
+    return meta ? Math.max(0, meta.entryCount) : 0;
+  }
+
+  async incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void> {
+    const existing = this.dailyMeta.get(date);
+    this.dailyMeta.set(date, {
+      date,
+      entryCount: Math.max(0, (existing?.entryCount ?? 0) + delta),
+      updatedAt: nowMs,
+    });
   }
 
   async savePrivateReplay(doc: PrivateReplayDoc): Promise<void> {
@@ -445,12 +964,100 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
     return d ? { ...d } : null;
   }
 
+  async setPendingSeasonReward(doc: PendingSeasonRewardDoc): Promise<void> {
+    this.pendingRewards.set(`${doc.uid}_${doc.seasonId}`, { ...doc });
+  }
+
+  async listUnclaimedPendingSeasonRewards(uid: string): Promise<PendingSeasonRewardDoc[]> {
+    return [...this.pendingRewards.values()]
+      .filter((r) => r.uid === uid && !r.claimed)
+      .sort((a, b) => a.awardedAt - b.awardedAt)
+      .map((r) => ({ ...r }));
+  }
+
+  async markPendingSeasonRewardClaimed(
+    uid: string,
+    seasonId: string,
+    claimedAt: number,
+  ): Promise<void> {
+    const key = `${uid}_${seasonId}`;
+    const existing = this.pendingRewards.get(key);
+    if (existing) {
+      this.pendingRewards.set(key, {
+        ...existing,
+        claimed: true,
+        claimedAt,
+      });
+    }
+  }
+
   async createReport(doc: ReportDoc): Promise<void> {
     this.reports.set(doc.reportId, { ...doc });
   }
 
   async listReports(): Promise<ReportDoc[]> {
     return [...this.reports.values()].map((r) => ({ ...r }));
+  }
+
+  async deleteUserDataRecords(uid: string, nowMs: number): Promise<UserDataDeletionSummary> {
+    const deletedPlayerPublic = this.players.delete(uid);
+
+    let deletedLeagueEntries = 0;
+    for (const [key, entry] of this.entries.entries()) {
+      if (entry.uid === uid) {
+        this.entries.delete(key);
+        deletedLeagueEntries += 1;
+      }
+    }
+
+    let deletedDailyEntries = 0;
+    for (const [key, entry] of this.dailyEntries.entries()) {
+      if (entry.uid === uid) {
+        this.dailyEntries.delete(key);
+        deletedDailyEntries += 1;
+      }
+    }
+
+    let deletedPrivateReplays = 0;
+    for (const [key, replay] of this.privateReplays.entries()) {
+      if (replay.uid === uid) {
+        this.privateReplays.delete(key);
+        deletedPrivateReplays += 1;
+      }
+    }
+
+    let deletedPendingRewards = 0;
+    for (const [key, reward] of this.pendingRewards.entries()) {
+      if (reward.uid === uid) {
+        this.pendingRewards.delete(key);
+        deletedPendingRewards += 1;
+      }
+    }
+
+    let playerPrivateAction: UserDataDeletionSummary['playerPrivateAction'] = 'none';
+    const priv = this.playersPrivate.get(uid);
+    if (priv) {
+      if (priv.banned === true) {
+        this.playersPrivate.set(uid, {
+          banned: true,
+          scrubbed: true,
+          deletedAt: nowMs,
+        });
+        playerPrivateAction = 'scrubbed_banned';
+      } else {
+        this.playersPrivate.delete(uid);
+        playerPrivateAction = 'deleted';
+      }
+    }
+
+    return {
+      deletedPlayerPublic,
+      deletedLeagueEntries,
+      deletedDailyEntries,
+      deletedPrivateReplays,
+      deletedPendingRewards,
+      playerPrivateAction,
+    };
   }
 
   async acquireSeasonLock(seasonId: string, nowMs: number): Promise<boolean> {

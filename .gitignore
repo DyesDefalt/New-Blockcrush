@@ -12,7 +12,9 @@ app/windows/flutter/ephemeral/
 
 # Android & Signing Secrets
 .gradle/
+.kotlin/
 **/android/.gradle/
+**/android/.kotlin/
 **/android/captures/
 **/android/local.properties
 **/key.properties

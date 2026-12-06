@@ -270,11 +270,19 @@ abstract final class DisplayNameValidator {
   static const Set<String> _blockedTerms = {
     // Profanity (EN & ID)
     'fuck',
+    'fack',
+    'fck',
+    'fuk',
+    'fuq',
+    'phuck',
     'shit',
     'bitch',
     'asshole',
     'cunt',
     'dick',
+    'porn',
+    'nazi',
+    'rape',
     'pussy',
     'bastard',
     'slut',
@@ -288,10 +296,14 @@ abstract final class DisplayNameValidator {
     'memek',
     'ngentot',
     'jancok',
+    'jancuk',
     'tolol',
     'goblok',
     'pantek',
     'brengsek',
+    'kimak',
+    'perek',
+    'lonte',
     // Impersonation / official / pacer spoofing
     'admin',
     'moderator',
@@ -302,8 +314,38 @@ abstract final class DisplayNameValidator {
     'kubosnap',
     'blockcrush',
     'developer',
+    'gamemaster',
     'pacer',
   };
+
+  static final RegExp _shortStaffRolePattern = RegExp(r'^(mod|dev|gm)$');
+
+  /// Normalizes leetspeak substitutions (`0->o, 1->i, 3->e, 4->a, 5->s, 7->t,
+  /// @->a, $->s`) and collapses separators/punctuation for profanity &
+  /// impersonation matching (`RT-14`, parity with backend `moderation.ts`).
+  static String normalizeForModeration(String raw) {
+    final lower = raw.toLowerCase();
+    final buffer = StringBuffer();
+    for (var i = 0; i < lower.length; i++) {
+      final ch = lower[i];
+      final mapped = switch (ch) {
+        '0' => 'o',
+        '1' => 'i',
+        '3' => 'e',
+        '4' => 'a',
+        '5' => 's',
+        '7' => 't',
+        '@' => 'a',
+        r'$' => 's',
+        _ => ch,
+      };
+      final code = mapped.codeUnitAt(0);
+      if (code >= 97 && code <= 122) {
+        buffer.write(mapped);
+      }
+    }
+    return buffer.toString();
+  }
 
   static String defaultAnonymousName(int fourDigitSeed) {
     final normalized = (fourDigitSeed >= 1000 && fourDigitSeed <= 9999)
@@ -356,8 +398,17 @@ abstract final class DisplayNameValidator {
       RegExp(r'[\s_\-]'),
       '',
     );
+    final leetNormalized = normalizeForModeration(trimmed);
+    if (_shortStaffRolePattern.hasMatch(compactLower) ||
+        _shortStaffRolePattern.hasMatch(leetNormalized)) {
+      return const DisplayNameValidationResult(
+        valid: false,
+        sanitized: '',
+        reason: 'BLOCKED_TERM',
+      );
+    }
     for (final term in _blockedTerms) {
-      if (compactLower.contains(term)) {
+      if (compactLower.contains(term) || leetNormalized.contains(term)) {
         return const DisplayNameValidationResult(
           valid: false,
           sanitized: '',

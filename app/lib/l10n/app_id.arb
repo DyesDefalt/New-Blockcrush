@@ -249,5 +249,286 @@
   "semanticsBoardSummary": "{emptyCount} sel kosong, {occupiedCount} terisi, baris terpadat memiliki {fullest} blok",
   "semanticsTrayPiece": "Slot tray {slot}: blok {shapeName}, {cells} sel",
   "semanticsTraySlotEmpty": "Slot tray {slot}: kosong",
-  "semanticsScoreSummary": "Skor {score}, terbaik {best}"
+  "semanticsScoreSummary": "Skor {score}, terbaik {best}",
+
+  "ageGateTitle": "Konfirmasi Tahun Lahir Anda",
+  "@ageGateTitle": {
+    "description": "Judul layar verifikasi usia netral sebelum pengaturan iklan/persetujuan"
+  },
+  "ageGateBody": "Masukkan tahun lahir Anda agar KuboSnap dapat menerapkan perlindungan privasi, iklan, dan papan peringkat yang sesuai dengan usia Anda.",
+  "@ageGateBody": {
+    "description": "Penjelasan netral pada layar verifikasi usia"
+  },
+  "ageGatePromptYear": "Tahun Lahir",
+  "@ageGatePromptYear": {
+    "description": "Label untuk pemilih tahun lahir pada layar verifikasi usia"
+  },
+  "ageGateConfirm": "Lanjutkan",
+  "@ageGateConfirm": {
+    "description": "Label tombol konfirmasi pada layar verifikasi usia"
+  },
+  "ageGateChildNotice": "Pemain di bawah 13 tahun menggunakan Mode Ramah Anak: iklan personal, analitik perilaku, papan peringkat publik, dan nama tampilan khusus otomatis dinonaktifkan.",
+  "@ageGateChildNotice": {
+    "description": "Pemberitahuan perlindungan untuk pemain di bawah 13 tahun"
+  },
+  "ageGateSelectYear": "Pilih tahun lahir Anda",
+  "@ageGateSelectYear": {
+    "description": "Petunjuk memilih tahun lahir"
+  },
+  "ageGateUnder13Badge": "Di bawah 13 · Mode Ramah Anak",
+  "@ageGateUnder13Badge": {
+    "description": "Lencana yang ditampilkan saat perlindungan di bawah 13 tahun aktif"
+  },
+
+  "privacyPolicySummaryBody": "KuboSnap hanya mengumpulkan data minimal yang diperlukan agar permainan berjalan adil dan aman.\n\n• Akun Anonim: Kami menggunakan ID Firebase Auth anonim untuk menyinkronkan skor dan mencegah kecurangan — tanpa email, nomor telepon, atau nama asli.\n• Penyimpanan Lokal: Progres permainan, tema, dan pengaturan aksesibilitas disimpan langsung di perangkat Anda.\n• Iklan & Persetujuan: Iklan hanya dimuat setelah pilihan persetujuan Anda (UU PDP / GDPR). Pemain di bawah 13 tahun hanya melihat iklan non-personal berating G, tanpa analitik perilaku maupun papan peringkat publik.\n• Analitik: Telemetri dibersihkan dari pengenal pribadi dan memerlukan persetujuan (serta usia 13+).\n• Hak & Penghapusan Data: Anda dapat mengubah preferensi iklan atau menghapus profil server, entri papan peringkat, dan ID anonim secara permanen kapan saja di Pengaturan → Hapus Data Saya.",
+  "@privacyPolicySummaryBody": {
+    "description": "Ringkasan Kebijakan Privasi offline yang akurat pada dialog dalam aplikasi"
+  },
+  "termsOfServiceSummaryBody": "Dengan memainkan KuboSnap, Anda menyetujui ketentuan utama berikut:\n\n• Permainan Adil: Run Klasik berperingkat dan Tantangan Harian menggunakan verifikasi replay deterministik. Skor palsu, manipulasi, atau nama tidak pantas dapat ditolak atau dibatasi dari papan peringkat.\n• Transparansi Pacer: Saat grup liga masih kecil, entri pembanding berlabel \"Pacer\" dapat mengisi slot kosong. Pacer tidak pernah mengambil hadiah koin pemain.\n• Pembelian Dalam Aplikasi: Semua pembelian diproses aman melalui Google Play Billing dan diverifikasi di server. Hilangkan Iklan menghapus iklan paksa (interstitial & banner); iklan berhadiah tetap opsional. Pengembalian dana mengikuti kebijakan Google Play.\n• Usia & Keamanan: Pemain di bawah 13 tahun bermain dalam Mode Ramah Anak tanpa papan peringkat publik atau iklan personal.\n• Dukungan & Banding: Hubungi dukungan dengan menyertakan ID Dukungan anonim Anda di Pengaturan → Tentang.",
+  "@termsOfServiceSummaryBody": {
+    "description": "Ringkasan Ketentuan Layanan offline yang akurat pada dialog dalam aplikasi"
+  },
+  "privacyPolicyUrlLabel": "https://kubosnap.app/privacy",
+  "@privacyPolicyUrlLabel": {
+    "description": "URL HTTPS resmi Kebijakan Privasi"
+  },
+  "termsOfServiceUrlLabel": "https://kubosnap.app/terms",
+  "@termsOfServiceUrlLabel": {
+    "description": "URL HTTPS resmi Ketentuan Layanan"
+  },
+
+  "settingsLicensesTitle": "Lisensi Sumber Terbuka",
+  "@settingsLicensesTitle": {
+    "description": "Judul menu pengaturan untuk membuka halaman lisensi sumber terbuka"
+  },
+  "settingsLicensesSubtitle": "Lihat lisensi dan pemberitahuan paket pihak ketiga.",
+  "@settingsLicensesSubtitle": {
+    "description": "Subjudul menu Lisensi Sumber Terbuka"
+  },
+  "settingsAboutTitle": "Tentang & ID Dukungan",
+  "@settingsAboutTitle": {
+    "description": "Judul menu pengaturan untuk versi aplikasi dan ID dukungan"
+  },
+  "settingsSupportIdLabel": "ID Dukungan Anonim",
+  "@settingsSupportIdLabel": {
+    "description": "Label di atas pengenal dukungan anonim yang dapat disalin"
+  },
+  "settingsCopyId": "Salin ID",
+  "@settingsCopyId": {
+    "description": "Tombol untuk menyalin ID dukungan anonim ke papan klip"
+  },
+  "settingsDeleteFailed": "Tidak dapat menghubungi server untuk menghapus data online Anda. Pastikan perangkat terhubung ke internet lalu coba lagi.",
+  "@settingsDeleteFailed": {
+    "description": "Pesan kesalahan jujur saat penghapusan data server gagal atau offline"
+  },
+
+  "leagueMaintenanceTitle": "Liga Sedang Pemeliharaan",
+  "@leagueMaintenanceTitle": {
+    "description": "Judul saat papan peringkat dinonaktifkan melalui Remote Config atau fail-closed guard"
+  },
+  "leagueMaintenanceBody": "Papan peringkat online sedang dijeda sementara untuk pemeliharaan. Permainan Klasik dan Tantangan Harian tetap berjalan normal.",
+  "@leagueMaintenanceBody": {
+    "description": "Isi pesan saat papan peringkat dijeda untuk pemeliharaan"
+  },
+  "leagueMinorBlockedTitle": "Papan Peringkat Publik Dinonaktifkan",
+  "@leagueMinorBlockedTitle": {
+    "description": "Judul saat pemain Mode Ramah Anak (<13) membuka tab Liga"
+  },
+  "leagueMinorBlockedBody": "Untuk melindungi pemain di bawah 13 tahun, papan peringkat publik dan nama tampilan khusus dinonaktifkan dalam Mode Ramah Anak. Nikmati mode Klasik dan Tantangan Harian kapan saja!",
+  "@leagueMinorBlockedBody": {
+    "description": "Penjelasan saat papan peringkat publik dinonaktifkan untuk akun di bawah 13 tahun"
+  },
+  "leagueReportFailed": "Laporan tidak dapat dikirim saat ini. Periksa koneksi internet Anda lalu coba lagi.",
+  "@leagueReportFailed": {
+    "description": "Pesan kesalahan saat reportPlayer gagal"
+  },
+  "leagueReportSuccess": "Laporan terkirim. Terima kasih telah membantu menjaga KuboSnap tetap adil.",
+  "@leagueReportSuccess": {
+    "description": "Pesan sukses yang hanya ditampilkan setelah reportPlayer berhasil di server"
+  },
+  "leagueBadgePromotion": "Promosi",
+  "@leagueBadgePromotion": {
+    "description": "Lencana singkat untuk zona promosi 10 besar"
+  },
+  "leagueBadgeSafe": "Aman",
+  "@leagueBadgeSafe": {
+    "description": "Lencana singkat untuk zona aman"
+  },
+  "leagueBadgeDemotion": "Degradasi",
+  "@leagueBadgeDemotion": {
+    "description": "Lencana singkat untuk zona degradasi 10 terbawah"
+  },
+
+  "shopRestoreNoneFound": "Tidak ditemukan pembelian non-habis pakai sebelumnya untuk akun ini.",
+  "@shopRestoreNoneFound": {
+    "description": "Pesan saat Pulihkan Pembelian selesai tanpa item yang dipulihkan"
+  },
+  "shopRestoreCount": "{count} pembelian berhasil dipulihkan.",
+  "@shopRestoreCount": {
+    "description": "Pesan yang menampilkan jumlah pasti pembelian yang dipulihkan",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "a11yPiecePlaced": "Terpasang",
+  "@a11yPiecePlaced": {
+    "description": "Status aksesibilitas saat bidak tray sudah diletakkan"
+  },
+  "a11yPieceStatusPlaceable": "dapat dipasang",
+  "@a11yPieceStatusPlaceable": {
+    "description": "Status aksesibilitas saat bidak tray dapat masuk ke papan"
+  },
+  "a11yPieceStatusBlocked": "terhalang",
+  "@a11yPieceStatusBlocked": {
+    "description": "Status aksesibilitas saat bidak tray tidak muat di mana pun di papan"
+  },
+  "a11yPieceSummary": "{name}, {cells} sel, {status}",
+  "@a11yPieceSummary": {
+    "description": "Ringkasan pembaca layar untuk satu bidak tray",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cells": {
+        "type": "int"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "a11yBoardSummary": "{filled} dari 64 sel terisi, baris {row} paling penuh, {available} dari 3 bidak tray dapat dipasang",
+  "@a11yBoardSummary": {
+    "description": "Ringkasan pembaca layar langsung untuk papan puzzle 8x8",
+    "placeholders": {
+      "filled": {
+        "type": "int"
+      },
+      "row": {
+        "type": "int"
+      },
+      "available": {
+        "type": "int"
+      }
+    }
+  },
+  "a11yShapeI1": "Kotak tunggal",
+  "@a11yShapeI1": {
+    "description": "Nama bentuk aksesibel untuk bidak I1 (1x1)"
+  },
+  "a11yShapeI2": "Batang 2 sel",
+  "@a11yShapeI2": {
+    "description": "Nama bentuk aksesibel untuk bidak I2 (1x2)"
+  },
+  "a11yShapeI3": "Batang 3 sel",
+  "@a11yShapeI3": {
+    "description": "Nama bentuk aksesibel untuk bidak I3 (1x3)"
+  },
+  "a11yShapeI4": "Batang 4 sel",
+  "@a11yShapeI4": {
+    "description": "Nama bentuk aksesibel untuk bidak I4 (1x4)"
+  },
+  "a11yShapeI5": "Batang 5 sel",
+  "@a11yShapeI5": {
+    "description": "Nama bentuk aksesibel untuk bidak I5 (1x5)"
+  },
+  "a11yShapeO2": "Persegi 2 kali 2",
+  "@a11yShapeO2": {
+    "description": "Nama bentuk aksesibel untuk bidak O2 (2x2)"
+  },
+  "a11yShapeO3": "Persegi 3 kali 3",
+  "@a11yShapeO3": {
+    "description": "Nama bentuk aksesibel untuk bidak O3 (3x3)"
+  },
+  "a11yShapeL3": "Sudut kecil",
+  "@a11yShapeL3": {
+    "description": "Nama bentuk aksesibel untuk bidak L3 (sudut L 3 sel)"
+  },
+  "a11yShapeL4": "Bentuk L",
+  "@a11yShapeL4": {
+    "description": "Nama bentuk aksesibel untuk bidak L4 (L 4 sel)"
+  },
+  "a11yShapeJ4": "Bentuk J",
+  "@a11yShapeJ4": {
+    "description": "Nama bentuk aksesibel untuk bidak J4 (J 4 sel)"
+  },
+  "a11yShapeT4": "Bentuk T",
+  "@a11yShapeT4": {
+    "description": "Nama bentuk aksesibel untuk bidak T4 (T 4 sel)"
+  },
+  "a11yShapeS4": "Zigzag S",
+  "@a11yShapeS4": {
+    "description": "Nama bentuk aksesibel untuk bidak S4 (S 4 sel)"
+  },
+  "a11yShapeZ4": "Zigzag Z",
+  "@a11yShapeZ4": {
+    "description": "Nama bentuk aksesibel untuk bidak Z4 (Z 4 sel)"
+  },
+  "a11yShapeR23": "Persegi panjang 2 kali 3",
+  "@a11yShapeR23": {
+    "description": "Nama bentuk aksesibel untuk bidak R23 (persegi panjang 2x3)"
+  },
+  "a11yShapeP5": "Bentuk plus",
+  "@a11yShapeP5": {
+    "description": "Nama bentuk aksesibel untuk bidak P5 (plus 5 sel)"
+  },
+  "a11yShapeC5": "Sudut besar",
+  "@a11yShapeC5": {
+    "description": "Nama bentuk aksesibel untuk bidak C5 (sudut L 3x3)"
+  },
+  "a11yShapeU5": "Bentuk U",
+  "@a11yShapeU5": {
+    "description": "Nama bentuk aksesibel untuk bidak U5 (U 5 sel)"
+  },
+  "a11yShapeV5": "Blok jempol",
+  "@a11yShapeV5": {
+    "description": "Nama bentuk aksesibel untuk bidak V5 (pentomino P 5 sel)"
+  },
+  "a11yShapeW5": "Tangga",
+  "@a11yShapeW5": {
+    "description": "Nama bentuk aksesibel untuk bidak W5 (tangga W 5 sel)"
+  },
+  "a11yShapeL5": "Bentuk L panjang",
+  "@a11yShapeL5": {
+    "description": "Nama bentuk aksesibel untuk bidak L5 (L panjang 5 sel)"
+  },
+  "a11yShapeT5": "Bentuk T tinggi",
+  "@a11yShapeT5": {
+    "description": "Nama bentuk aksesibel untuk bidak T5 (T tinggi 5 sel)"
+  },
+
+  "gameComboLabel": "KOMBO x{count}",
+  "@gameComboLabel": {
+    "description": "Popup kanvas terlokalisasi untuk kombo multi-baris",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameStreakLabel": "BERUNTUN {count}",
+  "@gameStreakLabel": {
+    "description": "Popup kanvas terlokalisasi untuk beruntun pembersihan berturut-turut",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gamePerfectClearPopup": "SEMPURNA!",
+  "@gamePerfectClearPopup": {
+    "description": "Popup kanvas terlokalisasi saat membersihkan seluruh papan"
+  },
+  "gameRescueCountdown": "Sisa {seconds}d",
+  "@gameRescueCountdown": {
+    "description": "Label hitung mundur terlokalisasi pada layar penawaran rescue",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  }
 }

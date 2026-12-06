@@ -6,6 +6,7 @@ import '../../core/core.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../app_controller.dart';
 import '../widgets/kubo_shell_widgets.dart';
+import '../widgets/pacer_badge.dart';
 import '../widgets/quick_a11y_sheet.dart';
 
 /// Daily Challenge screen (UTC+7 date + live reset countdown, 1 scored attempt
@@ -39,11 +40,15 @@ class _DailyScreenState extends State<DailyScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final localeCode = Localizations.localeOf(context).languageCode;
     final controller = widget.controller;
     final save = controller.save;
     final completedToday = controller.hasCompletedDailyToday;
     final dailyPage = controller.cachedDailyPage;
-    final countdown = formatCountdown(controller.timeUntilDailyResetUtc7());
+    final countdown = formatCountdown(
+      controller.timeUntilDailyResetUtc7(),
+      locale: localeCode,
+    );
 
     return Scaffold(
       key: const Key('daily_screen'),
@@ -64,11 +69,14 @@ class _DailyScreenState extends State<DailyScreen> {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    l10n.dailyChallengeTitle,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.dailyChallengeTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
                 QuickA11yIconButton(controller: controller),
@@ -153,10 +161,12 @@ class _DailyScreenState extends State<DailyScreen> {
                     else
                       Card(
                         child: ListTile(
-                          leading: const Icon(Icons.check_circle_rounded),
+                          leading: const ExcludeSemantics(
+                            child: Icon(Icons.check_circle_rounded),
+                          ),
                           title: Text(l10n.dailyAlreadyCompleted),
                           subtitle: Text(
-                            '${l10n.scoreLabel}: ${formatScore(save.daily.lastChallengeScore)}',
+                            '${l10n.scoreLabel}: ${formatScore(save.daily.lastChallengeScore, locale: localeCode)}',
                           ),
                         ),
                       ),
@@ -178,7 +188,7 @@ class _DailyScreenState extends State<DailyScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Daily Standings with explicit Empty/Loading/Error/Offline states
+                    // Daily Standings with Minor/KillSwitch/Fail-Closed protection
                     _buildStandingsCard(context, l10n, controller, dailyPage),
                   ],
                 ),
@@ -196,6 +206,60 @@ class _DailyScreenState extends State<DailyScreen> {
     AppController controller,
     LeaderboardPage? page,
   ) {
+    final localeCode = Localizations.localeOf(context).languageCode;
+    if (controller.isChildAccount) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.leagueMinorBlockedTitle,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.leagueMinorBlockedBody,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (!controller.isLeaderboardEnabled) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.leagueMaintenanceTitle,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.leagueMaintenanceBody,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final rawEntries = page?.entries ?? const <LeaderboardEntry>[];
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -205,10 +269,13 @@ class _DailyScreenState extends State<DailyScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    l10n.leagueDailyTab,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.leagueDailyTab,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 IconButton(
@@ -230,9 +297,9 @@ class _DailyScreenState extends State<DailyScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   l10n.leagueOfflineLastUpdated(
-                    (page?.fetchedAtUtc ?? controller.services.clock.utcNow)
-                        .toIso8601String()
-                        .substring(11, 16),
+                    formatUtcPlus7Time(
+                      page?.fetchedAtUtc ?? controller.services.clock.utcNow,
+                    ),
                   ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -270,32 +337,43 @@ class _DailyScreenState extends State<DailyScreen> {
                   ),
                 ],
               )
-            else if (page == null || page.entries.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(l10n.leagueEmptyCohortFilling),
-              )
             else
-              for (final entry in page.entries.take(100))
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Text(
-                    '#${entry.rank ?? '-'}',
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  title: Text(
-                    entry.displayName,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Text(
-                    formatScore(entry.score),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
+              LeagueFailClosedGuard(
+                entries: rawEntries,
+                forceAuditFailure: controller.forceLeaderboardAuditFailure,
+                child: rawEntries.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(l10n.leagueEmptyCohortFilling),
+                      )
+                    : Column(
+                        children: [
+                          for (final entry in rawEntries.take(100))
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Text(
+                                '#${entry.rank ?? '-'}',
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              title: Text(
+                                entry.displayName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: Text(
+                                formatScore(entry.score, locale: localeCode),
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
           ],
         ),
       ),

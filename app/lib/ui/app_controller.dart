@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/core.dart';
@@ -11,6 +14,7 @@ import '../services/services.dart';
 /// Top-level routes managed by [AppController].
 enum AppRoute {
   splash,
+  ageGate,
   consent,
   ftue,
   home,
@@ -25,8 +29,9 @@ enum AppRoute {
 ///
 /// Coordinates pure-Dart core rules ([RunEngine], [RewardService],
 /// [evaluateInterstitial]), Flame gameplay canvases ([KuboSnapGame]), and
-/// all service ports ([ServiceRegistry]) while enforcing privacy-first consent,
-/// zero-ad gameplay/league rules, and deterministic state transitions.
+/// all service ports ([ServiceRegistry]) while enforcing neutral age screening,
+/// privacy-first consent, zero-ad gameplay/league rules, and deterministic state
+/// transitions.
 class AppController extends ChangeNotifier {
   final ServiceRegistry services;
   final int sessionIndex;
@@ -46,6 +51,7 @@ class AppController extends ChangeNotifier {
   String? _errorMessage;
   bool _isOffline;
   bool _ftuePracticeCleared = false;
+  bool _systemDisableAnimations = false;
 
   LeaderboardPage? _cachedLeaguePage;
   LeaderboardPage? _cachedDailyPage;
@@ -112,6 +118,36 @@ class AppController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isOffline => _isOffline;
   bool get ftuePracticeCleared => _ftuePracticeCleared;
+  bool get isChildAccount => _save.flags.isChildAccount;
+
+  /// Effective reduced motion honoring both in-app toggle and OS accessibility setting (`M2`).
+  bool get effectiveReducedMotion =>
+      _save.settings.reducedMotion || _systemDisableAnimations;
+
+  /// Remote Config kill switch for online leaderboards (`RT-10`).
+  bool get isLeaderboardEnabled =>
+      services.remoteConfig.getBool(RemoteConfigKeys.leaderboardEnabled, true);
+
+  /// Zero-based session index derived from persisted `sessionCount` (`RT-10`).
+  int get effectiveSessionIndex {
+    final fromSave = _save.player.sessionCount > 0
+        ? _save.player.sessionCount - 1
+        : 0;
+    return math.max(sessionIndex, fromSave);
+  }
+
+  /// Anonymous support identifier shown in Settings → About (`RT-09`).
+  String get supportId {
+    try {
+      if (Firebase.apps.isNotEmpty) {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null && uid.isNotEmpty) return uid;
+      }
+    } catch (_) {
+      // Fallback for offline/test environments without Firebase Auth.
+    }
+    return 'local-${_save.leaderboard.displayName}';
+  }
 
   LeaderboardPage? get cachedLeaguePage => _cachedLeaguePage;
   LeaderboardPage? get cachedDailyPage => _cachedDailyPage;
@@ -163,12 +199,22 @@ class AppController extends ChangeNotifier {
 
   Locale get locale => Locale(_save.settings.language);
 
+  /// Updates OS `MediaQuery.disableAnimationsOf(context)` without triggering build loops (`M2`).
+  void syncSystemDisableAnimations(bool disabled) {
+    if (_systemDisableAnimations == disabled) return;
+    _systemDisableAnimations = disabled;
+    final effective = effectiveReducedMotion;
+    game.updateSettings(reducedMotion: effective, notify: false);
+    ftuePracticeGame.updateSettings(reducedMotion: effective, notify: false);
+  }
+
   /// Whether a non-intrusive menu banner may be shown on the current screen.
   ///
-  /// Strictly disallowed during gameplay, FTUE, consent, splash, daily, and
-  /// league screens, or whenever `removeAds` is owned.
+  /// Strictly disallowed during gameplay, FTUE, ageGate, consent, splash, daily,
+  /// and league screens, or whenever `removeAds` is owned.
   bool get canShowMenuBanner {
     if (_save.entitlements.removeAds) return false;
+    if (!_save.flags.ageVerified) return false;
     if (!_save.flags.consentGranted) return false;
     if (!services.consent.isAdSdkAllowed) return false;
     if (!services.remoteConfig.getBool(
@@ -240,8 +286,9 @@ class AppController extends ChangeNotifier {
     } else if (lb is FirebaseLeaderboardService) {
       lb.setOnline(online);
     }
-    if (online) {
-      unawaited(services.leaderboard.flushOfflineQueue());
+    if (online && !isChildAccount && isLeaderboardEnabled) {
+      unawaited(_flushOfflineQueueAndPersist());
+      unawaited(claimPendingSeasonRewards());
     }
     _safeNotifyListeners();
   }
@@ -258,10 +305,11 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  // ---- Privacy-first Boot & Consent ----
+  // ---- Privacy-first Boot, Neutral Age Gate & Consent ----
 
-  /// Loads persisted save data, emits boot analytics, and gates Ad SDK init
-  /// strictly behind player consent (`ConsentScreen`).
+  /// Loads persisted save data, increments session count (`RT-10`), restores
+  /// blocked UIDs & offline queue (`RT-12`), propagates minor/consent flags
+  /// (`RT-03`, `RT-05`), and gates Ad SDK init behind age & consent screens.
   Future<void> boot({
     Duration splashDelay = const Duration(milliseconds: 400),
   }) async {
@@ -273,6 +321,30 @@ class AppController extends ChangeNotifier {
 
     try {
       _save = await services.save.load();
+
+      // RT-10: Persist incremented sessionCount across launches.
+      _save = _save.copyWith(
+        player: _save.player.copyWith(
+          sessionCount: _save.player.sessionCount + 1,
+        ),
+      );
+      await _persistSave();
+
+      // RT-12: Restore persisted blocked UIDs and offline submission queue.
+      _blockedUids
+        ..clear()
+        ..addAll(_save.flags.blockedUids);
+      services.leaderboard.restoreQueue(_save.flags.offlineQueue);
+
+      // RT-03 & RT-05: Propagate persisted child & personalized-ad flags on boot.
+      final isChild = _save.flags.isChildAccount;
+      final allowPersonalized = !isChild && _save.flags.personalizedAdsAllowed;
+      await services.consent.setChildAccount(isChild);
+      await services.consent.setPersonalizedAdsAllowed(allowPersonalized);
+      await services.ads.setChildAccount(isChild);
+      await services.ads.setPersonalizedAdsAllowed(allowPersonalized);
+      services.analytics.setChildAccount(isChild);
+
       _syncSubsystemSettings();
 
       services.analytics.logEvent('app_open', {
@@ -280,7 +352,7 @@ class AppController extends ChangeNotifier {
         'local_date': localDate,
       });
       services.analytics.logEvent('session_start', {
-        'session_index': sessionIndex,
+        'session_index': effectiveSessionIndex,
         'total_runs': _save.player.totalRuns,
       });
 
@@ -288,6 +360,14 @@ class AppController extends ChangeNotifier {
         await Future<void>.delayed(splashDelay);
       }
       if (_disposed) return;
+
+      // RT-03: Neutral age-screening gate before Consent and Ad SDK init.
+      if (!_save.flags.ageVerified) {
+        _isBooted = true;
+        _isLoading = false;
+        _setRoute(AppRoute.ageGate);
+        return;
+      }
 
       // Privacy-first gate: NEVER initialize Ad SDK before consent is granted.
       if (!_save.flags.consentGranted) {
@@ -307,7 +387,9 @@ class AppController extends ChangeNotifier {
         _setRoute(AppRoute.ftue);
       } else {
         _setRoute(AppRoute.home);
-        unawaited(loadLeaderboard(LeaderboardTab.league));
+        if (!isChildAccount && isLeaderboardEnabled) {
+          unawaited(loadLeaderboard(LeaderboardTab.league));
+        }
       }
     } catch (error) {
       _errorMessage = error.toString();
@@ -319,26 +401,89 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Grants personalized or non-personalized consent, then initializes the
-  /// Ad SDK and dependent services before routing to FTUE or Home.
+  /// Completes neutral birth-year screening (`RT-03`), computes `age < 13`,
+  /// persists flags, propagates child protections to Consent, Ads, and Analytics,
+  /// and advances to [ConsentScreen].
+  Future<void> completeAgeGate({required int birthYear}) async {
+    final currentYear = services.clock.localNow.year;
+    final age = currentYear - birthYear;
+    final isUnder13 = age < 13;
+
+    _save = _save.copyWith(
+      flags: _save.flags.copyWith(
+        ageVerified: true,
+        isChildAccount: isUnder13,
+        personalizedAdsAllowed: isUnder13
+            ? false
+            : _save.flags.personalizedAdsAllowed,
+      ),
+    );
+    await _persistSave();
+
+    await services.consent.setChildAccount(isUnder13);
+    await services.ads.setChildAccount(isUnder13);
+    services.analytics.setChildAccount(isUnder13);
+    if (isUnder13) {
+      await services.consent.setPersonalizedAdsAllowed(false);
+      await services.ads.setPersonalizedAdsAllowed(false);
+      services.analytics.setConsentGranted(false);
+    }
+
+    if (_disposed) return;
+    if (!_save.flags.consentGranted) {
+      _setRoute(AppRoute.consent);
+      return;
+    }
+
+    await _initializeConsentedServices(
+      forceNonPersonalized: isUnder13
+          ? true
+          : !_save.flags.personalizedAdsAllowed,
+    );
+    if (_disposed) return;
+    if (!_save.flags.ftueComplete) {
+      startFtuePractice();
+      _setRoute(AppRoute.ftue);
+    } else {
+      _setRoute(AppRoute.home);
+    }
+  }
+
+  /// Grants personalized or non-personalized consent (`RT-05`), persists
+  /// `personalizedAdsAllowed`, then initializes the Ad SDK and dependent
+  /// services before routing to FTUE or Home.
   Future<void> grantConsent({required bool personalized}) async {
-    final effectivePersonalized = personalized && !_save.flags.isChildAccount;
+    final isChild = _save.flags.isChildAccount;
+    final effectivePersonalized = personalized && !isChild;
     final desiredStatus = effectivePersonalized
         ? ConsentStatus.personalizedGranted
         : ConsentStatus.nonPersonalizedOnly;
 
     final consentPort = services.consent;
+    await consentPort.setChildAccount(isChild);
+    await consentPort.setPersonalizedAdsAllowed(effectivePersonalized);
     if (consentPort is FakeConsentService) {
       consentPort.setStatus(desiredStatus);
     }
 
-    _save = _save.copyWith(flags: _save.flags.copyWith(consentGranted: true));
+    await services.ads.setChildAccount(isChild);
+    await services.ads.setPersonalizedAdsAllowed(effectivePersonalized);
+    services.analytics.setChildAccount(isChild);
+    services.analytics.setConsentGranted(!isChild);
+
+    _save = _save.copyWith(
+      flags: _save.flags.copyWith(
+        consentGranted: true,
+        personalizedAdsAllowed: effectivePersonalized,
+      ),
+    );
     await _persistSave();
 
-    services.analytics.setConsentGranted(true);
-    services.analytics.logEvent('consent_granted', {
-      'personalized': effectivePersonalized,
-    });
+    if (!isChild) {
+      services.analytics.logEvent('consent_granted', {
+        'personalized': effectivePersonalized,
+      });
+    }
 
     await _initializeConsentedServices(
       forceNonPersonalized: !effectivePersonalized,
@@ -350,7 +495,9 @@ class AppController extends ChangeNotifier {
       _setRoute(AppRoute.ftue);
     } else {
       _setRoute(AppRoute.home);
-      unawaited(loadLeaderboard(LeaderboardTab.league));
+      if (!isChildAccount && isLeaderboardEnabled) {
+        unawaited(loadLeaderboard(LeaderboardTab.league));
+      }
     }
   }
 
@@ -361,13 +508,23 @@ class AppController extends ChangeNotifier {
       return;
     }
 
+    final isChild = _save.flags.isChildAccount;
+    final allowPersonalized =
+        !isChild &&
+        (forceNonPersonalized == true
+            ? false
+            : _save.flags.personalizedAdsAllowed);
+
     final consentPort = services.consent;
+    await consentPort.setChildAccount(isChild);
+    await consentPort.setPersonalizedAdsAllowed(allowPersonalized);
+
     if (consentPort.status == ConsentStatus.unknown) {
       if (consentPort is FakeConsentService) {
         consentPort.setStatus(
-          forceNonPersonalized == true
-              ? ConsentStatus.nonPersonalizedOnly
-              : ConsentStatus.personalizedGranted,
+          allowPersonalized
+              ? ConsentStatus.personalizedGranted
+              : ConsentStatus.nonPersonalizedOnly,
         );
       } else {
         await consentPort.requestConsentIfRequired();
@@ -375,11 +532,15 @@ class AppController extends ChangeNotifier {
     }
 
     final nonPersonalized =
-        forceNonPersonalized ??
-        (_save.flags.isChildAccount || consentPort.useNonPersonalizedAds);
+        isChild || !allowPersonalized || consentPort.useNonPersonalizedAds;
 
-    services.analytics.setConsentGranted(consentPort.isAdSdkAllowed);
+    services.analytics.setChildAccount(isChild);
+    services.analytics.setConsentGranted(
+      consentPort.isAdSdkAllowed && !isChild,
+    );
     await services.remoteConfig.fetchAndActivate();
+    await services.ads.setChildAccount(isChild);
+    await services.ads.setPersonalizedAdsAllowed(!nonPersonalized);
     await services.ads.initialize(
       consentGranted: consentPort.isAdSdkAllowed,
       nonPersonalizedOnly: nonPersonalized,
@@ -390,9 +551,12 @@ class AppController extends ChangeNotifier {
 
     _servicesInitializedAfterConsent = true;
     unawaited(loadShopProducts());
-    unawaited(_refreshSeason());
-    if (!_isOffline) {
-      unawaited(services.leaderboard.flushOfflineQueue());
+    if (!isChild && isLeaderboardEnabled) {
+      unawaited(_refreshSeason());
+      if (!_isOffline) {
+        unawaited(_flushOfflineQueueAndPersist());
+        unawaited(claimPendingSeasonRewards());
+      }
     }
   }
 
@@ -403,14 +567,24 @@ class AppController extends ChangeNotifier {
       startFtuePractice();
     }
     if (route == AppRoute.league) {
-      unawaited(loadLeaderboard(LeaderboardTab.league));
+      if (!isChildAccount && isLeaderboardEnabled) {
+        unawaited(loadLeaderboard(LeaderboardTab.league));
+        if (!_isOffline) {
+          unawaited(claimPendingSeasonRewards());
+        }
+      }
     } else if (route == AppRoute.daily) {
-      unawaited(loadLeaderboard(LeaderboardTab.daily));
+      if (!isChildAccount && isLeaderboardEnabled) {
+        unawaited(loadLeaderboard(LeaderboardTab.daily));
+      }
     } else if (route == AppRoute.shop) {
       if (_shopProducts.isEmpty) {
         unawaited(loadShopProducts());
       }
-    } else if (route == AppRoute.home && _cachedLeaguePage == null) {
+    } else if (route == AppRoute.home &&
+        _cachedLeaguePage == null &&
+        !isChildAccount &&
+        isLeaderboardEnabled) {
       unawaited(loadLeaderboard(LeaderboardTab.league));
     }
     _setRoute(route);
@@ -420,6 +594,9 @@ class AppController extends ChangeNotifier {
     _activeRoute = route;
     if (route != AppRoute.game) {
       _isPaused = false;
+      if (game.paused) {
+        game.resumeEngine();
+      }
     }
     _syncMenuBanner();
     _safeNotifyListeners();
@@ -465,7 +642,9 @@ class AppController extends ChangeNotifier {
       services.analytics.logEvent('ftue_complete');
     }
     _setRoute(AppRoute.home);
-    unawaited(loadLeaderboard(LeaderboardTab.league));
+    if (!isChildAccount && isLeaderboardEnabled) {
+      unawaited(loadLeaderboard(LeaderboardTab.league));
+    }
   }
 
   // ---- Core Gameplay & Run Lifecycle ----
@@ -511,6 +690,9 @@ class AppController extends ChangeNotifier {
 
     runEngine.startRun(seed: seed, mode: mode);
     game.resetVisualEffects();
+    if (game.paused) {
+      game.resumeEngine();
+    }
     _syncSubsystemSettings();
 
     services.analytics.logEvent('run_start', {
@@ -538,6 +720,7 @@ class AppController extends ChangeNotifier {
       return;
     }
     game.cancelActiveDrag();
+    game.pauseEngine();
     unawaited(services.audio.pauseMusic());
     _isPaused = true;
     _safeNotifyListeners();
@@ -546,6 +729,7 @@ class AppController extends ChangeNotifier {
   void resumeGame() {
     if (!_isPaused) return;
     _isPaused = false;
+    game.resumeEngine();
     unawaited(services.audio.resumeMusic());
     _safeNotifyListeners();
   }
@@ -553,6 +737,9 @@ class AppController extends ChangeNotifier {
   void restartGame() {
     game.cancelActiveDrag();
     _isPaused = false;
+    if (game.paused) {
+      game.resumeEngine();
+    }
     unawaited(services.audio.resumeMusic());
     if (runEngine.mode == GameMode.classic) {
       startClassicRun();
@@ -564,6 +751,9 @@ class AppController extends ChangeNotifier {
   Future<void> quitGame() async {
     game.cancelActiveDrag();
     _isPaused = false;
+    if (game.paused) {
+      game.resumeEngine();
+    }
     unawaited(services.audio.resumeMusic());
     if (runEngine.phase != RunPhase.result &&
         runEngine.phase != RunPhase.idle) {
@@ -610,6 +800,9 @@ class AppController extends ChangeNotifier {
     );
     await _persistSave();
 
+    if (game.paused) {
+      game.resumeEngine();
+    }
     game.triggerRescueEffect(res.clearedRows);
     services.analytics.logEvent('rescue_accept', {
       'method': 'ad',
@@ -635,6 +828,9 @@ class AppController extends ChangeNotifier {
     _save = spend.save;
     await _persistSave();
 
+    if (game.paused) {
+      game.resumeEngine();
+    }
     game.triggerRescueEffect(res.clearedRows);
     services.analytics.logEvent('rescue_accept', {
       'method': 'coins',
@@ -719,7 +915,9 @@ class AppController extends ChangeNotifier {
     });
 
     if ((mode == GameMode.classic || mode == GameMode.dailyScored) &&
-        runEngine.placementsCount > 0) {
+        runEngine.placementsCount > 0 &&
+        !isChildAccount &&
+        isLeaderboardEnabled) {
       unawaited(_submitCurrentRun(durationMs));
     }
 
@@ -727,27 +925,49 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _submitCurrentRun(int durationMs) async {
+    if (isChildAccount || !isLeaderboardEnabled) return;
+
     final submission = RunSubmission(
       replay: runEngine.toReplayLog(),
       durationMs: durationMs,
       dailyDateUtc7: runEngine.mode == GameMode.dailyScored
           ? dailyDateUtc7
           : null,
+      displayName: _save.leaderboard.displayName,
     );
     final result = await services.leaderboard.submitRun(submission);
     if (_disposed) return;
 
+    // RT-12: Always sync offline queue snapshot to persistent save after submitRun.
+    final exportedQueue = services.leaderboard.exportQueue();
+    var updated = _save.copyWith(
+      flags: _save.flags.copyWith(offlineQueue: exportedQueue),
+    );
+
     if (result.accepted) {
-      _save = _save.copyWith(
-        leaderboard: _save.leaderboard.copyWith(
-          lastRank: result.rank ?? _save.leaderboard.lastRank,
-          lastSeasonId: result.seasonId ?? _save.leaderboard.lastSeasonId,
-          tier: result.tier?.wireName ?? _save.leaderboard.tier,
+      updated = updated.copyWith(
+        leaderboard: updated.leaderboard.copyWith(
+          lastRank: result.rank ?? updated.leaderboard.lastRank,
+          lastSeasonId: result.seasonId ?? updated.leaderboard.lastSeasonId,
+          tier: result.tier?.wireName ?? updated.leaderboard.tier,
         ),
       );
-      await _persistSave();
-      _safeNotifyListeners();
     }
+    _save = updated;
+    await _persistSave();
+    _safeNotifyListeners();
+  }
+
+  Future<int> _flushOfflineQueueAndPersist() async {
+    if (isChildAccount || !isLeaderboardEnabled || _isOffline) return 0;
+    final flushed = await services.leaderboard.flushOfflineQueue();
+    if (_disposed) return flushed;
+    final exportedQueue = services.leaderboard.exportQueue();
+    _save = _save.copyWith(
+      flags: _save.flags.copyWith(offlineQueue: exportedQueue),
+    );
+    await _persistSave();
+    return flushed;
   }
 
   /// Evaluates the strict 11-rule interstitial policy strictly when leaving
@@ -768,7 +988,7 @@ class AppController extends ChangeNotifier {
         RemoteConfigKeys.interstitialEnabled,
         true,
       ),
-      sessionIndex: sessionIndex,
+      sessionIndex: effectiveSessionIndex,
       runsCompleted: _save.player.totalRuns,
       mode: runEngine.mode,
       now: now,
@@ -1062,7 +1282,12 @@ class AppController extends ChangeNotifier {
         removeAds = true;
       case IapCatalog.removeAdsBundle:
         removeAds = true;
-        themes.add('sunset');
+        // RT-13: If Sunset is already owned, grant Neon instead when unowned.
+        if (themes.contains('sunset') && !themes.contains('neon')) {
+          themes.add('neon');
+        } else {
+          themes.add('sunset');
+        }
       case IapCatalog.themeSunset:
         themes.add('sunset');
       case IapCatalog.themeNeon:
@@ -1105,6 +1330,7 @@ class AppController extends ChangeNotifier {
   // ---- Leaderboards & Social Safety ----
 
   Future<void> _refreshSeason() async {
+    if (isChildAccount || !isLeaderboardEnabled) return;
     try {
       _seasonState = await services.leaderboard.getSeason();
       _safeNotifyListeners();
@@ -1113,10 +1339,50 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// Claims any pending Weekly League season coin rewards from the server (`RT-08`)
+  /// and credits them idempotently into the player's save economy.
+  Future<int> claimPendingSeasonRewards() async {
+    if (_isOffline || isChildAccount || !isLeaderboardEnabled) return 0;
+    try {
+      final claimedCoins = await services.leaderboard
+          .claimPendingSeasonRewards();
+      if (_disposed || claimedCoins <= 0) return 0;
+
+      final seasonKey = _seasonState?.seasonId ?? dailyDateUtc7;
+      final claimId = 'season_reward:$seasonKey:$claimedCoins';
+      if (_save.economy.claimedIds.contains(claimId)) {
+        return 0;
+      }
+
+      _save = _save.copyWith(
+        player: _save.player.copyWith(coins: _save.player.coins + claimedCoins),
+        economy: _save.economy.copyWith(
+          claimedIds: List<String>.unmodifiable([
+            ..._save.economy.claimedIds,
+            claimId,
+          ]),
+        ),
+      );
+      await _persistSave();
+      services.analytics.logEvent('season_rewards_claimed', {
+        'coins': claimedCoins,
+      });
+      _safeNotifyListeners();
+      return claimedCoins;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   Future<void> loadLeaderboard(
     LeaderboardTab tab, {
     bool forceRefresh = false,
   }) async {
+    if (isChildAccount || !isLeaderboardEnabled) {
+      _isLeaderboardLoading = false;
+      _safeNotifyListeners();
+      return;
+    }
     _isLeaderboardLoading = true;
     _leaderboardError = null;
     _safeNotifyListeners();
@@ -1149,6 +1415,13 @@ class AppController extends ChangeNotifier {
   }
 
   Future<DisplayNameValidationResult> setDisplayName(String name) async {
+    if (isChildAccount) {
+      return const DisplayNameValidationResult(
+        valid: false,
+        sanitized: '',
+        reason: 'MINOR_ACCOUNT_RESTRICTED',
+      );
+    }
     final validation = DisplayNameValidator.validate(name);
     if (!validation.valid) return validation;
 
@@ -1160,7 +1433,9 @@ class AppController extends ChangeNotifier {
     );
     await _persistSave();
     _safeNotifyListeners();
-    unawaited(loadLeaderboard(LeaderboardTab.league, forceRefresh: true));
+    if (isLeaderboardEnabled) {
+      unawaited(loadLeaderboard(LeaderboardTab.league, forceRefresh: true));
+    }
     return validation;
   }
 
@@ -1171,7 +1446,9 @@ class AppController extends ChangeNotifier {
     );
     await _persistSave();
     _safeNotifyListeners();
-    unawaited(loadLeaderboard(LeaderboardTab.league, forceRefresh: true));
+    if (!isChildAccount && isLeaderboardEnabled) {
+      unawaited(loadLeaderboard(LeaderboardTab.league, forceRefresh: true));
+    }
   }
 
   Future<bool> reportPlayer(String uid, String reasonCategory) async {
@@ -1188,7 +1465,13 @@ class AppController extends ChangeNotifier {
   }
 
   void blockPlayer(String uid) {
-    _blockedUids.add(uid);
+    final trimmed = uid.trim();
+    if (trimmed.isEmpty) return;
+    _blockedUids.add(trimmed);
+    _save = _save.copyWith(
+      flags: _save.flags.copyWith(blockedUids: _blockedUids.toList()),
+    );
+    unawaited(_persistSave());
     services.analytics.logEvent('player_blocked');
     _safeNotifyListeners();
   }
@@ -1223,8 +1506,9 @@ class AppController extends ChangeNotifier {
     _save = _save.copyWith(
       settings: _save.settings.copyWith(reducedMotion: value),
     );
-    game.updateSettings(reducedMotion: value);
-    ftuePracticeGame.updateSettings(reducedMotion: value);
+    final effective = effectiveReducedMotion;
+    game.updateSettings(reducedMotion: effective);
+    ftuePracticeGame.updateSettings(reducedMotion: effective);
     await _persistSave();
     _safeNotifyListeners();
   }
@@ -1266,18 +1550,41 @@ class AppController extends ChangeNotifier {
     _setRoute(AppRoute.consent);
   }
 
-  Future<void> deleteMyData() async {
-    await services.leaderboard.setOptOut(true);
+  /// Permanently deletes server profile & anonymous Auth ID FIRST (`RT-04`),
+  /// failing honestly if the server is unreachable. Upon success, revokes
+  /// analytics consent, clears offline queue & local save, resets all flags,
+  /// and routes back to [AppRoute.ageGate].
+  Future<bool> deleteMyData() async {
+    var serverDeleted = false;
+    try {
+      serverDeleted = await services.leaderboard.deleteUserData();
+    } catch (_) {
+      serverDeleted = false;
+    }
+    if (!serverDeleted) {
+      return false;
+    }
+
+    services.analytics.setConsentGranted(false);
+    services.analytics.setChildAccount(false);
+    services.leaderboard.restoreQueue(const []);
     await services.save.delete();
+
+    await services.consent.setChildAccount(false);
+    await services.consent.setPersonalizedAdsAllowed(false);
+    await services.ads.setChildAccount(false);
+    await services.ads.setPersonalizedAdsAllowed(false);
+
     _save = SaveData.initial();
+    _servicesInitializedAfterConsent = false;
     _pendingSkus.clear();
     _blockedUids.clear();
     _cachedLeaguePage = null;
     _cachedDailyPage = null;
     _cachedFriendsPage = null;
     _syncSubsystemSettings();
-    services.analytics.logEvent('data_deleted');
-    _setRoute(AppRoute.consent);
+    _setRoute(AppRoute.ageGate);
+    return true;
   }
 
   // ---- Internal helpers ----
@@ -1316,7 +1623,7 @@ class AppController extends ChangeNotifier {
 
     final theme = activeThemeId;
     final cb = activeColorblindMode;
-    final reduced = _save.settings.reducedMotion;
+    final reduced = effectiveReducedMotion;
     game.updateSettings(
       themeId: theme,
       colorblindMode: cb,

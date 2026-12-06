@@ -177,14 +177,35 @@ describe('Moderation (displayName, optOut, reportPlayer)', () => {
     expect(validateDisplayName('Pacer-01').reason).toBe('impersonation');
     expect(validateDisplayName('AdminKubo').reason).toBe('impersonation');
     expect(validateDisplayName('KuboSnap').reason).toBe('impersonation');
+
+    // RT-14: Leetspeak & separator-evasion impersonation variants MUST be rejected
+    expect(validateDisplayName('P4cer-01').reason).toBe('impersonation');
+    expect(validateDisplayName('P4c3r').reason).toBe('impersonation');
+    expect(validateDisplayName('P_a_c_e_r_01').reason).toBe('impersonation');
+    expect(validateDisplayName('P@cer01').reason).toBe('impersonation');
+    expect(validateDisplayName('Adm1n').reason).toBe('impersonation');
+    expect(validateDisplayName('4dm1n_1').reason).toBe('impersonation');
+    expect(validateDisplayName('Kub0Snap').reason).toBe('impersonation');
+    expect(validateDisplayName('Kub0_Sn4p').reason).toBe('impersonation');
+    expect(validateDisplayName('M0d-01').reason).toBe('impersonation');
+    expect(validateDisplayName('D3v_7').reason).toBe('impersonation');
+    expect(validateDisplayName('$taff').reason).toBe('impersonation');
+    expect(validateDisplayName('5upp0rt').reason).toBe('impersonation');
+    expect(validateDisplayName('0ff1c14l').reason).toBe('impersonation');
+
+    // Legitimate non-impersonating names remain allowed
+    expect(validateDisplayName('Player-1000').valid).toBe(true);
+    expect(validateDisplayName('Modest_1').valid).toBe(true);
+    expect(validateDisplayName('SpaceRace').valid).toBe(true);
   });
 
-  it('enforces daily caps: setDisplayName (3/day), optOutLeaderboard (5/day), reportPlayer (10/day)', async () => {
+  it('enforces daily caps and returns wire-parity response payloads (RT-01): setDisplayName (3/day), optOutLeaderboard (5/day), reportPlayer (10/day)', async () => {
     const store = new InMemoryLeaderboardStore();
 
     // setDisplayName 3/day
     for (let i = 1; i <= 3; i++) {
       const r = await handleSetDisplayName(store, 'u1', `PlayerA${i}`, NOW_MS);
+      expect(r.ok).toBe(true);
       expect(r.displayName).toBe(`PlayerA${i}`);
     }
     await expect(handleSetDisplayName(store, 'u1', 'PlayerA4', NOW_MS)).rejects.toMatchObject({
@@ -194,13 +215,14 @@ describe('Moderation (displayName, optOut, reportPlayer)', () => {
     // optOutLeaderboard 5/day
     for (let i = 1; i <= 5; i++) {
       const r = await handleOptOutLeaderboard(store, 'u1', i % 2 === 1, NOW_MS);
+      expect(r.ok).toBe(true);
       expect(r.leaderboardOptOut).toBe(i % 2 === 1);
     }
     await expect(handleOptOutLeaderboard(store, 'u1', false, NOW_MS)).rejects.toMatchObject({
       code: 'resource-exhausted',
     });
 
-    // reportPlayer blocks self-report and enforces 10/day
+    // reportPlayer blocks self-report, returns { reported: true, ok: true, reportId }, and enforces 10/day
     await expect(
       handleReportPlayer(store, 'u1', { targetUid: 'u1', reason: 'cheating' }, NOW_MS),
     ).rejects.toMatchObject({ code: 'invalid-argument' });
@@ -209,9 +231,11 @@ describe('Moderation (displayName, optOut, reportPlayer)', () => {
       const rep = await handleReportPlayer(
         store,
         'u1',
-        { targetUid: `target-${i}`, reason: 'inappropriate_name' },
+        { targetUid: `target-${i}`, reason: 'inappropriate_name', notes: 'spam name' },
         NOW_MS,
       );
+      expect(rep.reported).toBe(true);
+      expect(rep.ok).toBe(true);
       expect(rep.reportId).toMatch(/^rep_/);
     }
     await expect(

@@ -8,6 +8,8 @@ import '../widgets/quick_a11y_sheet.dart';
 /// Privacy-first consent gate shown BEFORE Ad SDK initialization.
 ///
 /// Zero ads are ever rendered or initialized prior to the player's choice.
+/// Both consent actions share identical visual prominence (`RT-05`); under-13
+/// Child-Safe Mode skips personalized consent entirely (`RT-03`).
 class ConsentScreen extends StatelessWidget {
   final AppController controller;
 
@@ -17,6 +19,7 @@ class ConsentScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final isChild = controller.isChildAccount;
 
     return Scaffold(
       key: const Key('consent_screen'),
@@ -37,41 +40,69 @@ class ConsentScreen extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Icon(
-                            Icons.privacy_tip_outlined,
-                            size: 48,
-                            color: scheme.primary,
+                          ExcludeSemantics(
+                            child: Icon(
+                              isChild
+                                  ? Icons.shield_outlined
+                                  : Icons.privacy_tip_outlined,
+                              size: 48,
+                              color: scheme.primary,
+                            ),
                           ),
                           const SizedBox(height: 16),
-                          Text(
-                            l10n.consentTitle,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.consentTitle,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
                           ),
+                          if (isChild) ...[
+                            const SizedBox(height: 10),
+                            Center(
+                              child: Chip(
+                                key: const Key('consent_child_badge'),
+                                avatar: ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.shield_outlined,
+                                    size: 18,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                                label: Text(l10n.ageGateUnder13Badge),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           Text(
-                            l10n.consentBody,
+                            isChild
+                                ? l10n.ageGateChildNotice
+                                : l10n.consentBody,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 24),
-                          FilledButton(
-                            key: const Key('consent_personalized_button'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(50),
+                          if (!isChild) ...[
+                            // RT-05: Identical visual weight for both consent choices.
+                            FilledButton.tonal(
+                              key: const Key('consent_personalized_button'),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(50),
+                              ),
+                              onPressed: () =>
+                                  controller.grantConsent(personalized: true),
+                              child: Text(
+                                l10n.consentAcceptPersonalized,
+                                textAlign: TextAlign.center,
+                              ),
                             ),
-                            onPressed: () =>
-                                controller.grantConsent(personalized: true),
-                            child: Text(
-                              l10n.consentAcceptPersonalized,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
+                            const SizedBox(height: 12),
+                          ],
+                          FilledButton.tonal(
                             key: const Key('consent_non_personalized_button'),
-                            style: OutlinedButton.styleFrom(
+                            style: FilledButton.styleFrom(
                               minimumSize: const Size.fromHeight(50),
                             ),
                             onPressed: () =>
@@ -90,7 +121,8 @@ class ConsentScreen extends StatelessWidget {
                             onPressed: () => showLegalDialog(
                               context,
                               title: l10n.settingPrivacyPolicy,
-                              body: l10n.consentBody,
+                              body: l10n.privacyPolicySummaryBody,
+                              urlLabel: l10n.privacyPolicyUrlLabel,
                             ),
                             child: Text(l10n.settingPrivacyPolicy),
                           ),

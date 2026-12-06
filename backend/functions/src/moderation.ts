@@ -3,6 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { FirestoreLeaderboardStore, LeaderboardStore, ReportDoc } from './store';
 import {
+  FUNCTIONS_REGION,
   LIMITS,
   PlayerPrivateDoc,
   PlayerPublicDoc,
@@ -57,7 +58,11 @@ const URL_PATTERN =
 // Matches phone-like strings containing >= 7 digits with optional separators (+, -, space, parens, dot)
 const PHONE_PATTERN = /(?:\+?\d[\d\s\-().]{5,}\d)/;
 
-function normalizeForProfanityCheck(value: string): string {
+/**
+ * Maps common leetspeak substitutions (`0->o, 1->i, 3->e, 4->a, 5->s, 7->t, @->a, $->s`)
+ * and collapses separators/non-letters for both impersonation and profanity screening (`RT-14`).
+ */
+export function normalizeLeetspeak(value: string): string {
   return value
     .toLowerCase()
     .replace(/0/g, 'o')
@@ -69,6 +74,23 @@ function normalizeForProfanityCheck(value: string): string {
     .replace(/@/g, 'a')
     .replace(/\$/g, 's')
     .replace(/[^a-z]/g, '');
+}
+
+function matchesImpersonation(sanitized: string, normalized: string): boolean {
+  // Also strip trailing digits/separators before leetspeak mapping so e.g. "M0d-01" -> "mod".
+  const withoutTrailingDigits = sanitized.replace(/[-_\s\d]+$/g, '');
+  const strippedNormalized =
+    withoutTrailingDigits.length > 0 ? normalizeLeetspeak(withoutTrailingDigits) : '';
+
+  const candidates = [sanitized, normalized, strippedNormalized].filter((c) => c.length > 0);
+  for (const candidate of candidates) {
+    for (const pattern of IMPERSONATION_PATTERNS) {
+      if (pattern.test(candidate)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export interface DisplayNameValidationResult {
@@ -99,19 +121,18 @@ export function validateDisplayName(rawName: string): DisplayNameValidationResul
   if (digitCount >= 7 || (digitCount >= 7 && PHONE_PATTERN.test(sanitized))) {
     return { valid: false, sanitized, reason: 'phone_not_allowed' };
   }
-  if (!/^[A-Za-z0-9 _-]+$/.test(sanitized)) {
-    return { valid: false, sanitized, reason: 'invalid_characters' };
+
+  const normalized = normalizeLeetspeak(sanitized);
+  if (matchesImpersonation(sanitized, normalized)) {
+    return { valid: false, sanitized, reason: 'impersonation' };
   }
-  for (const pattern of IMPERSONATION_PATTERNS) {
-    if (pattern.test(sanitized)) {
-      return { valid: false, sanitized, reason: 'impersonation' };
-    }
-  }
-  const normalized = normalizeForProfanityCheck(sanitized);
   for (const word of PROFANITY_LIST) {
     if (normalized.includes(word)) {
       return { valid: false, sanitized, reason: 'profanity' };
     }
+  }
+  if (!/^[A-Za-z0-9 _-]+$/.test(sanitized)) {
+    return { valid: false, sanitized, reason: 'invalid_characters' };
   }
 
   return { valid: true, sanitized };
@@ -147,7 +168,7 @@ export async function handleSetDisplayName(
   authUid: string | null | undefined,
   rawDisplayName: unknown,
   nowMs: number = Date.now(),
-): Promise<{ displayName: string; remainingToday: number }> {
+): Promise<{ ok: true; displayName: string; remainingToday: number }> {
   if (!authUid) {
     throw new HttpsError('unauthenticated', 'Authentication required.');
   }
@@ -183,6 +204,7 @@ export async function handleSetDisplayName(
   });
 
   return {
+    ok: true,
     displayName: validation.sanitized,
     remainingToday: LIMITS.nameChangeDailyCap - (usedToday + 1),
   };
@@ -193,7 +215,7 @@ export async function handleOptOutLeaderboard(
   authUid: string | null | undefined,
   optOut: unknown,
   nowMs: number = Date.now(),
-): Promise<{ leaderboardOptOut: boolean; remainingToday: number }> {
+): Promise<{ ok: true; leaderboardOptOut: boolean; remainingToday: number }> {
   if (!authUid) {
     throw new HttpsError('unauthenticated', 'Authentication required.');
   }
@@ -220,6 +242,7 @@ export async function handleOptOutLeaderboard(
   });
 
   return {
+    ok: true,
     leaderboardOptOut: optOut,
     remainingToday: LIMITS.optOutDailyCap - (usedToday + 1),
   };
@@ -229,6 +252,7 @@ export interface ReportPlayerRequest {
   targetUid: string;
   reason: 'inappropriate_name' | 'cheating' | 'other';
   details?: string;
+  notes?: string;
 }
 
 const VALID_REPORT_REASONS: ReadonlySet<string> = new Set([
@@ -242,7 +266,7 @@ export async function handleReportPlayer(
   authUid: string | null | undefined,
   payload: unknown,
   nowMs: number = Date.now(),
-): Promise<{ reportId: string; remainingToday: number }> {
+): Promise<{ reported: true; ok: true; reportId: string; remainingToday: number }> {
   if (!authUid) {
     throw new HttpsError('unauthenticated', 'Authentication required.');
   }
@@ -272,14 +296,20 @@ export async function handleReportPlayer(
     throw new HttpsError('resource-exhausted', 'Daily report limit reached.');
   }
 
+  const rawDetails =
+    typeof req.details === 'string'
+      ? req.details
+      : typeof req.notes === 'string'
+        ? req.notes
+        : undefined;
+
   const reportId = `rep_${nowMs}_${randomUUID().slice(0, 8)}`;
   const reportDoc: ReportDoc = {
     reportId,
     reporterUid: authUid,
     targetUid: req.targetUid.trim(),
     reason: req.reason as ReportDoc['reason'],
-    details:
-      typeof req.details === 'string' ? req.details.trim().slice(0, 200) : undefined,
+    details: rawDetails !== undefined ? rawDetails.trim().slice(0, 200) : undefined,
     createdAt: nowMs,
     status: 'open',
   };
@@ -292,24 +322,44 @@ export async function handleReportPlayer(
   });
 
   return {
+    reported: true,
+    ok: true,
     reportId,
     remainingToday: LIMITS.reportDailyCap - (usedToday + 1),
   };
 }
 
-export const setDisplayName = onCall({ enforceAppCheck: true }, async (request) => {
-  const store = new FirestoreLeaderboardStore(getFirestore());
-  const data = request.data as { displayName?: unknown } | undefined;
-  return handleSetDisplayName(store, request.auth?.uid, data?.displayName);
-});
+export const setDisplayName = onCall(
+  {
+    region: FUNCTIONS_REGION,
+    enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+  },
+  async (request) => {
+    const store = new FirestoreLeaderboardStore(getFirestore());
+    const data = request.data as { displayName?: unknown } | undefined;
+    return handleSetDisplayName(store, request.auth?.uid, data?.displayName);
+  },
+);
 
-export const optOutLeaderboard = onCall({ enforceAppCheck: true }, async (request) => {
-  const store = new FirestoreLeaderboardStore(getFirestore());
-  const data = request.data as { optOut?: unknown } | undefined;
-  return handleOptOutLeaderboard(store, request.auth?.uid, data?.optOut);
-});
+export const optOutLeaderboard = onCall(
+  {
+    region: FUNCTIONS_REGION,
+    enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+  },
+  async (request) => {
+    const store = new FirestoreLeaderboardStore(getFirestore());
+    const data = request.data as { optOut?: unknown } | undefined;
+    return handleOptOutLeaderboard(store, request.auth?.uid, data?.optOut);
+  },
+);
 
-export const reportPlayer = onCall({ enforceAppCheck: true }, async (request) => {
-  const store = new FirestoreLeaderboardStore(getFirestore());
-  return handleReportPlayer(store, request.auth?.uid, request.data);
-});
+export const reportPlayer = onCall(
+  {
+    region: FUNCTIONS_REGION,
+    enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+  },
+  async (request) => {
+    const store = new FirestoreLeaderboardStore(getFirestore());
+    return handleReportPlayer(store, request.auth?.uid, request.data);
+  },
+);

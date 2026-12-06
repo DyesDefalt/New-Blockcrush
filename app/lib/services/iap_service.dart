@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+// ignore: depend_on_referenced_packages
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import '../core/service_ports.dart';
 
@@ -18,6 +20,15 @@ abstract final class IapCatalog {
   static const String starterPack = 'starter_pack';
 
   static const Set<String> consumableSkus = {coins500, coins1500, coins4000};
+
+  /// SKUs that must be explicitly consumed on Android Play Billing ONLY after
+  /// server receipt verification succeeds (`RT-02`).
+  static const Set<String> androidConsumeAfterVerifySkus = {
+    coins500,
+    coins1500,
+    coins4000,
+    starterPack,
+  };
 
   static const Set<String> nonConsumableSkus = {
     removeAds,
@@ -140,8 +151,8 @@ abstract final class IapCatalog {
         sku: starterPack,
         title: isUsd ? 'Starter Pack' : 'Paket Pemula',
         description: isUsd
-            ? 'One-time 800 coins + exclusive theme.'
-            : 'Satu kali per akun: 800 koin + tema eksklusif.',
+            ? 'One-time bundle: 800 Coins + Sunset Theme.'
+            : 'Paket sekali beli: 800 Koin + Tema Sunset.',
         formattedPrice: isUsd ? r'$1.99' : 'Rp 29.000',
         isConsumable: false,
       ),
@@ -160,16 +171,20 @@ typedef ReceiptVerifier = Future<bool> Function({
 
 /// Production Google Play Billing adapter implementing [IapPort] (`in_app_purchase ^3.3.1`).
 ///
-/// **Compliance (Phase 5.5 / `docs/02` §3):**
-/// Never fakes verified server receipt success when [receiptVerifier] is absent.
-/// Unverified purchases are honestly returned as [IapPurchaseStatus.pending]
-/// with log `"Receipt validation server unavailable — entitlement marked pending"`.
+/// **Compliance (Phase 5.5 / `RT-02`):**
+/// - Always passes `autoConsume: false` to `buyConsumable`.
+/// - NEVER calls `completePurchase` or Android `consumePurchase` unless
+///   [receiptVerifier] is configured and returns `true`.
+/// - Fails closed with [IapPurchaseStatus.error] when verification is missing,
+///   throws, or returns `false` so Google Play auto-refunds unacknowledged items.
 final class PlayBillingIapService implements IapPort {
   static const String unverifiedLogMessage =
-      'Receipt validation server unavailable — entitlement marked pending';
+      'Receipt validation server unavailable — purchase failed closed without consuming';
 
   final InAppPurchase? _injectedIap;
   final ReceiptVerifier? receiptVerifier;
+  final Future<void> Function(PurchaseDetails purchase)? _androidConsumer;
+  final bool? _isAndroidPlatformOverride;
   final void Function(String message)? logger;
   final Duration purchaseTimeout;
 
@@ -186,6 +201,8 @@ final class PlayBillingIapService implements IapPort {
   PlayBillingIapService({
     InAppPurchase? inAppPurchase,
     this.receiptVerifier,
+    this._androidConsumer,
+    this._isAndroidPlatformOverride,
     this.logger,
     this.purchaseTimeout = const Duration(seconds: 60),
     Set<String> initialEntitlements = const {},
@@ -195,6 +212,10 @@ final class PlayBillingIapService implements IapPort {
 
   bool get isAvailable => _available;
   bool get isInitialized => _initialized;
+
+  bool get _isAndroidPlatform =>
+      _isAndroidPlatformOverride ??
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
 
   bool get _isSupportedPlatform =>
       !kIsWeb &&
@@ -292,7 +313,7 @@ final class PlayBillingIapService implements IapPort {
     final param = PurchaseParam(productDetails: product);
     try {
       final started = IapCatalog.isConsumable(sku)
-          ? await _iap!.buyConsumable(purchaseParam: param)
+          ? await _iap!.buyConsumable(purchaseParam: param, autoConsume: false)
           : await _iap!.buyNonConsumable(purchaseParam: param);
       if (!started) {
         _pendingPurchases.remove(sku);
@@ -399,22 +420,17 @@ final class PlayBillingIapService implements IapPort {
     required bool isConsumable,
   }) async {
     final sku = details.productID;
+    final token = details.verificationData.serverVerificationData.isNotEmpty
+        ? details.verificationData.serverVerificationData
+        : details.purchaseID;
 
+    // RT-02: Fail closed — NEVER consume, complete, or grant without verified receipt.
     if (receiptVerifier == null) {
       logger?.call(unverifiedLogMessage);
-      // Acknowledge consumables if Play Billing requires completion so purchases
-      // do not stall, while honestly marking entitlement pending without server verification.
-      if (isConsumable && details.pendingCompletePurchase && _iap != null) {
-        try {
-          await _iap!.completePurchase(details);
-        } catch (error) {
-          logger?.call('Failed to acknowledge consumable purchase: $error');
-        }
-      }
       return IapPurchaseResult(
         sku: sku,
-        status: IapPurchaseStatus.pending,
-        purchaseToken: details.purchaseID,
+        status: IapPurchaseStatus.error,
+        purchaseToken: token,
         errorMessage: unverifiedLogMessage,
       );
     }
@@ -423,7 +439,7 @@ final class PlayBillingIapService implements IapPort {
     try {
       verified = await receiptVerifier!(
         sku: sku,
-        purchaseToken: details.purchaseID,
+        purchaseToken: token,
         serverVerificationData: details.verificationData.serverVerificationData,
         isConsumable: isConsumable,
       );
@@ -431,35 +447,58 @@ final class PlayBillingIapService implements IapPort {
       logger?.call('Receipt verification error for $sku: $error');
       return IapPurchaseResult(
         sku: sku,
-        status: IapPurchaseStatus.pending,
-        purchaseToken: details.purchaseID,
-        errorMessage: 'Receipt verification temporarily unavailable.',
+        status: IapPurchaseStatus.error,
+        purchaseToken: token,
+        errorMessage: 'Receipt verification failed.',
       );
     }
 
     if (!verified) {
+      logger?.call('Receipt verification rejected for $sku');
       return IapPurchaseResult(
         sku: sku,
-        status: IapPurchaseStatus.pending,
-        purchaseToken: details.purchaseID,
-        errorMessage: 'Receipt verification rejected or pending.',
+        status: IapPurchaseStatus.error,
+        purchaseToken: token,
+        errorMessage: 'Receipt verification rejected.',
       );
     }
 
     if (!isConsumable) {
       _entitledSkus.add(sku);
     }
-    if (details.pendingCompletePurchase && _iap != null) {
+
+    final shouldConsumeAndroid =
+        IapCatalog.androidConsumeAfterVerifySkus.contains(sku) &&
+        (_androidConsumer != null || _isAndroidPlatform);
+
+    if (shouldConsumeAndroid) {
+      try {
+        if (_androidConsumer != null) {
+          await _androidConsumer(details);
+        } else if (_iap != null) {
+          final androidAddition = _iap!
+              .getPlatformAddition<InAppPurchaseAndroidPlatformAddition?>();
+          if (androidAddition != null) {
+            await androidAddition.consumePurchase(details);
+          } else if (details.pendingCompletePurchase) {
+            await _iap!.completePurchase(details);
+          }
+        }
+      } catch (error) {
+        logger?.call('consumePurchase failed for $sku: $error');
+      }
+    } else if (details.pendingCompletePurchase && _iap != null) {
       try {
         await _iap!.completePurchase(details);
       } catch (error) {
         logger?.call('completePurchase failed for $sku: $error');
       }
     }
+
     return IapPurchaseResult(
       sku: sku,
       status: IapPurchaseStatus.purchased,
-      purchaseToken: details.purchaseID,
+      purchaseToken: token,
     );
   }
 

@@ -9,7 +9,7 @@ import 'package:kubosnap/ui/app_controller.dart';
 
 void main() {
   testWidgets(
-    'Consent -> 3-step FTUE (0 ads, 0 purchase popups) -> Home -> Game -> Pause cancels drag -> Settings (id/en & QuickA11ySheet <= 2 taps)',
+    'AgeGate -> Consent -> 3-step FTUE (0 ads, 0 purchase popups) -> Home -> Game -> Pause cancels drag & pauses engine -> Settings (id/en, Licenses, About/Support ID & QuickA11ySheet <= 2 taps)',
     (WidgetTester tester) async {
       final ads = FakeAdService();
       final iap = FakeIapService();
@@ -21,9 +21,36 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Consent gate before Ad SDK initialization
+      // 0. Neutral AgeGate before Consent & Ad SDK init (RT-03)
+      expect(find.byKey(const Key('age_gate_screen')), findsOneWidget);
+      expect(ads.initializeCalled, isFalse);
+
+      await tester.tap(find.byKey(const Key('age_gate_year_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('2000'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2000').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('age_gate_confirm_button')),
+      );
+      await tester.tap(find.byKey(const Key('age_gate_confirm_button')));
+      await tester.pumpAndSettle();
+
+      // 1. Consent gate before Ad SDK initialization (RT-05 equal visual weight)
       expect(find.byKey(const Key('consent_screen')), findsOneWidget);
       expect(ads.initializeCalled, isFalse);
+      final personalizedWidget = tester.widget<FilledButton>(
+        find.byKey(const Key('consent_personalized_button')),
+      );
+      final nonPersonalizedWidget = tester.widget<FilledButton>(
+        find.byKey(const Key('consent_non_personalized_button')),
+      );
+      expect(personalizedWidget.runtimeType, nonPersonalizedWidget.runtimeType);
 
       await tester.tap(find.byKey(const Key('consent_personalized_button')));
       await tester.pumpAndSettle();
@@ -74,7 +101,7 @@ void main() {
           .pop();
       await tester.pumpAndSettle();
 
-      // 4. Home -> Game (Flame GameWidget -> bounded pump) -> Start drag -> Pause cancels active drag cleanly
+      // 4. Home -> Game -> Start drag -> Pause cancels active drag cleanly & pauses engine (C2)
       await tester.tap(find.byKey(const Key('home_play_classic_button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -90,11 +117,12 @@ void main() {
       expect(controller.game.isDragging, isTrue);
       expect(controller.runEngine.phase, RunPhase.placing);
 
-      // Tap Pause -> active drag is cancelled and PauseOverlay opens
+      // Tap Pause -> active drag is cancelled, Flame engine paused, PauseOverlay opens
       await tester.tap(find.byKey(const Key('game_pause_button')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(controller.isPaused, isTrue);
+      expect(controller.game.paused, isTrue);
       expect(controller.game.isDragging, isFalse);
       expect(controller.runEngine.phase, RunPhase.awaitingPlacement);
       expect(find.byKey(const Key('pause_overlay')), findsOneWidget);
@@ -107,7 +135,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('home_screen')), findsOneWidget);
 
-      // 5. Home -> Settings -> Switch language 'id' <-> 'en' and colorblind via QuickA11ySheet
+      // 5. Home -> Settings -> Switch language 'id' <-> 'en', check Licenses & Support ID (RT-09)
       await tester.tap(find.byKey(const Key('home_settings_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('settings_screen')), findsOneWidget);
@@ -124,7 +152,29 @@ void main() {
       expect(controller.save.settings.language, 'en');
       expect(find.text('Settings'), findsOneWidget);
 
-      await tester.ensureVisible(find.byKey(const Key('settings_lang_id')));
+      // RT-09: Verify Open Source Licenses & About/Support ID tiles exist & open cleanly.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_about_tile')),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings_licenses_tile')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('settings_about_tile')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('settings_support_id_value')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      // Switch back to Indonesian
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_lang_id')),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings_lang_id')));
       await tester.pumpAndSettle();
@@ -138,6 +188,237 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.activeColorblindMode, ColorblindMode.symbols);
       expect(controller.game.colorblindMode, ColorblindMode.symbols);
+
+      controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'RT-03: Under-13 AgeGate enforces Child-Safe Mode across Consent, Ads, Analytics, League, and Settings',
+    (WidgetTester tester) async {
+      final clock = FakeClockService(initialUtc: DateTime.utc(2026, 6, 15));
+      final ads = FakeAdService();
+      final consent = FakeConsentService();
+      final analytics = FakeAnalyticsService();
+      final services = ServiceRegistry.fake(
+        clock: clock,
+        ads: ads,
+        consent: consent,
+        analytics: analytics,
+      );
+      final controller = AppController(services: services);
+
+      await tester.pumpWidget(
+        KuboSnapApp(controller: controller, splashDuration: Duration.zero),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('age_gate_screen')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('age_gate_year_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2018').last); // 8 years old (< 13)
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('age_gate_child_notice')), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('age_gate_confirm_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('age_gate_confirm_button')));
+      await tester.pumpAndSettle();
+
+      // Propagated to all 3 services and persisted!
+      expect(controller.isChildAccount, isTrue);
+      expect(controller.save.flags.ageVerified, isTrue);
+      expect(consent.isChildAccount, isTrue);
+      expect(ads.isChildAccount, isTrue);
+      expect(analytics.isChildAccount, isTrue);
+
+      // ConsentScreen hides personalized ads button for minors.
+      expect(find.byKey(const Key('consent_screen')), findsOneWidget);
+      expect(
+        find.byKey(const Key('consent_personalized_button')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('consent_child_badge')), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const Key('consent_non_personalized_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(ads.nonPersonalizedOnly, isTrue);
+
+      // Complete FTUE -> Home shows Child-Safe card instead of public league.
+      await controller.completeFtue();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home_child_safe_card')), findsOneWidget);
+
+      // LeagueScreen blocks public rankings for minors.
+      controller.navigateTo(AppRoute.league);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('league_minor_blocked_card')),
+        findsOneWidget,
+      );
+
+      // Custom display-name editing rejected for minors.
+      final nameRes = await controller.setDisplayName('KidName');
+      expect(nameRes.valid, isFalse);
+
+      controller.dispose();
+    },
+  );
+
+  test('RT-05, RT-08, RT-10, RT-12: Consent NPA, sessionCount, blockedUids, offlineQueue persist across restarts & season rewards claim idempotently', () async {
+    final savePort = InMemorySaveService();
+    final clock = FakeClockService(initialUtc: DateTime.utc(2026, 6, 15));
+    final leaderboard1 = FakeLeaderboardService(
+      clock: clock,
+      isOnline: false,
+      pendingSeasonRewardCoins: 150,
+    );
+    final ads1 = FakeAdService();
+    final services1 = ServiceRegistry.fake(
+      save: savePort,
+      clock: clock,
+      ads: ads1,
+      leaderboard: leaderboard1,
+    );
+
+    final c1 = AppController(services: services1, isOnline: false);
+    await c1.boot(splashDelay: Duration.zero);
+    expect(c1.save.player.sessionCount, 1);
+    expect(c1.effectiveSessionIndex, 0);
+
+    await c1.completeAgeGate(birthYear: 1990);
+    await c1.grantConsent(personalized: false);
+    expect(c1.save.flags.personalizedAdsAllowed, isFalse);
+    expect(ads1.nonPersonalizedOnly, isTrue);
+
+    await c1.completeFtue();
+    c1.blockPlayer('toxic_user_1');
+    await Future<void>.delayed(Duration.zero);
+
+    // Finish a classic run while offline -> submission is queued & persisted!
+    c1.startClassicRun();
+    c1.runEngine.placePiece(0, 0, 0);
+    await c1.quitGame();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(c1.save.flags.blockedUids, contains('toxic_user_1'));
+    expect(c1.save.flags.offlineQueue, isNotEmpty);
+    c1.dispose();
+
+    // Launch #2 (restart with same SavePort):
+    final ads2 = FakeAdService();
+    final leaderboard2 = FakeLeaderboardService(
+      clock: clock,
+      isOnline: true,
+      pendingSeasonRewardCoins: 150,
+    );
+    final services2 = ServiceRegistry.fake(
+      save: savePort,
+      clock: clock,
+      ads: ads2,
+      leaderboard: leaderboard2,
+    );
+    final c2 = AppController(services: services2, isOnline: true);
+    await c2.boot(splashDelay: Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // RT-10: sessionCount incremented to 2 -> effectiveSessionIndex == 1
+    expect(c2.save.player.sessionCount, 2);
+    expect(c2.effectiveSessionIndex, 1);
+
+    // RT-05: Non-personalized preference persisted across restart!
+    expect(ads2.nonPersonalizedOnly, isTrue);
+
+    // RT-12: blockedUids restored and offlineQueue flushed cleanly!
+    expect(c2.blockedUids, contains('toxic_user_1'));
+    expect(leaderboard2.offlineQueueLength, 0);
+
+    // RT-08: Pending season rewards claimed & credited idempotently!
+    expect(leaderboard2.claimSeasonRewardsCallCount, greaterThanOrEqualTo(1));
+    expect(c2.save.player.coins, greaterThanOrEqualTo(150));
+    final coinsAfterFirst = c2.save.player.coins;
+    expect(await c2.claimPendingSeasonRewards(), 0);
+    expect(c2.save.player.coins, coinsAfterFirst);
+
+    c2.dispose();
+  });
+
+  testWidgets(
+    'RT-04 & RT-10: Delete My Data fails honestly offline, succeeds online returning to AgeGate; leaderboard kill switch hides rankings',
+    (WidgetTester tester) async {
+      final save = SaveData.initial().copyWith(
+        settings: const SettingsSaveData(language: 'en'),
+        flags: const FlagsSaveData(
+          ageVerified: true,
+          consentGranted: true,
+          ftueComplete: true,
+          personalizedAdsAllowed: true,
+        ),
+      );
+      final clock = FakeClockService();
+      final leaderboard = FakeLeaderboardService(clock: clock, isOnline: false);
+      final analytics = FakeAnalyticsService();
+      final remoteConfig = FakeRemoteConfigService(
+        overrides: {RemoteConfigKeys.leaderboardEnabled: false},
+      );
+      final services = ServiceRegistry.fake(
+        save: InMemorySaveService(initialData: save),
+        leaderboard: leaderboard,
+        analytics: analytics,
+        remoteConfig: remoteConfig,
+      );
+      final controller = AppController(services: services, isOnline: false);
+      await controller.boot(splashDelay: Duration.zero);
+
+      await tester.pumpWidget(
+        KuboSnapApp(controller: controller, splashDuration: Duration.zero),
+      );
+      await tester.pumpAndSettle();
+
+      // RT-10: RemoteConfig leaderboard_enabled == false shows maintenance card on Home & League.
+      expect(
+        find.byKey(const Key('home_league_maintenance_card')),
+        findsOneWidget,
+      );
+      controller.navigateTo(AppRoute.league);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('league_maintenance_kill_switch_card')),
+        findsOneWidget,
+      );
+
+      // RT-04: Delete My Data while offline fails honestly and keeps route on Settings!
+      controller.navigateTo(AppRoute.settings);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_delete_data_tile')),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_delete_data_tile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete Permanently'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not reach the server'), findsOneWidget);
+      expect(controller.activeRoute, AppRoute.settings);
+
+      // Go online -> Delete My Data succeeds, revokes analytics, resets flags, routes to AgeGate!
+      controller.setOnline(true);
+      await tester.tap(find.byKey(const Key('settings_delete_data_tile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete Permanently'));
+      await tester.pumpAndSettle();
+      expect(leaderboard.deleteUserDataCallCount, greaterThanOrEqualTo(2));
+      expect(analytics.consentGranted, isFalse);
+      expect(controller.save.flags.ageVerified, isFalse);
+      expect(controller.save.flags.consentGranted, isFalse);
+      expect(controller.save.flags.personalizedAdsAllowed, isFalse);
+      expect(find.byKey(const Key('age_gate_screen')), findsOneWidget);
 
       controller.dispose();
     },

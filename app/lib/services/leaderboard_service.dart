@@ -17,32 +17,72 @@ import 'clock_service.dart';
 final class PlayerReportRecord {
   final String targetUid;
   final String reasonCategory;
+  final String? notes;
   final DateTime reportedAtUtc;
 
   const PlayerReportRecord({
     required this.targetUid,
     required this.reasonCategory,
+    this.notes,
     required this.reportedAtUtc,
   });
 }
 
+/// Injectable callable invoker for unit testing [FirebaseLeaderboardService]
+/// wire contracts without live Firebase transport.
+typedef FunctionsCallableInvoker = Future<Map<String, dynamic>> Function(
+  String callableName,
+  Map<String, dynamic> payload,
+);
+
+/// Maps client report reason labels to the canonical backend enum
+/// (`'inappropriate_name' | 'cheating' | 'other'`).
+String mapReportReasonToWire(String raw) {
+  switch (raw.trim().toLowerCase()) {
+    case 'inappropriate_name':
+    case 'offensive_name':
+    case 'impersonation':
+      return 'inappropriate_name';
+    case 'cheating':
+    case 'suspected_cheat':
+      return 'cheating';
+    default:
+      return 'other';
+  }
+}
+
 /// Production Firebase Cloud Functions v2 [LeaderboardPort] (`docs/06` §17).
 ///
-/// Calls:
+/// Calls (region `asia-southeast2`):
 /// - `submitRun`
 /// - `getLeaderboard`
 /// - `setDisplayName`
 /// - `optOutLeaderboard`
 /// - `reportPlayer`
+/// - `deleteUserData`
+/// - `claimPendingSeasonRewards`
 ///
 /// Enforces:
 /// - Anonymous Firebase Auth sign-in before callable invocations.
 /// - 30-second per-tab client cache (`Tuning.leaderboardCacheSeconds`).
-/// - Deduplicated offline submission queue with `flushOfflineQueue()`.
+/// - Deduplicated, bounded (max 20) offline submission queue with lossless
+///   `flushOfflineQueue()`, `exportQueue()`, and `restoreQueue()`.
 final class FirebaseLeaderboardService implements LeaderboardPort {
+  static const int maxOfflineQueueSize = 20;
+
+  static const Set<String> _nonRetryableFunctionErrorCodes = {
+    'invalid-argument',
+    'permission-denied',
+    'failed-precondition',
+    'already-exists',
+    'unauthenticated',
+    'resource-exhausted',
+  };
+
   final ClockPort clock;
   final FirebaseFunctions? _injectedFunctions;
   final FirebaseAuth? _injectedAuth;
+  final FunctionsCallableInvoker? _callableInvoker;
   final String region;
   final int cacheSeconds;
   final void Function(Object error, StackTrace stack)? onError;
@@ -60,6 +100,7 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
     ClockPort? clock,
     FirebaseFunctions? functions,
     FirebaseAuth? auth,
+    this._callableInvoker,
     this.region = 'asia-southeast2',
     this.cacheSeconds = Tuning.leaderboardCacheSeconds,
     this._isOnline = true,
@@ -108,6 +149,7 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
   }
 
   Future<bool> _ensureSignedIn() async {
+    if (_callableInvoker != null) return true;
     final auth = _resolveAuth();
     if (auth == null) return false;
     try {
@@ -120,17 +162,59 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
     }
   }
 
+  bool get _hasTransport =>
+      _callableInvoker != null || _resolveFunctions() != null;
+
+  Future<Map<String, dynamic>> _callFunction(
+    String name,
+    Map<String, dynamic> payload,
+  ) async {
+    if (_callableInvoker != null) {
+      return _callableInvoker(name, payload);
+    }
+    final functions = _resolveFunctions();
+    if (functions == null) {
+      throw StateError('FirebaseFunctions unavailable');
+    }
+    final callable = functions.httpsCallable(name);
+    final response = await callable.call<dynamic>(payload);
+    return _asMap(response.data);
+  }
+
   void _enqueueOffline(RunSubmission submission) {
     final hash = ReplayValidator.computeReplayHash(submission.replay);
-    if (_queuedHashes.add(hash)) {
-      _offlineQueue.addLast(submission);
+    if (!_queuedHashes.add(hash)) return;
+    while (_offlineQueue.length >= maxOfflineQueueSize) {
+      final dropped = _offlineQueue.removeFirst();
+      _queuedHashes.remove(ReplayValidator.computeReplayHash(dropped.replay));
+    }
+    _offlineQueue.addLast(submission);
+  }
+
+  @override
+  void restoreQueue(List<Map<String, dynamic>> serialized) {
+    _offlineQueue.clear();
+    _queuedHashes.clear();
+    for (final raw in serialized) {
+      try {
+        final submission = RunSubmission.fromJson(raw);
+        _enqueueOffline(submission);
+      } catch (error, stack) {
+        onError?.call(error, stack);
+      }
     }
   }
 
   @override
+  List<Map<String, dynamic>> exportQueue() {
+    return List<Map<String, dynamic>>.unmodifiable([
+      for (final submission in _offlineQueue) submission.toJson(),
+    ]);
+  }
+
+  @override
   Future<SubmitResult> submitRun(RunSubmission submission) async {
-    final functions = _resolveFunctions();
-    if (!_isOnline || functions == null) {
+    if (!_isOnline || !_hasTransport) {
       _enqueueOffline(submission);
       return const SubmitResult(
         accepted: false,
@@ -150,27 +234,66 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
     }
 
     try {
-      final callable = functions.httpsCallable('submitRun');
-      final response = await callable.call<dynamic>({
-        'replay': submission.replay.toJson(),
+      final payload = <String, dynamic>{
+        'mode': submission.replay.mode.wireName,
+        'seedHex': submission.replay.seedHex,
+        'placements': [
+          for (final p in submission.replay.placements) p.toJson(),
+        ],
+        'rescueAfterPlacementIndices':
+            submission.replay.rescueAfterPlacementIndices,
+        'score': submission.replay.score,
+        'lines': submission.replay.linesCleared,
+        'rescues': submission.replay.rescuesUsed,
         'durationMs': submission.durationMs,
-        if (submission.dailyDateUtc7 != null)
-          'dailyDateUtc7': submission.dailyDateUtc7,
-      });
+        if (submission.dailyDateUtc7 != null) 'date': submission.dailyDateUtc7,
+        if (submission.displayName != null)
+          'displayName': submission.displayName,
+        if (submission.country != null) 'country': submission.country,
+      };
 
-      final data = _asMap(response.data);
-      final accepted = data['accepted'] == true;
+      final data = await _callFunction('submitRun', payload);
+      final rawStatus =
+          (data['status'] as String?) ?? (data['replayStatus'] as String?);
+      final accepted =
+          data['accepted'] == true ||
+          rawStatus == 'accepted' ||
+          rawStatus == 'verified';
       if (accepted) {
         _cache.clear();
       }
       return SubmitResult(
         accepted: accepted,
+        score:
+            _asNullableInt(data['score']) ?? _asNullableInt(data['bestScore']),
         rank: _asNullableInt(data['rank']),
+        percentile: _asNullableInt(data['percentile']),
+        totalEntries: _asNullableInt(data['totalEntries']),
         seasonId: data['seasonId'] as String?,
+        cohortId: data['cohortId'] as String?,
         tier: data['tier'] is String
             ? LeagueTier.fromWireName(data['tier'] as String)
             : null,
-        reason: data['reason'] as String?,
+        status: rawStatus,
+        submittedAt: _parseTimestamp(data['submittedAt']),
+        reason:
+            (data['reason'] as String?) ??
+            (data['validationReason'] as String?),
+      );
+    } on FirebaseFunctionsException catch (error, stack) {
+      onError?.call(error, stack);
+      if (_nonRetryableFunctionErrorCodes.contains(error.code)) {
+        return SubmitResult(
+          accepted: false,
+          queuedOffline: false,
+          reason: error.message ?? error.code,
+        );
+      }
+      _enqueueOffline(submission);
+      return const SubmitResult(
+        accepted: false,
+        queuedOffline: true,
+        reason: 'NETWORK_ERROR_QUEUED',
       );
     } catch (error, stack) {
       onError?.call(error, stack);
@@ -185,16 +308,25 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
 
   @override
   Future<LeaderboardPage> getLeaderboard(LeaderboardQuery query) async {
-    final cacheKey = _cacheKeyFor(query);
     final now = clock.utcNow;
+    if (query.tab == LeaderboardTab.friends) {
+      return LeaderboardPage(
+        entries: const [],
+        season: await getSeason(),
+        totalPlayers: 0,
+        fromCache: false,
+        fetchedAtUtc: now,
+      );
+    }
+
+    final cacheKey = _cacheKeyFor(query);
     final cached = _cache[cacheKey];
     if (cached != null &&
         now.difference(cached.fetchedAtUtc).inSeconds < cacheSeconds) {
       return _withFromCache(cached, true);
     }
 
-    final functions = _resolveFunctions();
-    if (!_isOnline || functions == null) {
+    if (!_isOnline || !_hasTransport) {
       if (cached != null) return _withFromCache(cached, true);
       return LeaderboardPage(
         entries: const [],
@@ -218,31 +350,37 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
     }
 
     try {
-      final callable = functions.httpsCallable('getLeaderboard');
-      final response = await callable.call<dynamic>({
-        'tab': query.tab.name,
+      final data = await _callFunction('getLeaderboard', {
+        'type': query.tab == LeaderboardTab.daily ? 'daily' : 'league',
         if (query.cursor != null) 'cursor': query.cursor,
-        if (query.dailyDateUtc7 != null) 'dailyDateUtc7': query.dailyDateUtc7,
+        if (query.dailyDateUtc7 != null) 'date': query.dailyDateUtc7,
       });
 
-      final data = _asMap(response.data);
-      final rawEntries = data['entries'] as List<dynamic>? ?? const [];
+      final rawRows =
+          (data['rows'] as List<dynamic>?) ??
+          (data['entries'] as List<dynamic>?) ??
+          const [];
       final entries = <LeaderboardEntry>[
-        for (final item in rawEntries) _parseEntry(_asMap(item)),
+        for (final item in rawRows) _parseEntry(_asMap(item)),
       ];
       final meMap = data['me'];
       final me = meMap is Map ? _parseEntry(_asMap(meMap)) : null;
-      final seasonMap = data['season'];
-      final season = seasonMap is Map
-          ? _parseSeason(_asMap(seasonMap), now)
-          : _defaultSeasonState(now);
+
+      final season = _resolveSeasonFromResponse(data, now);
       _cachedSeason = season;
+
+      final totalEntries =
+          _asNullableInt(data['totalEntries']) ??
+          _asNullableInt(data['totalPlayers']) ??
+          entries.length;
 
       final page = LeaderboardPage(
         entries: List<LeaderboardEntry>.unmodifiable(entries),
         me: me,
         season: season,
-        totalPlayers: _asNullableInt(data['totalPlayers']) ?? entries.length,
+        cohortId: data['cohortId'] as String?,
+        totalPlayers: totalEntries,
+        percentile: _asNullableInt(data['percentile']),
         nextCursor: data['nextCursor'] as String?,
         fromCache: false,
         fetchedAtUtc: now,
@@ -277,17 +415,18 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
     final validation = DisplayNameValidator.validate(displayName);
     if (!validation.valid) return false;
 
-    final functions = _resolveFunctions();
-    if (!_isOnline || functions == null) return false;
+    if (!_isOnline || !_hasTransport) return false;
     if (!await _ensureSignedIn()) return false;
 
     try {
-      final callable = functions.httpsCallable('setDisplayName');
-      final response = await callable.call<dynamic>({
+      final data = await _callFunction('setDisplayName', {
         'displayName': validation.sanitized,
       });
-      final data = _asMap(response.data);
-      final ok = data['ok'] == true || data['accepted'] == true;
+      final returnedName = data['displayName'];
+      final ok =
+          data['ok'] == true ||
+          data['accepted'] == true ||
+          (returnedName is String && returnedName.isNotEmpty);
       if (ok) _cache.clear();
       return ok;
     } catch (error, stack) {
@@ -298,15 +437,15 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
 
   @override
   Future<bool> setOptOut(bool optOut) async {
-    final functions = _resolveFunctions();
-    if (!_isOnline || functions == null) return false;
+    if (!_isOnline || !_hasTransport) return false;
     if (!await _ensureSignedIn()) return false;
 
     try {
-      final callable = functions.httpsCallable('optOutLeaderboard');
-      final response = await callable.call<dynamic>({'optOut': optOut});
-      final data = _asMap(response.data);
-      final ok = data['ok'] == true || data['accepted'] == true;
+      final data = await _callFunction('optOutLeaderboard', {'optOut': optOut});
+      final ok =
+          data['ok'] == true ||
+          data['accepted'] == true ||
+          data['leaderboardOptOut'] == optOut;
       if (ok) _cache.clear();
       return ok;
     } catch (error, stack) {
@@ -319,21 +458,27 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
   Future<bool> reportPlayer({
     required String targetUid,
     required String reasonCategory,
+    String? notes,
   }) async {
     if (targetUid.trim().isEmpty || reasonCategory.trim().isEmpty) return false;
 
-    final functions = _resolveFunctions();
-    if (!_isOnline || functions == null) return false;
+    if (!_isOnline || !_hasTransport) return false;
     if (!await _ensureSignedIn()) return false;
 
+    final mappedReason = mapReportReasonToWire(reasonCategory);
+    final cleanNotes = notes?.trim();
+
     try {
-      final callable = functions.httpsCallable('reportPlayer');
-      final response = await callable.call<dynamic>({
-        'targetUid': targetUid,
-        'reasonCategory': reasonCategory,
+      final data = await _callFunction('reportPlayer', {
+        'targetUid': targetUid.trim(),
+        'reason': mappedReason,
+        if (cleanNotes != null && cleanNotes.isNotEmpty) 'notes': cleanNotes,
+        if (cleanNotes != null && cleanNotes.isNotEmpty) 'details': cleanNotes,
       });
-      final data = _asMap(response.data);
-      return data['ok'] == true || data['accepted'] == true;
+      final reportId = data['reportId'];
+      return data['reported'] == true ||
+          data['ok'] == true ||
+          (reportId is String && reportId.isNotEmpty);
     } catch (error, stack) {
       onError?.call(error, stack);
       return false;
@@ -341,23 +486,72 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
   }
 
   @override
+  Future<bool> deleteUserData() async {
+    if (!_isOnline || !_hasTransport) return false;
+    if (!await _ensureSignedIn()) return false;
+
+    try {
+      final data = await _callFunction('deleteUserData', const {});
+      final ok = data['deleted'] == true || data['ok'] == true;
+      if (ok) {
+        _cache.clear();
+        _offlineQueue.clear();
+        _queuedHashes.clear();
+        _cachedSeason = null;
+        try {
+          await _resolveAuth()?.signOut();
+        } catch (_) {
+          // Server already deleted the Auth UID; ignore client sign-out error.
+        }
+      }
+      return ok;
+    } catch (error, stack) {
+      onError?.call(error, stack);
+      return false;
+    }
+  }
+
+  @override
+  Future<int> claimPendingSeasonRewards() async {
+    if (!_isOnline || !_hasTransport) return 0;
+    if (!await _ensureSignedIn()) return 0;
+
+    try {
+      final data = await _callFunction('claimPendingSeasonRewards', const {});
+      final claimed =
+          _asNullableInt(data['claimedCoins']) ??
+          _asNullableInt(data['coins']) ??
+          0;
+      return claimed < 0 ? 0 : claimed;
+    } catch (error, stack) {
+      onError?.call(error, stack);
+      return 0;
+    }
+  }
+
+  @override
   Future<int> flushOfflineQueue() async {
     if (!_isOnline || _offlineQueue.isEmpty) return 0;
-    final functions = _resolveFunctions();
-    if (functions == null || !await _ensureSignedIn()) return 0;
+    if (!_hasTransport || !await _ensureSignedIn()) return 0;
 
     var flushed = 0;
     final pending = List<RunSubmission>.from(_offlineQueue);
     _offlineQueue.clear();
     _queuedHashes.clear();
 
-    for (final submission in pending) {
+    for (var i = 0; i < pending.length; i++) {
+      final submission = pending[i];
       final result = await submitRun(submission);
       if (result.queuedOffline) {
-        // Re-queued by submitRun; stop draining until connectivity returns.
+        // submitRun already re-queued pending[i]; preserve all remaining items!
+        for (var j = i + 1; j < pending.length; j++) {
+          _enqueueOffline(pending[j]);
+        }
         break;
       }
-      flushed++;
+      if (result.accepted) {
+        flushed++;
+      }
     }
     return flushed;
   }
@@ -370,7 +564,9 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
       entries: page.entries,
       me: page.me,
       season: page.season,
+      cohortId: page.cohortId,
       totalPlayers: page.totalPlayers,
+      percentile: page.percentile,
       nextCursor: page.nextCursor,
       fromCache: fromCache,
       fetchedAtUtc: page.fetchedAtUtc,
@@ -386,6 +582,29 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
       startsAtUtc: startsAt,
       endsAtUtc: endsAt,
       tier: LeagueTier.bronze,
+      status: 'active',
+    );
+  }
+
+  SeasonState _resolveSeasonFromResponse(
+    Map<String, dynamic> data,
+    DateTime nowUtc,
+  ) {
+    final seasonMap = data['season'];
+    if (seasonMap is Map) {
+      return _parseSeason(_asMap(seasonMap), nowUtc);
+    }
+    final fallback = _defaultSeasonState(nowUtc);
+    final seasonId = data['seasonId'] as String?;
+    final tierRaw = data['tier'] as String?;
+    if (seasonId == null && tierRaw == null) {
+      return _cachedSeason ?? fallback;
+    }
+    return SeasonState(
+      seasonId: seasonId ?? fallback.seasonId,
+      startsAtUtc: fallback.startsAtUtc,
+      endsAtUtc: fallback.endsAtUtc,
+      tier: tierRaw != null ? LeagueTier.fromWireName(tierRaw) : fallback.tier,
       status: 'active',
     );
   }
@@ -408,7 +627,9 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
       uid: (map['uid'] as String?) ?? '',
       displayName: (map['displayName'] as String?) ?? 'Player-1000',
       score: _asNullableInt(map['score']) ?? 0,
-      submittedAtUtc: _parseTimestamp(map['submittedAtUtc']) ?? clock.utcNow,
+      submittedAtUtc:
+          _parseTimestamp(map['submittedAt'] ?? map['submittedAtUtc']) ??
+          clock.utcNow,
       rescues: _asNullableInt(map['rescues']) ?? 0,
       lines: _asNullableInt(map['lines']) ?? 0,
       isBot: map['isBot'] == true,
@@ -425,6 +646,9 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
   DateTime? _parseTimestamp(Object? raw) {
     if (raw is int) {
       return DateTime.fromMillisecondsSinceEpoch(raw, isUtc: true);
+    }
+    if (raw is num) {
+      return DateTime.fromMillisecondsSinceEpoch(raw.toInt(), isUtc: true);
     }
     if (raw is String) {
       return DateTime.tryParse(raw)?.toUtc();
@@ -450,6 +674,8 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
 /// Deterministic [LeaderboardPort] backed by real [PacerEngine],
 /// [rankLeaderboardEntries], [ReplayValidator], and [DisplayNameValidator].
 final class FakeLeaderboardService implements LeaderboardPort {
+  static const int maxOfflineQueueSize = 20;
+
   final ClockPort clock;
   final String currentUserUid;
   final PacerEngine pacerEngine;
@@ -462,6 +688,9 @@ final class FakeLeaderboardService implements LeaderboardPort {
   int _globalDau;
   PacerMode? _pacerOverride;
   bool _isOnline;
+  int _pendingSeasonRewardCoins;
+  int deleteUserDataCallCount = 0;
+  int claimSeasonRewardsCallCount = 0;
 
   // SeasonId -> (uid -> LeaderboardEntry)
   final Map<String, Map<String, LeaderboardEntry>> _leagueBySeason = {};
@@ -469,7 +698,7 @@ final class FakeLeaderboardService implements LeaderboardPort {
   final Map<String, Map<String, LeaderboardEntry>> _dailyByDate = {};
   // Tab cache
   final Map<String, LeaderboardPage> _cache = {};
-  // Offline submission queue deduplicated by replay hash
+  // Offline submission queue deduplicated by replay hash (bounded at 20)
   final ListQueue<RunSubmission> _offlineQueue = ListQueue<RunSubmission>();
   final Set<String> _queuedHashes = {};
   final Set<String> _processedHashes = {};
@@ -489,6 +718,7 @@ final class FakeLeaderboardService implements LeaderboardPort {
     List<LeaderboardEntry> seedDailyEntries = const [],
     this._isOnline = true,
     this.validateReplays = true,
+    this._pendingSeasonRewardCoins = 0,
   }) : _displayName = initialDisplayName,
        _tier = initialTier {
     final seasonId = DailySeed.utcPlus7SeasonId(clock.utcNow);
@@ -512,6 +742,8 @@ final class FakeLeaderboardService implements LeaderboardPort {
 
   void setOnline(bool online) => _isOnline = online;
   void setGlobalDau(int dau) => _globalDau = dau;
+  void setPendingSeasonRewardCoins(int coins) =>
+      _pendingSeasonRewardCoins = coins < 0 ? 0 : coins;
   void setPacerOverride(PacerMode? mode) {
     _pacerOverride = mode;
     _cache.clear();
@@ -526,6 +758,36 @@ final class FakeLeaderboardService implements LeaderboardPort {
     final targetSeason = seasonId ?? DailySeed.utcPlus7SeasonId(clock.utcNow);
     _leagueBySeason.putIfAbsent(targetSeason, () => {})[entry.uid] = entry;
     _cache.clear();
+  }
+
+  void _enqueueOffline(RunSubmission submission) {
+    final hash = ReplayValidator.computeReplayHash(submission.replay);
+    if (!_queuedHashes.add(hash)) return;
+    while (_offlineQueue.length >= maxOfflineQueueSize) {
+      final dropped = _offlineQueue.removeFirst();
+      _queuedHashes.remove(ReplayValidator.computeReplayHash(dropped.replay));
+    }
+    _offlineQueue.addLast(submission);
+  }
+
+  @override
+  void restoreQueue(List<Map<String, dynamic>> serialized) {
+    _offlineQueue.clear();
+    _queuedHashes.clear();
+    for (final raw in serialized) {
+      try {
+        _enqueueOffline(RunSubmission.fromJson(raw));
+      } catch (_) {
+        // Ignore corrupted queue entries.
+      }
+    }
+  }
+
+  @override
+  List<Map<String, dynamic>> exportQueue() {
+    return List<Map<String, dynamic>>.unmodifiable([
+      for (final submission in _offlineQueue) submission.toJson(),
+    ]);
   }
 
   @override
@@ -546,9 +808,7 @@ final class FakeLeaderboardService implements LeaderboardPort {
     final replayHash = ReplayValidator.computeReplayHash(submission.replay);
 
     if (!_isOnline) {
-      if (_queuedHashes.add(replayHash)) {
-        _offlineQueue.addLast(submission);
-      }
+      _enqueueOffline(submission);
       return SubmitResult(
         accepted: false,
         queuedOffline: true,
@@ -573,8 +833,10 @@ final class FakeLeaderboardService implements LeaderboardPort {
     if (_processedHashes.contains(replayHash)) {
       return SubmitResult(
         accepted: true,
+        score: submission.replay.score,
         seasonId: seasonId,
         tier: _tier,
+        submittedAt: now,
         reason: 'ALREADY_PROCESSED',
       );
     }
@@ -603,9 +865,13 @@ final class FakeLeaderboardService implements LeaderboardPort {
       final myRank = _findRank(ranked, currentUserUid);
       return SubmitResult(
         accepted: true,
+        score: map[currentUserUid]?.score ?? entry.score,
         rank: myRank,
+        totalEntries: ranked.length,
         seasonId: seasonId,
         tier: _tier,
+        status: 'verified',
+        submittedAt: now,
       );
     } else {
       final dateKey =
@@ -621,9 +887,16 @@ final class FakeLeaderboardService implements LeaderboardPort {
       final myRank = _findRank(ranked, currentUserUid);
       return SubmitResult(
         accepted: true,
+        score: map[currentUserUid]?.score ?? entry.score,
         rank: myRank,
+        percentile: myRank != null
+            ? computeTopPercentile(rank: myRank, totalPlayers: ranked.length)
+            : null,
+        totalEntries: ranked.length,
         seasonId: seasonId,
         tier: _tier,
+        status: 'verified',
+        submittedAt: now,
       );
     }
   }
@@ -748,18 +1021,50 @@ final class FakeLeaderboardService implements LeaderboardPort {
   Future<bool> reportPlayer({
     required String targetUid,
     required String reasonCategory,
+    String? notes,
   }) async {
     if (targetUid.trim().isEmpty || reasonCategory.trim().isEmpty) {
       return false;
     }
+    if (!_isOnline) return false;
     reports.add(
       PlayerReportRecord(
-        targetUid: targetUid,
-        reasonCategory: reasonCategory,
+        targetUid: targetUid.trim(),
+        reasonCategory: mapReportReasonToWire(reasonCategory),
+        notes: notes?.trim(),
         reportedAtUtc: clock.utcNow,
       ),
     );
     return true;
+  }
+
+  @override
+  Future<bool> deleteUserData() async {
+    deleteUserDataCallCount++;
+    if (!_isOnline) return false;
+    for (final seasonMap in _leagueBySeason.values) {
+      seasonMap.remove(currentUserUid);
+    }
+    for (final dailyMap in _dailyByDate.values) {
+      dailyMap.remove(currentUserUid);
+    }
+    _cache.clear();
+    _offlineQueue.clear();
+    _queuedHashes.clear();
+    _processedHashes.clear();
+    _pendingSeasonRewardCoins = 0;
+    _optedOut = false;
+    _displayName = 'Player-1000';
+    return true;
+  }
+
+  @override
+  Future<int> claimPendingSeasonRewards() async {
+    claimSeasonRewardsCallCount++;
+    if (!_isOnline) return 0;
+    final amount = _pendingSeasonRewardCoins;
+    _pendingSeasonRewardCoins = 0;
+    return amount;
   }
 
   @override
@@ -771,12 +1076,17 @@ final class FakeLeaderboardService implements LeaderboardPort {
     _queuedHashes.clear();
 
     var flushed = 0;
-    for (final submission in pending) {
+    for (var i = 0; i < pending.length; i++) {
+      final submission = pending[i];
       final res = await submitRun(submission);
+      if (res.queuedOffline) {
+        for (var j = i + 1; j < pending.length; j++) {
+          _enqueueOffline(pending[j]);
+        }
+        break;
+      }
       if (res.accepted) {
         flushed++;
-      } else if (res.queuedOffline) {
-        break;
       }
     }
     return flushed;
@@ -808,7 +1118,9 @@ final class FakeLeaderboardService implements LeaderboardPort {
       entries: page.entries,
       me: page.me,
       season: page.season,
+      cohortId: page.cohortId,
       totalPlayers: page.totalPlayers,
+      percentile: page.percentile,
       nextCursor: page.nextCursor,
       fromCache: fromCache,
       fetchedAtUtc: page.fetchedAtUtc,

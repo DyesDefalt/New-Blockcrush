@@ -74,6 +74,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Java 17 (for Firestore Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -89,6 +95,11 @@ jobs:
 
       - name: Run backend test suite
         run: npm test
+
+      - name: Run Firestore security rules emulator tests
+        id: firestore-rules-test
+        working-directory: .
+        run: npx -y firebase-tools@latest emulators:exec --only firestore --project kubosnap-rules-test "npm --prefix backend/functions run test:rules"
 
   release-android:
     name: Android Release App Bundle
@@ -149,7 +160,26 @@ jobs:
         env:
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ORG_GRADLE_PROJECT_ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
-        run: flutter build appbundle --release
+          ORG_GRADLE_PROJECT_requireReleaseConfig: "true"
+          ADMOB_BANNER_UNIT_ID: ${{ secrets.ADMOB_BANNER_UNIT_ID }}
+          ADMOB_INTERSTITIAL_UNIT_ID: ${{ secrets.ADMOB_INTERSTITIAL_UNIT_ID }}
+          ADMOB_REWARDED_UNIT_ID: ${{ secrets.ADMOB_REWARDED_UNIT_ID }}
+          APP_CHECK_WEB_SITE_KEY: ${{ secrets.APP_CHECK_WEB_SITE_KEY }}
+        run: |
+          if [ -z "$ADMOB_APP_ID" ] || [ -z "$ADMOB_BANNER_UNIT_ID" ] || [ -z "$ADMOB_INTERSTITIAL_UNIT_ID" ] || [ -z "$ADMOB_REWARDED_UNIT_ID" ]; then
+            echo "Missing production AdMob secrets (ADMOB_APP_ID, ADMOB_BANNER_UNIT_ID, ADMOB_INTERSTITIAL_UNIT_ID, ADMOB_REWARDED_UNIT_ID)." >&2
+            exit 1
+          fi
+          case "$ADMOB_APP_ID|$ADMOB_BANNER_UNIT_ID|$ADMOB_INTERSTITIAL_UNIT_ID|$ADMOB_REWARDED_UNIT_ID" in
+            *ca-app-pub-3940256099942544*)
+              echo "Refusing to build release AAB with Google test AdMob IDs." >&2
+              exit 1
+              ;;
+          esac
+          flutter build appbundle --release \
+            --dart-define=ADMOB_BANNER_UNIT_ID="$ADMOB_BANNER_UNIT_ID" \
+            --dart-define=ADMOB_INTERSTITIAL_UNIT_ID="$ADMOB_INTERSTITIAL_UNIT_ID" \
+            --dart-define=ADMOB_REWARDED_UNIT_ID="$ADMOB_REWARDED_UNIT_ID"
 
       - name: Upload release AAB artifact
         uses: actions/upload-artifact@v4
