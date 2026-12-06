@@ -259,6 +259,10 @@ class _DailyScreenState extends State<DailyScreen> {
     }
 
     final rawEntries = page?.entries ?? const <LeaderboardEntry>[];
+    final visibleEntries = [
+      for (final e in rawEntries)
+        if (!controller.blockedUids.contains(e.uid)) e,
+    ];
 
     return Card(
       child: Padding(
@@ -341,15 +345,16 @@ class _DailyScreenState extends State<DailyScreen> {
               LeagueFailClosedGuard(
                 entries: rawEntries,
                 forceAuditFailure: controller.forceLeaderboardAuditFailure,
-                child: rawEntries.isEmpty
+                child: visibleEntries.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Text(l10n.leagueEmptyCohortFilling),
                       )
                     : Column(
                         children: [
-                          for (final entry in rawEntries.take(100))
+                          for (final entry in visibleEntries.take(100))
                             ListTile(
+                              key: Key('daily_row_${entry.uid}'),
                               dense: true,
                               contentPadding: EdgeInsets.zero,
                               leading: Text(
@@ -357,9 +362,17 @@ class _DailyScreenState extends State<DailyScreen> {
                                 style: Theme.of(context).textTheme.labelLarge
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
-                              title: Text(
-                                entry.displayName,
-                                overflow: TextOverflow.ellipsis,
+                              title: Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    entry.displayName,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  if (entry.isBot) const PacerBadge(),
+                                ],
                               ),
                               trailing: Text(
                                 formatScore(entry.score, locale: localeCode),

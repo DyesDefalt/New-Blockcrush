@@ -65,8 +65,8 @@ export interface CohortFinalizationStanding {
 
 /**
  * Pure cohort finalization computation per docs/10 §3.3 & §3.4:
- * - Excludes banned players and rejected/flagged entries.
- * - Applies `enforcePacerTopCaps` identically to `getLeaderboard.ts` (`RT-08`).
+ * - Excludes banned players, opted-out players (`leaderboardOptOut === true`), and rejected/flagged entries
+ *   BEFORE sorting, ranking, and calling `enforcePacerTopCaps` (100% parity with `getLeaderboard.ts`).
  * - Top 10 promoted (Diamond stays), 11..40 stay, 41..50 demoted (Bronze stays).
  * - Coins/badges/cosmetics awarded ONLY to non-bot, non-opted-out active human players.
  * - Pacers (`isBot === true`) ALWAYS receive 0 coins and no badges/tier updates (R3).
@@ -83,6 +83,8 @@ export function finalizeSeasonCohort(params: {
     if (entry.flagged || entry.replayStatus === 'rejected') return false;
     const priv = playersPrivate.get(entry.uid);
     if (priv?.banned) return false;
+    const pub = playersPublic.get(entry.uid);
+    if (pub?.leaderboardOptOut === true) return false;
     return true;
   });
 
@@ -99,8 +101,6 @@ export function finalizeSeasonCohort(params: {
 
   return capped.map(({ entry, isBot }, idx) => {
     const rank = idx + 1;
-    const pub = playersPublic.get(entry.uid);
-    const optedOut = pub?.leaderboardOptOut === true;
 
     if (isBot) {
       return {
@@ -127,9 +127,9 @@ export function finalizeSeasonCohort(params: {
       tierOutcome = newTier !== tier ? 'demoted' : 'stayed';
     }
 
-    const coinsAwarded = optedOut ? 0 : coinsForTierAndRank(tier, rank);
-    const seasonTop3Badge = !optedOut && rank <= 3;
-    const seasonTop10Particles = !optedOut && rank <= 10;
+    const coinsAwarded = coinsForTierAndRank(tier, rank);
+    const seasonTop3Badge = rank <= 3;
+    const seasonTop10Particles = rank <= 10;
 
     return {
       rank,
@@ -163,9 +163,10 @@ export interface FinalizeSeasonResult {
  */
 export async function handleFinalizeSeason(
   store: LeaderboardStore,
-  seasonId: string,
+  requestedSeasonId?: string,
   nowMs: number = Date.now(),
 ): Promise<FinalizeSeasonResult> {
+  const seasonId = requestedSeasonId ?? resolveScheduledFinalizationSeasonId(nowMs);
   const acquired = await store.acquireSeasonLock(seasonId, nowMs);
   if (!acquired) {
     return {
@@ -332,18 +333,31 @@ export const claimPendingSeasonRewards = onCall(
   },
 );
 
+export const FINALIZE_SEASON_SCHEDULE = '5 0 * * 1' as const;
+export const FINALIZE_SEASON_TIMEZONE = 'Asia/Jakarta' as const;
+
 /**
- * Scheduled Weekly League finalization: Sunday 23:59 WIB (Asia/Jakarta, UTC+7).
+ * Resolves the just-ended UTC+7 season ID for the Monday 00:05 WIB scheduled finalizer.
+ * Subtracting 1 hour (`3_600_000 ms`) makes finalization immune to GCP Cloud Scheduler
+ * cron jitter (firing anywhere during Monday 00:00–00:59 WIB always resolves to Sunday 23:xx WIB).
+ */
+export function resolveScheduledFinalizationSeasonId(nowMs: number = Date.now()): string {
+  return getUtcPlus7SeasonId(nowMs - 3_600_000);
+}
+
+/**
+ * Scheduled Weekly League finalization: Monday 00:05 WIB (Asia/Jakarta, UTC+7),
+ * finalizing the just-ended ISO week.
  */
 export const finalizeSeason = onSchedule(
   {
     region: FUNCTIONS_REGION,
-    schedule: '59 23 * * 0',
-    timeZone: 'Asia/Jakarta',
+    schedule: FINALIZE_SEASON_SCHEDULE,
+    timeZone: FINALIZE_SEASON_TIMEZONE,
   },
   async () => {
     const nowMs = Date.now();
-    const seasonId = getUtcPlus7SeasonId(nowMs);
+    const seasonId = resolveScheduledFinalizationSeasonId(nowMs);
     const store = new FirestoreLeaderboardStore(getFirestore());
     await handleFinalizeSeason(store, seasonId, nowMs);
   },

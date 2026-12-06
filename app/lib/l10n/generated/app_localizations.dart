@@ -1144,7 +1144,7 @@ abstract class AppLocalizations {
   /// No description provided for @skuRemoveAdsBundleDesc.
   ///
   /// In en, this message translates to:
-  /// **'Remove forced ads + 1,000 Coins + Sunset Theme.'**
+  /// **'Remove forced ads + 1,000 Coins + Sunset Theme (grants Neon Theme if Sunset is already owned).'**
   String get skuRemoveAdsBundleDesc;
 
   /// No description provided for @skuCoins500Title.
@@ -1890,6 +1890,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{seconds}s left'**
   String gameRescueCountdown(int seconds);
+
+  /// Disclosure banner shown in Web Preview builds where ads and billing are simulated
+  ///
+  /// In en, this message translates to:
+  /// **'Web Preview · Simulated ads & demo billing (no real charges)'**
+  String get webStagingDemoBanner;
+
+  /// Snackbar confirmation after copying the anonymous Support ID
+  ///
+  /// In en, this message translates to:
+  /// **'Support ID copied to clipboard.'**
+  String get settingsCopiedSupportId;
+
+  /// Action button to copy a legal document URL in Privacy Policy / Terms dialogs
+  ///
+  /// In en, this message translates to:
+  /// **'Copy URL'**
+  String get settingsCopyUrl;
+
+  /// Honest error shown when server opt-out request fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update leaderboard privacy setting. Please check your connection and try again.'**
+  String get settingsOptOutFailed;
+
+  /// Honest error shown when server display name update fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update display name right now. Please check your connection and try again.'**
+  String get settingsDisplayNameFailed;
+
+  /// Confirmation dialog body explaining the consequence of restarting a run
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting will abandon your current board and start a fresh run from zero.'**
+  String get pauseRestartConfirmBody;
+
+  /// Confirmation dialog body explaining the consequence of quitting a run
+  ///
+  /// In en, this message translates to:
+  /// **'Quitting will end your current run and return to Home. Any moves placed so far will be scored.'**
+  String get pauseQuitConfirmBody;
+
+  /// Note shown in Pause overlay explaining why Restart is disabled during a scored Daily Challenge run
+  ///
+  /// In en, this message translates to:
+  /// **'Scored Daily Challenge allows 1 attempt per day and cannot be restarted.'**
+  String get dailyScoredNoRestartNote;
+
+  /// Honest notice shown when the player reaches the daily rewarded ad cap
+  ///
+  /// In en, this message translates to:
+  /// **'Daily rewarded ad limit reached. Come back tomorrow!'**
+  String get rewardedDailyCapReached;
+
+  /// Disclosure card in Shop on Web Preview explaining simulated billing
+  ///
+  /// In en, this message translates to:
+  /// **'Web Preview Mode: purchases are simulated for testing with no real payment. Real purchases require Google Play on Android.'**
+  String get shopWebDemoNotice;
 }
 
 class _AppLocalizationsDelegate

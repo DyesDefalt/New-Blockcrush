@@ -624,7 +624,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skuRemoveAdsBundleDesc =>
-      'Remove forced ads + 1,000 Coins + Sunset Theme.';
+      'Remove forced ads + 1,000 Coins + Sunset Theme (grants Neon Theme if Sunset is already owned).';
 
   @override
   String get skuCoins500Title => '500 Coins';
@@ -1047,4 +1047,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String gameRescueCountdown(int seconds) {
     return '${seconds}s left';
   }
+
+  @override
+  String get webStagingDemoBanner =>
+      'Web Preview · Simulated ads & demo billing (no real charges)';
+
+  @override
+  String get settingsCopiedSupportId => 'Support ID copied to clipboard.';
+
+  @override
+  String get settingsCopyUrl => 'Copy URL';
+
+  @override
+  String get settingsOptOutFailed =>
+      'Could not update leaderboard privacy setting. Please check your connection and try again.';
+
+  @override
+  String get settingsDisplayNameFailed =>
+      'Could not update display name right now. Please check your connection and try again.';
+
+  @override
+  String get pauseRestartConfirmBody =>
+      'Restarting will abandon your current board and start a fresh run from zero.';
+
+  @override
+  String get pauseQuitConfirmBody =>
+      'Quitting will end your current run and return to Home. Any moves placed so far will be scored.';
+
+  @override
+  String get dailyScoredNoRestartNote =>
+      'Scored Daily Challenge allows 1 attempt per day and cannot be restarted.';
+
+  @override
+  String get rewardedDailyCapReached =>
+      'Daily rewarded ad limit reached. Come back tomorrow!';
+
+  @override
+  String get shopWebDemoNotice =>
+      'Web Preview Mode: purchases are simulated for testing with no real payment. Real purchases require Google Play on Android.';
 }

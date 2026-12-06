@@ -6,6 +6,7 @@ import 'save_service_io.dart'
     if (dart.library.js_interop) 'save_service_web.dart'
     as platform;
 
+export 'key_value_save_service.dart';
 export 'save_service_io.dart'
     if (dart.library.js_interop) 'save_service_web.dart';
 

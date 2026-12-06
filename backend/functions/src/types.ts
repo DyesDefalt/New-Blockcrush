@@ -47,6 +47,7 @@ export const LIMITS = {
   topNReplayValidation: 10,
   leaderboardCacheSeconds: 30,
   maxSafeScore: 9_007_199_254_740_991,
+  maxPlacementsPerRun: 5_000,
   dailyGracePeriodMs: 5 * 60 * 1000,
   seasonJoinMinRemainingMs: 48 * 60 * 60 * 1000,
 } as const;

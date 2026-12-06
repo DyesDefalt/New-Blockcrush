@@ -181,7 +181,7 @@
   "skuRemoveAdsTitle": "Hilangkan Iklan",
   "skuRemoveAdsDesc": "Hilangkan iklan paksa (interstitial & banner). Iklan berhadiah tetap opsional.",
   "skuRemoveAdsBundleTitle": "Bundel Hilangkan Iklan",
-  "skuRemoveAdsBundleDesc": "Hilangkan iklan paksa + 1.000 Koin + Tema Sunset.",
+  "skuRemoveAdsBundleDesc": "Hilangkan iklan paksa + 1.000 Koin + Tema Sunset (memberikan Tema Neon jika Sunset sudah dimiliki).",
   "skuCoins500Title": "500 Koin",
   "skuCoins500Desc": "Kantong koin awal untuk tema kosmetik dan rescue.",
   "skuCoins1500Title": "1.650 Koin (+10%)",
@@ -530,5 +530,46 @@
         "type": "int"
       }
     }
+  },
+
+  "webStagingDemoBanner": "Pratinjau Web · Iklan simulasi & pembayaran demo (tanpa biaya nyata)",
+  "@webStagingDemoBanner": {
+    "description": "Banner pengungkapan yang tampil pada build Pratinjau Web saat iklan dan pembayaran disimulasikan"
+  },
+  "settingsCopiedSupportId": "ID Dukungan disalin ke papan klip.",
+  "@settingsCopiedSupportId": {
+    "description": "Konfirmasi snackbar setelah menyalin ID Dukungan anonim"
+  },
+  "settingsCopyUrl": "Salin URL",
+  "@settingsCopyUrl": {
+    "description": "Tombol untuk menyalin tautan dokumen hukum pada dialog Kebijakan Privasi / Ketentuan"
+  },
+  "settingsOptOutFailed": "Tidak dapat memperbarui pengaturan privasi papan peringkat. Periksa koneksi Anda lalu coba lagi.",
+  "@settingsOptOutFailed": {
+    "description": "Pesan kesalahan jujur saat permintaan opt-out server gagal"
+  },
+  "settingsDisplayNameFailed": "Tidak dapat memperbarui nama tampilan saat ini. Periksa koneksi Anda lalu coba lagi.",
+  "@settingsDisplayNameFailed": {
+    "description": "Pesan kesalahan jujur saat pembaruan nama tampilan di server gagal"
+  },
+  "pauseRestartConfirmBody": "Memulai ulang akan menghapus papan saat ini dan memulai permainan baru dari nol.",
+  "@pauseRestartConfirmBody": {
+    "description": "Isi dialog konfirmasi yang menjelaskan dampak memulai ulang permainan"
+  },
+  "pauseQuitConfirmBody": "Keluar akan mengakhiri permainan saat ini dan kembali ke Beranda. Skor dari langkah yang sudah dimainkan akan disimpan.",
+  "@pauseQuitConfirmBody": {
+    "description": "Isi dialog konfirmasi yang menjelaskan dampak keluar dari permainan"
+  },
+  "dailyScoredNoRestartNote": "Tantangan Harian berperingkat hanya 1 kali percobaan per hari dan tidak dapat diulang.",
+  "@dailyScoredNoRestartNote": {
+    "description": "Catatan pada overlay Jeda yang menjelaskan mengapa Mulai Ulang dinonaktifkan saat Tantangan Harian berperingkat"
+  },
+  "rewardedDailyCapReached": "Batas iklan berhadiah harian telah tercapai. Coba lagi besok!",
+  "@rewardedDailyCapReached": {
+    "description": "Pemberitahuan jujur saat pemain mencapai batas harian iklan berhadiah"
+  },
+  "shopWebDemoNotice": "Mode Pratinjau Web: pembelian disimulasikan untuk pengujian tanpa pembayaran nyata. Pembelian asli memerlukan Google Play di Android.",
+  "@shopWebDemoNotice": {
+    "description": "Kartu pengungkapan di Toko pada Pratinjau Web yang menjelaskan pembayaran simulasi"
   }
 }

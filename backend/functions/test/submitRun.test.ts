@@ -409,4 +409,133 @@ describe('submitRun', () => {
     expect(lb.me?.rank).toBe(1);
     expect(lb.percentile).toBe(1);
   });
+
+  it('rejects oversized (>5000) and malformed placement payloads with invalid-argument BEFORE replay execution (Important #7)', async () => {
+    const store = new InMemoryLeaderboardStore();
+    const baseRun = simulateValidRun('00000000000000aa', 'classic', 3);
+
+    // 1. Over 5000 placements -> rejected immediately with invalid-argument
+    const hugePlacements: ReplayPlacement[] = Array.from({ length: 5001 }, () => ({
+      trayIndex: 0,
+      pieceId: 'O1',
+      variantIndex: 0,
+      x: 0,
+      y: 0,
+    }));
+    await expect(
+      handleSubmitRun(store, 'u-dos', { ...baseRun, placements: hugePlacements }, BASE_NOW_MS),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+
+    // 2. Malformed element variants -> all rejected with invalid-argument (never HTTP 500 TypeError!)
+    const malformedCases: unknown[] = [
+      [null],
+      ['not-an-object'],
+      [{ trayIndex: -1, pieceId: 'O1', variantIndex: 0, x: 0, y: 0 }],
+      [{ trayIndex: 3, pieceId: 'O1', variantIndex: 0, x: 0, y: 0 }],
+      [{ trayIndex: 1.5, pieceId: 'O1', variantIndex: 0, x: 0, y: 0 }],
+      [{ trayIndex: 0, pieceId: '', variantIndex: 0, x: 0, y: 0 }],
+      [{ trayIndex: 0, pieceId: '   ', variantIndex: 0, x: 0, y: 0 }],
+      [{ trayIndex: 0, pieceId: 123, variantIndex: 0, x: 0, y: 0 }],
+      [{ trayIndex: 0, pieceId: 'O1', variantIndex: -1, x: 0, y: 0 }],
+      [{ trayIndex: 0, pieceId: 'O1', variantIndex: 0.5, x: 0, y: 0 }],
+      [{ trayIndex: 0, pieceId: 'O1', variantIndex: 0, x: -1, y: 0 }],
+      [{ trayIndex: 0, pieceId: 'O1', variantIndex: 0, x: 8, y: 0 }],
+      [{ trayIndex: 0, pieceId: 'O1', variantIndex: 0, x: 0, y: -1 }],
+      [{ trayIndex: 0, pieceId: 'O1', variantIndex: 0, x: 0, y: 8 }],
+      [{ trayIndex: 0, pieceId: 'O1', variantIndex: 0, x: 1.2, y: 0 }],
+    ];
+
+    for (const badPlacements of malformedCases) {
+      await expect(
+        handleSubmitRun(
+          store,
+          'u-bad-shape',
+          { ...baseRun, placements: badPlacements },
+          BASE_NOW_MS,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+
+    // 3. Malformed rescueAfterPlacementIndices -> rejected with invalid-argument
+    await expect(
+      handleSubmitRun(
+        store,
+        'u-bad-rescue',
+        { ...baseRun, rescueAfterPlacementIndices: [-1] },
+        BASE_NOW_MS,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      handleSubmitRun(
+        store,
+        'u-bad-rescue',
+        { ...baseRun, rescueAfterPlacementIndices: ['0'] },
+        BASE_NOW_MS,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('re-reads players_private inside runTransaction so concurrent ban, 30s rate limit, and awardedSeasons cannot be bypassed or clobbered (Important #7)', async () => {
+    const run = simulateValidRun('00000000000000bb', 'classic', 10);
+
+    // Helper store that injects a concurrent mutation to players_private right when runTransaction starts
+    // (simulating a concurrent write arriving between precheckBanAndRateLimits and the transaction).
+    class RacingStore extends InMemoryLeaderboardStore {
+      constructor(private readonly onEnterTx: (base: InMemoryLeaderboardStore) => Promise<void>) {
+        super();
+      }
+      override async runTransaction<T>(fn: (txStore: InMemoryLeaderboardStore) => Promise<T>): Promise<T> {
+        await this.onEnterTx(this);
+        return super.runTransaction(fn);
+      }
+    }
+
+    // Case 1: Concurrent ban lands right before tx -> MUST reject with permission-denied and preserve banned: true
+    const bannedRaceStore = new RacingStore(async (s) => {
+      await s.setPlayerPrivate({
+        uid: 'u-race-ban',
+        consentState: 'accepted',
+        banned: true,
+        banReason: 'Concurrent moderator ban',
+      });
+    });
+    await expect(
+      handleSubmitRun(bannedRaceStore, 'u-race-ban', run, BASE_NOW_MS),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    expect((await bannedRaceStore.getPlayerPrivate('u-race-ban'))?.banned).toBe(true);
+
+    // Case 2: Concurrent submission sets lastSubmitAt 5s ago right before tx -> MUST reject with resource-exhausted (30s rate limit enforced!)
+    const rateRaceStore = new RacingStore(async (s) => {
+      await s.setPlayerPrivate({
+        uid: 'u-race-rate',
+        consentState: 'accepted',
+        banned: false,
+        lastSubmitAt: BASE_NOW_MS - 5_000,
+        dailySubmitDate: '2026-12-09',
+        dailySubmitCount: 1,
+      });
+    });
+    await expect(
+      handleSubmitRun(rateRaceStore, 'u-race-rate', run, BASE_NOW_MS),
+    ).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect((await rateRaceStore.getPlayerPrivate('u-race-rate'))?.dailySubmitCount).toBe(1);
+
+    // Case 3: Concurrent finalizeSeason writes awardedSeasons/coinsAwardedTotal right before tx -> MUST be preserved!
+    const awardRaceStore = new RacingStore(async (s) => {
+      await s.setPlayerPrivate({
+        uid: 'u-race-award',
+        consentState: 'accepted',
+        banned: false,
+        coinsAwardedTotal: 250,
+        awardedSeasons: ['2026-W49'],
+      });
+    });
+    const res = await handleSubmitRun(awardRaceStore, 'u-race-award', run, BASE_NOW_MS);
+    expect(res.accepted).toBe(true);
+    const afterPriv = await awardRaceStore.getPlayerPrivate('u-race-award');
+    expect(afterPriv?.coinsAwardedTotal).toBe(250);
+    expect(afterPriv?.awardedSeasons).toEqual(['2026-W49']);
+    expect(afterPriv?.lastSubmitAt).toBe(BASE_NOW_MS);
+    expect(afterPriv?.dailySubmitCount).toBe(1);
+  });
 });

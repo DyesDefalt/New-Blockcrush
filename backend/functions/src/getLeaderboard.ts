@@ -140,8 +140,42 @@ export async function handleGetLeaderboard(
 
     const page = ranked.slice(offset, offset + limit);
     const nextCursor = offset + limit < ranked.length ? encodeCursor(offset + limit) : null;
-    const me = ranked.find((r) => r.uid === authUid) ?? null;
-    const totalEntries = Math.max(ranked.length, dailyEntryCount);
+    let me: LeaderboardRow | null = ranked.find((r) => r.uid === authUid) ?? null;
+
+    if (!me) {
+      const myDaily = await store.getDailyEntry(date, authUid);
+      if (myDaily && !myDaily.flagged && myDaily.replayStatus !== 'rejected') {
+        const [myPub, myPriv] = await Promise.all([
+          playersPub.has(authUid)
+            ? Promise.resolve(playersPub.get(authUid) ?? null)
+            : store.getPlayerPublic(authUid),
+          playersPriv.has(authUid)
+            ? Promise.resolve(playersPriv.get(authUid) ?? null)
+            : store.getPlayerPrivate(authUid),
+        ]);
+        if (!myPriv?.banned && myPub?.leaderboardOptOut !== true) {
+          const higherCount = await store.countDailyEntriesAboveScore(date, myDaily.score);
+          const estimatedRank = Math.max(ranked.length + 1, higherCount + 1);
+          const isBot = myDaily.isBot || myPub?.isBot === true;
+          me = {
+            rank: estimatedRank,
+            uid: myDaily.uid,
+            displayName: myPub?.displayName ?? (isBot ? 'Pacer' : 'Player'),
+            avatarId: myPub?.avatarId ?? (isBot ? 'bot_geometric_01' : 'avatar_01'),
+            score: myDaily.score,
+            lines: myDaily.lines,
+            rescues: myDaily.rescues,
+            submittedAt: myDaily.submittedAt,
+            replayStatus: myDaily.replayStatus,
+            isBot,
+            pacerLabel: isBot ? PACER_LABEL : null,
+            isMe: true,
+          };
+        }
+      }
+    }
+
+    const totalEntries = Math.max(ranked.length, dailyEntryCount, me?.rank ?? 0);
     const percentile =
       me && totalEntries > 0 ? Math.max(1, Math.ceil((me.rank / totalEntries) * 100)) : null;
 

@@ -10,15 +10,35 @@ import '../widgets/quick_a11y_sheet.dart';
 /// Zero ads are ever rendered or initialized prior to the player's choice.
 /// Both consent actions share identical visual prominence (`RT-05`); under-13
 /// Child-Safe Mode skips personalized consent entirely (`RT-03`).
-class ConsentScreen extends StatelessWidget {
+class ConsentScreen extends StatefulWidget {
   final AppController controller;
 
   const ConsentScreen({super.key, required this.controller});
 
   @override
+  State<ConsentScreen> createState() => _ConsentScreenState();
+}
+
+class _ConsentScreenState extends State<ConsentScreen> {
+  bool _isBusy = false;
+
+  Future<void> _submitConsent({required bool personalized}) async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      await widget.controller.grantConsent(personalized: personalized);
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final controller = widget.controller;
     final isChild = controller.isChildAccount;
 
     return Scaffold(
@@ -27,8 +47,23 @@ class ConsentScreen extends StatelessWidget {
         child: Column(
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [QuickA11yIconButton(controller: controller)],
+              children: [
+                if (controller.isConsentOpenedFromSettings)
+                  IconButton(
+                    key: const Key('consent_back_button'),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    tooltip: l10n.back,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: _isBusy
+                        ? null
+                        : () => controller.closeConsentToSettings(),
+                  ),
+                const Spacer(),
+                QuickA11yIconButton(controller: controller),
+              ],
             ),
             Expanded(
               child: Center(
@@ -102,8 +137,9 @@ class ConsentScreen extends StatelessWidget {
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size.fromHeight(50),
                               ),
-                              onPressed: () =>
-                                  controller.grantConsent(personalized: true),
+                              onPressed: _isBusy
+                                  ? null
+                                  : () => _submitConsent(personalized: true),
                               child: Text(
                                 l10n.consentAcceptPersonalized,
                                 textAlign: TextAlign.center,
@@ -116,8 +152,9 @@ class ConsentScreen extends StatelessWidget {
                             style: FilledButton.styleFrom(
                               minimumSize: const Size.fromHeight(50),
                             ),
-                            onPressed: () =>
-                                controller.grantConsent(personalized: false),
+                            onPressed: _isBusy
+                                ? null
+                                : () => _submitConsent(personalized: false),
                             child: Text(
                               l10n.consentUseNonPersonalized,
                               textAlign: TextAlign.center,

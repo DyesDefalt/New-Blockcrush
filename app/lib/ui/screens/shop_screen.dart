@@ -14,14 +14,34 @@ import '../widgets/quick_a11y_sheet.dart';
 ///   purchase.
 /// - Classic & Monochrome board themes are ALWAYS Free.
 /// - Honest "Remove Ads" copy stating rewarded ads remain optional.
-class ShopScreen extends StatelessWidget {
+class ShopScreen extends StatefulWidget {
   final AppController controller;
 
   const ShopScreen({super.key, required this.controller});
 
   @override
+  State<ShopScreen> createState() => _ShopScreenState();
+}
+
+class _ShopScreenState extends State<ShopScreen> {
+  bool _isBusy = false;
+
+  Future<void> _runGuarded(Future<void> Function() action) async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) {
+        setState(() => _isBusy = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final controller = widget.controller;
     final save = controller.save;
 
     return Scaffold(
@@ -72,6 +92,33 @@ class ShopScreen extends StatelessWidget {
             Expanded(
               child: ListView(
                 children: [
+                  if (controller.isWebDemoMode)
+                    Card(
+                      key: const Key('shop_web_demo_notice'),
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ExcludeSemantics(
+                              child: Icon(
+                                Icons.info_outline_rounded,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                l10n.shopWebDemoNotice,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (controller.pendingSkus.isNotEmpty)
                     Card(
                       key: const Key('shop_pending_banner'),
@@ -128,6 +175,8 @@ class ShopScreen extends StatelessWidget {
                     title: l10n.shopRemoveAdsTitle,
                     description: l10n.shopRemoveAdsSubtitle,
                     icon: Icons.block_rounded,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _IapSkuCard(
                     controller: controller,
@@ -135,6 +184,8 @@ class ShopScreen extends StatelessWidget {
                     title: l10n.skuRemoveAdsBundleTitle,
                     description: l10n.skuRemoveAdsBundleDesc,
                     icon: Icons.workspace_premium_rounded,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _IapSkuCard(
                     controller: controller,
@@ -142,6 +193,8 @@ class ShopScreen extends StatelessWidget {
                     title: l10n.skuStarterPackTitle,
                     description: l10n.skuStarterPackDesc,
                     icon: Icons.rocket_launch_rounded,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
 
                   // Coin Packs section
@@ -152,6 +205,8 @@ class ShopScreen extends StatelessWidget {
                     title: l10n.skuCoins500Title,
                     description: l10n.skuCoins500Desc,
                     icon: Icons.monetization_on_rounded,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _IapSkuCard(
                     controller: controller,
@@ -159,6 +214,8 @@ class ShopScreen extends StatelessWidget {
                     title: l10n.skuCoins1500Title,
                     description: l10n.skuCoins1500Desc,
                     icon: Icons.monetization_on_rounded,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _IapSkuCard(
                     controller: controller,
@@ -166,6 +223,8 @@ class ShopScreen extends StatelessWidget {
                     title: l10n.skuCoins4000Title,
                     description: l10n.skuCoins4000Desc,
                     icon: Icons.monetization_on_rounded,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
 
                   // Board Themes section (Classic & Monochrome ALWAYS Free)
@@ -182,12 +241,16 @@ class ShopScreen extends StatelessWidget {
                     themeId: 'classic',
                     title: l10n.themeClassicTitle,
                     isFree: true,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _ThemeCard(
                     controller: controller,
                     themeId: 'monochrome',
                     title: l10n.themeMonochromeTitle,
                     isFree: true,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _ThemeCard(
                     controller: controller,
@@ -196,6 +259,8 @@ class ShopScreen extends StatelessWidget {
                     isFree: false,
                     coinCost: Tuning.themeSunsetCoinCost,
                     sku: IapCatalog.themeSunset,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _ThemeCard(
                     controller: controller,
@@ -204,6 +269,8 @@ class ShopScreen extends StatelessWidget {
                     isFree: false,
                     coinCost: Tuning.themeNeonCoinCost,
                     sku: IapCatalog.themeNeon,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   _IapSkuCard(
                     controller: controller,
@@ -211,6 +278,8 @@ class ShopScreen extends StatelessWidget {
                     title: l10n.skuThemeBundleTitle,
                     description: l10n.skuThemeBundleDesc,
                     icon: Icons.palette_rounded,
+                    isBusy: _isBusy,
+                    runGuarded: _runGuarded,
                   ),
                   const SizedBox(height: 12),
 
@@ -222,24 +291,30 @@ class ShopScreen extends StatelessWidget {
                     ),
                     icon: const Icon(Icons.restore_rounded),
                     label: Text(l10n.shopRestorePurchases),
-                    onPressed: () async {
-                      final restored = await controller.restorePurchases();
-                      if (!context.mounted) return;
-                      final count = restored
-                          .where((r) => r.status == IapPurchaseStatus.purchased)
-                          .length;
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              count > 0
-                                  ? l10n.shopRestoreCount(count)
-                                  : l10n.shopRestoreNoneFound,
-                            ),
-                          ),
-                        );
-                    },
+                    onPressed: _isBusy
+                        ? null
+                        : () => _runGuarded(() async {
+                            final restored = await controller
+                                .restorePurchases();
+                            if (!context.mounted) return;
+                            final count = restored
+                                .where(
+                                  (r) =>
+                                      r.status == IapPurchaseStatus.purchased,
+                                )
+                                .length;
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    count > 0
+                                        ? l10n.shopRestoreCount(count)
+                                        : l10n.shopRestoreNoneFound,
+                                  ),
+                                ),
+                              );
+                          }),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -280,6 +355,8 @@ class _IapSkuCard extends StatelessWidget {
   final String title;
   final String description;
   final IconData icon;
+  final bool isBusy;
+  final Future<void> Function(Future<void> Function() action) runGuarded;
 
   const _IapSkuCard({
     required this.controller,
@@ -287,6 +364,8 @@ class _IapSkuCard extends StatelessWidget {
     required this.title,
     required this.description,
     required this.icon,
+    required this.isBusy,
+    required this.runGuarded,
   });
 
   @override
@@ -333,13 +412,15 @@ class _IapSkuCard extends StatelessWidget {
               child: FilledButton(
                 key: Key('shop_buy_$sku'),
                 style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
-                onPressed: isOwned || isPending || product == null
+                onPressed: isOwned || isPending || isBusy || product == null
                     ? null
-                    : () => _confirmAndPurchase(
-                        context,
-                        controller: controller,
-                        title: title,
-                        product: product,
+                    : () => runGuarded(
+                        () => _confirmAndPurchase(
+                          context,
+                          controller: controller,
+                          title: title,
+                          product: product,
+                        ),
                       ),
                 child: Text(
                   isOwned
@@ -364,6 +445,8 @@ class _ThemeCard extends StatelessWidget {
   final bool isFree;
   final int? coinCost;
   final String? sku;
+  final bool isBusy;
+  final Future<void> Function(Future<void> Function() action) runGuarded;
 
   const _ThemeCard({
     required this.controller,
@@ -372,6 +455,8 @@ class _ThemeCard extends StatelessWidget {
     required this.isFree,
     this.coinCost,
     this.sku,
+    required this.isBusy,
+    required this.runGuarded,
   });
 
   @override
@@ -417,7 +502,7 @@ class _ThemeCard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(96, 48),
                     ),
-                    onPressed: equipped
+                    onPressed: equipped || isBusy
                         ? null
                         : () => controller.equipTheme(themeId),
                     child: Text(equipped ? l10n.equipped : l10n.equip),
@@ -429,21 +514,24 @@ class _ThemeCard extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(96, 48),
                       ),
-                      onPressed: () async {
-                        final res = await controller.purchaseThemeWithCoins(
-                          themeId,
-                        );
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              res.applied
-                                  ? l10n.shopPurchaseSuccess(title)
-                                  : l10n.shopInsufficientCoins,
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: isBusy
+                          ? null
+                          : () => runGuarded(() async {
+                              final res = await controller
+                                  .purchaseThemeWithCoins(themeId);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      res.applied
+                                          ? l10n.shopPurchaseSuccess(title)
+                                          : l10n.shopInsufficientCoins,
+                                    ),
+                                  ),
+                                );
+                            }),
                       child: Text(l10n.shopUnlockWithCoins(coinCost!)),
                     ),
                   if (product != null)
@@ -452,12 +540,16 @@ class _ThemeCard extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(96, 48),
                       ),
-                      onPressed: () => _confirmAndPurchase(
-                        context,
-                        controller: controller,
-                        title: title,
-                        product: product,
-                      ),
+                      onPressed: isBusy
+                          ? null
+                          : () => runGuarded(
+                              () => _confirmAndPurchase(
+                                context,
+                                controller: controller,
+                                title: title,
+                                product: product,
+                              ),
+                            ),
                       child: Text(product.formattedPrice),
                     ),
                 ],
@@ -488,11 +580,13 @@ Future<void> _confirmAndPurchase(
       actions: [
         TextButton(
           key: const Key('shop_confirm_cancel_button'),
+          style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
           onPressed: () => Navigator.of(dialogCtx).pop(false),
           child: Text(l10n.cancel),
         ),
         FilledButton(
           key: const Key('shop_confirm_ok_button'),
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
           onPressed: () => Navigator.of(dialogCtx).pop(true),
           child: Text(l10n.confirm),
         ),
@@ -511,5 +605,7 @@ Future<void> _confirmAndPurchase(
     IapPurchaseStatus.error ||
     IapPurchaseStatus.unavailable => l10n.shopPurchaseFailed,
   };
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }

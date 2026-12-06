@@ -67,12 +67,25 @@ final class IapPurchaseResult {
   final IapPurchaseStatus status;
   final String? purchaseToken;
   final String? errorMessage;
+  final bool alreadyClaimed;
 
   const IapPurchaseResult({
     required this.sku,
     required this.status,
     this.purchaseToken,
     this.errorMessage,
+    this.alreadyClaimed = false,
+  });
+}
+
+/// Server-side Play Billing receipt verification result (`RT-02`).
+class IapVerificationResult {
+  final bool verified;
+  final bool alreadyClaimed;
+
+  const IapVerificationResult({
+    required this.verified,
+    this.alreadyClaimed = false,
   });
 }
 
@@ -82,6 +95,7 @@ abstract interface class IapPort {
   Future<List<IapProductInfo>> queryProducts(Set<String> skus);
   Future<IapPurchaseResult> purchase(String sku);
   Future<List<IapPurchaseResult>> restorePurchases();
+  Stream<IapPurchaseResult> get purchaseResultsStream;
   bool isEntitled(String sku);
 }
 
@@ -108,6 +122,7 @@ abstract interface class ConsentPort {
   Future<void> setPersonalizedAdsAllowed(bool allowed);
   Future<ConsentStatus> requestConsentIfRequired();
   Future<ConsentStatus> openPrivacyOptions();
+  Future<void> resetConsent();
 }
 
 /// Named original sound effects matching `docs/01` §6 & §9.
@@ -275,10 +290,38 @@ final class LeaderboardPage {
   });
 }
 
+/// Detailed result from claiming pending Weekly League season rewards (`RT-08`).
+final class SeasonRewardClaimResult {
+  final int claimedCoins;
+  final bool seasonTop3Badge;
+  final bool seasonTop10Particles;
+  final LeagueTier? newTier;
+  final List<String> seasonIds;
+
+  const SeasonRewardClaimResult({
+    this.claimedCoins = 0,
+    this.seasonTop3Badge = false,
+    this.seasonTop10Particles = false,
+    this.newTier,
+    this.seasonIds = const [],
+  });
+
+  static const SeasonRewardClaimResult empty = SeasonRewardClaimResult();
+
+  bool get hasRewards =>
+      claimedCoins > 0 ||
+      seasonTop3Badge ||
+      seasonTop10Particles ||
+      newTier != null;
+}
+
 /// Server-backed competitive leaderboard port (`docs/06` §7 & §17).
 abstract interface class LeaderboardPort {
   Future<SubmitResult> submitRun(RunSubmission submission);
-  Future<LeaderboardPage> getLeaderboard(LeaderboardQuery query);
+  Future<LeaderboardPage> getLeaderboard(
+    LeaderboardQuery query, {
+    bool forceRefresh = false,
+  });
   Future<SeasonState> getSeason();
   Future<bool> setDisplayName(String displayName);
   Future<bool> setOptOut(bool optOut);
@@ -290,6 +333,7 @@ abstract interface class LeaderboardPort {
   Future<int> flushOfflineQueue();
   Future<bool> deleteUserData();
   Future<int> claimPendingSeasonRewards();
+  Future<SeasonRewardClaimResult> claimPendingSeasonRewardsDetailed();
   void restoreQueue(List<Map<String, dynamic>> serialized);
   List<Map<String, dynamic>> exportQueue();
 }

@@ -307,7 +307,10 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
   }
 
   @override
-  Future<LeaderboardPage> getLeaderboard(LeaderboardQuery query) async {
+  Future<LeaderboardPage> getLeaderboard(
+    LeaderboardQuery query, {
+    bool forceRefresh = false,
+  }) async {
     final now = clock.utcNow;
     if (query.tab == LeaderboardTab.friends) {
       return LeaderboardPage(
@@ -321,7 +324,8 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
 
     final cacheKey = _cacheKeyFor(query);
     final cached = _cache[cacheKey];
-    if (cached != null &&
+    if (!forceRefresh &&
+        cached != null &&
         now.difference(cached.fetchedAtUtc).inSeconds < cacheSeconds) {
       return _withFromCache(cached, true);
     }
@@ -513,19 +517,73 @@ final class FirebaseLeaderboardService implements LeaderboardPort {
 
   @override
   Future<int> claimPendingSeasonRewards() async {
-    if (!_isOnline || !_hasTransport) return 0;
-    if (!await _ensureSignedIn()) return 0;
+    final detailed = await claimPendingSeasonRewardsDetailed();
+    return detailed.claimedCoins;
+  }
+
+  @override
+  Future<SeasonRewardClaimResult> claimPendingSeasonRewardsDetailed() async {
+    if (!_isOnline || !_hasTransport) return SeasonRewardClaimResult.empty;
+    if (!await _ensureSignedIn()) return SeasonRewardClaimResult.empty;
 
     try {
       final data = await _callFunction('claimPendingSeasonRewards', const {});
-      final claimed =
+      final rawClaimed =
           _asNullableInt(data['claimedCoins']) ??
           _asNullableInt(data['coins']) ??
           0;
-      return claimed < 0 ? 0 : claimed;
+      final claimedCoins = rawClaimed < 0 ? 0 : rawClaimed;
+
+      var top3Badge = data['seasonTop3Badge'] == true;
+      var top10Particles = data['seasonTop10Particles'] == true;
+      LeagueTier? latestNewTier = data['newTier'] is String
+          ? LeagueTier.fromWireName(data['newTier'] as String)
+          : null;
+      String? latestSeasonId;
+      final seasonIds = <String>[];
+
+      final rawRewards = data['rewards'];
+      if (rawRewards is List) {
+        for (final item in rawRewards) {
+          final map = _asMap(item);
+          if (map['seasonTop3Badge'] == true) {
+            top3Badge = true;
+          }
+          if (map['seasonTop10Particles'] == true) {
+            top10Particles = true;
+          }
+          final sid = map['seasonId'] as String?;
+          if (sid != null && sid.isNotEmpty) {
+            seasonIds.add(sid);
+          }
+          final rawTier = map['newTier'];
+          if (rawTier is String && rawTier.isNotEmpty) {
+            if (latestSeasonId == null ||
+                sid == null ||
+                sid.compareTo(latestSeasonId) >= 0) {
+              latestNewTier = LeagueTier.fromWireName(rawTier);
+              if (sid != null && sid.isNotEmpty) {
+                latestSeasonId = sid;
+              }
+            }
+          }
+        }
+      }
+
+      final result = SeasonRewardClaimResult(
+        claimedCoins: claimedCoins,
+        seasonTop3Badge: top3Badge,
+        seasonTop10Particles: top10Particles,
+        newTier: latestNewTier,
+        seasonIds: List<String>.unmodifiable(seasonIds),
+      );
+      if (result.hasRewards) {
+        _cache.clear();
+      }
+      return result;
     } catch (error, stack) {
       onError?.call(error, stack);
-      return 0;
+      return SeasonRewardClaimResult.empty;
     }
   }
 
@@ -689,6 +747,10 @@ final class FakeLeaderboardService implements LeaderboardPort {
   PacerMode? _pacerOverride;
   bool _isOnline;
   int _pendingSeasonRewardCoins;
+  bool _pendingSeasonTop3Badge;
+  bool _pendingSeasonTop10Particles;
+  LeagueTier? _pendingSeasonNewTier;
+  List<String> _pendingSeasonIds;
   int deleteUserDataCallCount = 0;
   int claimSeasonRewardsCallCount = 0;
 
@@ -719,8 +781,13 @@ final class FakeLeaderboardService implements LeaderboardPort {
     this._isOnline = true,
     this.validateReplays = true,
     this._pendingSeasonRewardCoins = 0,
+    this._pendingSeasonTop3Badge = false,
+    this._pendingSeasonTop10Particles = false,
+    this._pendingSeasonNewTier,
+    List<String> pendingSeasonIds = const [],
   }) : _displayName = initialDisplayName,
-       _tier = initialTier {
+       _tier = initialTier,
+       _pendingSeasonIds = List<String>.unmodifiable(pendingSeasonIds) {
     final seasonId = DailySeed.utcPlus7SeasonId(clock.utcNow);
     final leagueMap = _leagueBySeason.putIfAbsent(seasonId, () => {});
     for (final e in seedLeagueEntries) {
@@ -744,6 +811,20 @@ final class FakeLeaderboardService implements LeaderboardPort {
   void setGlobalDau(int dau) => _globalDau = dau;
   void setPendingSeasonRewardCoins(int coins) =>
       _pendingSeasonRewardCoins = coins < 0 ? 0 : coins;
+  void setPendingSeasonRewards({
+    int coins = 0,
+    bool seasonTop3Badge = false,
+    bool seasonTop10Particles = false,
+    LeagueTier? newTier,
+    List<String> seasonIds = const [],
+  }) {
+    _pendingSeasonRewardCoins = coins < 0 ? 0 : coins;
+    _pendingSeasonTop3Badge = seasonTop3Badge;
+    _pendingSeasonTop10Particles = seasonTop10Particles;
+    _pendingSeasonNewTier = newTier;
+    _pendingSeasonIds = List<String>.unmodifiable(seasonIds);
+  }
+
   void setPacerOverride(PacerMode? mode) {
     _pacerOverride = mode;
     _cache.clear();
@@ -902,12 +983,16 @@ final class FakeLeaderboardService implements LeaderboardPort {
   }
 
   @override
-  Future<LeaderboardPage> getLeaderboard(LeaderboardQuery query) async {
+  Future<LeaderboardPage> getLeaderboard(
+    LeaderboardQuery query, {
+    bool forceRefresh = false,
+  }) async {
     final now = clock.utcNow;
     final cacheKey =
         '${query.tab.name}:${query.dailyDateUtc7 ?? ''}:${query.cursor ?? ''}';
     final cached = _cache[cacheKey];
-    if (cached != null &&
+    if (!forceRefresh &&
+        cached != null &&
         now.difference(cached.fetchedAtUtc).inSeconds < cacheSeconds) {
       return _copyWithCacheFlag(cached, true);
     }
@@ -1053,6 +1138,10 @@ final class FakeLeaderboardService implements LeaderboardPort {
     _queuedHashes.clear();
     _processedHashes.clear();
     _pendingSeasonRewardCoins = 0;
+    _pendingSeasonTop3Badge = false;
+    _pendingSeasonTop10Particles = false;
+    _pendingSeasonNewTier = null;
+    _pendingSeasonIds = const [];
     _optedOut = false;
     _displayName = 'Player-1000';
     return true;
@@ -1060,11 +1149,33 @@ final class FakeLeaderboardService implements LeaderboardPort {
 
   @override
   Future<int> claimPendingSeasonRewards() async {
+    final detailed = await claimPendingSeasonRewardsDetailed();
+    return detailed.claimedCoins;
+  }
+
+  @override
+  Future<SeasonRewardClaimResult> claimPendingSeasonRewardsDetailed() async {
     claimSeasonRewardsCallCount++;
-    if (!_isOnline) return 0;
-    final amount = _pendingSeasonRewardCoins;
+    if (!_isOnline) return SeasonRewardClaimResult.empty;
+    final result = SeasonRewardClaimResult(
+      claimedCoins: _pendingSeasonRewardCoins,
+      seasonTop3Badge: _pendingSeasonTop3Badge,
+      seasonTop10Particles: _pendingSeasonTop10Particles,
+      newTier: _pendingSeasonNewTier,
+      seasonIds: _pendingSeasonIds,
+    );
+    if (_pendingSeasonNewTier != null) {
+      _tier = _pendingSeasonNewTier!;
+    }
     _pendingSeasonRewardCoins = 0;
-    return amount;
+    _pendingSeasonTop3Badge = false;
+    _pendingSeasonTop10Particles = false;
+    _pendingSeasonNewTier = null;
+    _pendingSeasonIds = const [];
+    if (result.hasRewards) {
+      _cache.clear();
+    }
+    return result;
   }
 
   @override

@@ -5,18 +5,38 @@ import { COLLECTIONS, FUNCTIONS_REGION } from './types';
 
 export const EXPECTED_PACKAGE_NAME = 'com.kubosnap.app' as const;
 
-/** Exact allowlist of the 9 KuboSnap Google Play SKUs. */
-export const ALLOWED_PLAY_PRODUCT_IDS: ReadonlySet<string> = new Set([
+/**
+ * Non-consumable / one-time entitlement SKUs that remain owned in Google Play
+ * and may be restored across anonymous Firebase UIDs (e.g. reinstall / new device).
+ */
+export const NON_CONSUMABLE_PLAY_PRODUCT_IDS: ReadonlySet<string> = new Set([
   'remove_ads',
   'remove_ads_bundle',
-  'coins_500',
-  'coins_1500',
-  'coins_4000',
   'theme_sunset',
   'theme_neon',
   'theme_bundle',
   'starter_pack',
 ]);
+
+/**
+ * Consumable coin-pack SKUs that may only be claimed ONCE and must be unconsumed
+ * (`consumptionState === 0` when reported by Google Play).
+ */
+export const CONSUMABLE_PLAY_PRODUCT_IDS: ReadonlySet<string> = new Set([
+  'coins_500',
+  'coins_1500',
+  'coins_4000',
+]);
+
+/** Exact allowlist of the 9 KuboSnap Google Play SKUs. */
+export const ALLOWED_PLAY_PRODUCT_IDS: ReadonlySet<string> = new Set([
+  ...NON_CONSUMABLE_PLAY_PRODUCT_IDS,
+  ...CONSUMABLE_PLAY_PRODUCT_IDS,
+]);
+
+export function isConsumableProductId(productId: string): boolean {
+  return CONSUMABLE_PLAY_PRODUCT_IDS.has(productId);
+}
 
 export interface VerifyPlayPurchaseRequest {
   productId: string;
@@ -27,6 +47,7 @@ export interface VerifyPlayPurchaseRequest {
 export interface VerifyPlayPurchaseResponse {
   readonly verified: boolean;
   readonly alreadyClaimed: boolean;
+  readonly restored?: boolean;
   readonly productId: string;
   readonly orderId?: string;
   readonly reason?: string;
@@ -57,44 +78,57 @@ export interface IapReceiptDoc {
   packageName: string;
   orderId?: string;
   verifiedAt: number;
+  lastRestoredByUid?: string;
+  lastRestoredAt?: number;
 }
 
 export type ClaimReceiptOutcome =
   | { readonly status: 'claimed' }
-  | { readonly status: 'already_claimed_same_user'; readonly existing: IapReceiptDoc }
-  | { readonly status: 'claimed_by_other_user' };
+  | { readonly status: 'restored'; readonly existing: IapReceiptDoc }
+  | { readonly status: 'consumable_already_claimed'; readonly existing: IapReceiptDoc }
+  | { readonly status: 'product_mismatch'; readonly existing: IapReceiptDoc };
+
+export interface ClaimReceiptParams {
+  tokenHash: string;
+  uid: string;
+  productId: string;
+  packageName: string;
+  isConsumable: boolean;
+  orderId?: string;
+  nowMs: number;
+}
 
 export interface IapReceiptStore {
-  claimReceiptTransaction(params: {
-    tokenHash: string;
-    uid: string;
-    productId: string;
-    packageName: string;
-    orderId?: string;
-    nowMs: number;
-  }): Promise<ClaimReceiptOutcome>;
+  claimReceiptTransaction(params: ClaimReceiptParams): Promise<ClaimReceiptOutcome>;
 }
 
 export class FirestoreIapReceiptStore implements IapReceiptStore {
   constructor(private readonly db: Firestore) {}
 
-  async claimReceiptTransaction(params: {
-    tokenHash: string;
-    uid: string;
-    productId: string;
-    packageName: string;
-    orderId?: string;
-    nowMs: number;
-  }): Promise<ClaimReceiptOutcome> {
+  async claimReceiptTransaction(params: ClaimReceiptParams): Promise<ClaimReceiptOutcome> {
     const ref = this.db.collection(COLLECTIONS.iapReceipts).doc(params.tokenHash);
     return this.db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (snap.exists) {
         const existing = snap.data() as IapReceiptDoc;
-        if (existing.uid === params.uid) {
-          return { status: 'already_claimed_same_user', existing };
+        if (existing.productId !== params.productId) {
+          return { status: 'product_mismatch', existing };
         }
-        return { status: 'claimed_by_other_user' };
+        if (params.isConsumable) {
+          return { status: 'consumable_already_claimed', existing };
+        }
+        tx.update(ref, {
+          lastRestoredByUid: params.uid,
+          lastRestoredAt: params.nowMs,
+        });
+        return {
+          status: 'restored',
+          existing: {
+            ...existing,
+            lastRestoredByUid: params.uid,
+            lastRestoredAt: params.nowMs,
+          },
+        };
       }
 
       const doc: IapReceiptDoc = {
@@ -115,20 +149,22 @@ export class FirestoreIapReceiptStore implements IapReceiptStore {
 export class InMemoryIapReceiptStore implements IapReceiptStore {
   public readonly receipts = new Map<string, IapReceiptDoc>();
 
-  async claimReceiptTransaction(params: {
-    tokenHash: string;
-    uid: string;
-    productId: string;
-    packageName: string;
-    orderId?: string;
-    nowMs: number;
-  }): Promise<ClaimReceiptOutcome> {
+  async claimReceiptTransaction(params: ClaimReceiptParams): Promise<ClaimReceiptOutcome> {
     const existing = this.receipts.get(params.tokenHash);
     if (existing) {
-      if (existing.uid === params.uid) {
-        return { status: 'already_claimed_same_user', existing: { ...existing } };
+      if (existing.productId !== params.productId) {
+        return { status: 'product_mismatch', existing: { ...existing } };
       }
-      return { status: 'claimed_by_other_user' };
+      if (params.isConsumable) {
+        return { status: 'consumable_already_claimed', existing: { ...existing } };
+      }
+      const updated: IapReceiptDoc = {
+        ...existing,
+        lastRestoredByUid: params.uid,
+        lastRestoredAt: params.nowMs,
+      };
+      this.receipts.set(params.tokenHash, updated);
+      return { status: 'restored', existing: { ...updated } };
     }
 
     const doc: IapReceiptDoc = {
@@ -263,9 +299,13 @@ export class GooglePlayDeveloperApiVerifier implements PlayPurchaseVerifier {
     return {
       valid,
       purchaseState,
-      consumptionState: body.consumptionState,
-      orderId: body.orderId,
-      reason: valid ? undefined : `purchase_state_${purchaseState}`,
+      ...(typeof body.consumptionState === 'number'
+        ? { consumptionState: body.consumptionState }
+        : {}),
+      ...(typeof body.orderId === 'string' && body.orderId.length > 0
+        ? { orderId: body.orderId }
+        : {}),
+      ...(valid ? {} : { reason: `purchase_state_${purchaseState}` }),
     };
   }
 }
@@ -293,7 +333,7 @@ export function createProductionPlayVerifier(
     return new GooglePlayDeveloperApiVerifier({
       client_email: parsed.client_email,
       private_key: parsed.private_key,
-      token_uri: typeof parsed.token_uri === 'string' ? parsed.token_uri : undefined,
+      ...(typeof parsed.token_uri === 'string' ? { token_uri: parsed.token_uri } : {}),
     });
   } catch {
     return null;
@@ -309,7 +349,10 @@ export function hashPurchaseToken(purchaseToken: string): string {
  * - Strictly requires Firebase Authentication.
  * - Strictly validates SKU allowlist, non-empty purchaseToken, and `com.kubosnap.app` packageName.
  * - Strictly FAILS CLOSED when Play Billing verifier is not configured.
- * - Uses SHA-256(purchaseToken) inside a transaction on `iap_receipts/{tokenHash}` for idempotency & cross-account anti-replay.
+ * - Separates non-consumables (reinstall/cross-UID restore allowed when Play confirms `purchaseState === 0`,
+ *   returning `{ verified: true, alreadyClaimed: true, restored: true, productId }` and recording audit fields)
+ *   from consumables (requires `consumptionState === 0` when present and rejects any duplicate claim across
+ *   same or different UIDs with `HttpsError('already-exists', ...)`).
  */
 export async function handleVerifyPlayPurchase(params: {
   receiptStore: IapReceiptStore;
@@ -381,29 +424,56 @@ export async function handleVerifyPlayPurchase(params: {
     };
   }
 
+  const isConsumable = isConsumableProductId(req.productId);
+  if (
+    isConsumable &&
+    verification.consumptionState !== undefined &&
+    verification.consumptionState !== 0
+  ) {
+    return {
+      verified: false,
+      alreadyClaimed: verification.consumptionState === 1,
+      productId: req.productId,
+      reason:
+        verification.consumptionState === 1
+          ? 'consumable_already_consumed'
+          : `consumption_state_${verification.consumptionState}`,
+    };
+  }
+
   const tokenHash = hashPurchaseToken(purchaseToken);
   const claim = await receiptStore.claimReceiptTransaction({
     tokenHash,
     uid: authUid,
     productId: req.productId,
     packageName,
+    isConsumable,
     orderId: verification.orderId,
     nowMs,
   });
 
-  if (claim.status === 'claimed_by_other_user') {
+  if (claim.status === 'product_mismatch') {
     throw new HttpsError(
       'already-exists',
-      'Receipt already used by another account.',
+      'Receipt belongs to a different product.',
     );
   }
 
-  if (claim.status === 'already_claimed_same_user') {
+  if (claim.status === 'consumable_already_claimed') {
+    throw new HttpsError(
+      'already-exists',
+      'Consumable receipt has already been claimed.',
+    );
+  }
+
+  if (claim.status === 'restored') {
+    const orderId = claim.existing.orderId ?? verification.orderId;
     return {
       verified: true,
       alreadyClaimed: true,
+      restored: true,
       productId: req.productId,
-      ...(claim.existing.orderId ? { orderId: claim.existing.orderId } : {}),
+      ...(orderId ? { orderId } : {}),
     };
   }
 

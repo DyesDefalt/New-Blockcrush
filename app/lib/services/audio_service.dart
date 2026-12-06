@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../core/service_ports.dart';
 
@@ -30,15 +34,25 @@ abstract final class AudioAssetCatalog {
 /// - Separate music and SFX toggles (`setMusicEnabled` / `setSfxEnabled`).
 /// - Dual-layer seamless BGM loop switching between `bgm_base.wav` and
 ///   `bgm_intense.wav` when `highIntensity == true`.
-/// - Graceful no-op whenever native audio backend is unavailable (e.g. headless tests).
+/// - 4-player round-robin SFX pool so simultaneous `snap` + `clear` +
+///   `comboImpact` + `newBest` never clip each other.
+/// - Web autoplay resilience: never permanently disables audio on playback
+///   errors (only on [MissingPluginException] / [UnsupportedError]), defers Web
+///   BGM start until the first user gesture, and retries automatically.
 final class AudioPlayersAudioService implements AudioPort {
+  static const int defaultSfxPoolSize = 4;
+
   final double musicVolume;
   final double sfxVolume;
+  final int _configuredSfxPoolSize;
   final void Function(Object error, StackTrace stack)? onError;
+  final AudioPlayer Function(String playerId)? _playerFactory;
+  final bool? _isWebOverride;
 
   AudioPlayer? _bgmBasePlayer;
   AudioPlayer? _bgmIntensePlayer;
-  AudioPlayer? _sfxPlayer;
+  final List<AudioPlayer> _sfxPool = [];
+  int _sfxNextIndex = 0;
 
   bool _initialized = false;
   bool _backendAvailable = true;
@@ -47,14 +61,20 @@ final class AudioPlayersAudioService implements AudioPort {
   bool _highIntensity = false;
   bool _musicPaused = false;
   bool _bgmStarted = false;
+  bool _pendingWebBgm = false;
 
   AudioPlayersAudioService({
     this._musicEnabled = true,
     this._sfxEnabled = true,
     this.musicVolume = 0.45,
     this.sfxVolume = 0.85,
+    int sfxPoolSize = defaultSfxPoolSize,
     this.onError,
-  });
+    this._playerFactory,
+    this._isWebOverride,
+  }) : _configuredSfxPoolSize = sfxPoolSize < 1 ? 1 : sfxPoolSize;
+
+  bool get _isWeb => _isWebOverride ?? kIsWeb;
 
   bool get isInitialized => _initialized;
   bool get isBackendAvailable => _backendAvailable;
@@ -62,39 +82,90 @@ final class AudioPlayersAudioService implements AudioPort {
   bool get sfxEnabled => _sfxEnabled;
   bool get isHighIntensity => _highIntensity;
   bool get isMusicPaused => _musicPaused;
+  bool get bgmStarted => _bgmStarted;
+  bool get pendingWebBgm => _pendingWebBgm;
+  int get sfxPoolSize => _sfxPool.length;
+
+  AudioPlayer _createPlayer(String playerId) =>
+      _playerFactory?.call(playerId) ?? AudioPlayer(playerId: playerId);
+
+  bool _isPermanentBackendError(Object error) =>
+      error is MissingPluginException || error is UnsupportedError;
+
+  void _handleError(Object error, StackTrace stack) {
+    if (_isPermanentBackendError(error)) {
+      _backendAvailable = false;
+    }
+    onError?.call(error, stack);
+  }
 
   @override
   Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
+    if (_initialized || !_backendAvailable) return;
 
     try {
-      _bgmBasePlayer = AudioPlayer(playerId: 'kubosnap_bgm_base');
-      _bgmIntensePlayer = AudioPlayer(playerId: 'kubosnap_bgm_intense');
-      _sfxPlayer = AudioPlayer(playerId: 'kubosnap_sfx');
+      _bgmBasePlayer ??= _createPlayer('kubosnap_bgm_base');
+      _bgmIntensePlayer ??= _createPlayer('kubosnap_bgm_intense');
+      if (_sfxPool.isEmpty) {
+        for (var i = 0; i < _configuredSfxPoolSize; i++) {
+          _sfxPool.add(_createPlayer('kubosnap_sfx_$i'));
+        }
+      }
 
       await _bgmBasePlayer!.setReleaseMode(ReleaseMode.loop);
       await _bgmIntensePlayer!.setReleaseMode(ReleaseMode.loop);
-      await _sfxPlayer!.setReleaseMode(ReleaseMode.stop);
-      await _sfxPlayer!.setPlayerMode(PlayerMode.lowLatency);
+      for (final player in _sfxPool) {
+        await player.setReleaseMode(ReleaseMode.stop);
+        if (!_isWeb) {
+          await player.setPlayerMode(PlayerMode.lowLatency);
+        }
+      }
+      _initialized = true;
+    } catch (error, stack) {
+      _handleError(error, stack);
+      if (!_backendAvailable) {
+        _initialized = true;
+      }
+      return;
+    }
 
-      if (_musicEnabled && !_musicPaused) {
+    if (_musicEnabled && !_musicPaused) {
+      if (_isWeb) {
+        // Defer Web BGM start until the first user gesture so browser autoplay
+        // policy never rejects startup playback before interaction.
+        _pendingWebBgm = true;
+      } else {
         await _ensureBgmRunning();
       }
-    } catch (error, stack) {
-      _backendAvailable = false;
-      onError?.call(error, stack);
     }
   }
 
   @override
   void setMusicEnabled(bool enabled) {
     _musicEnabled = enabled;
-    if (!_initialized || !_backendAvailable) return;
-    if (enabled && !_musicPaused) {
-      _ensureBgmRunning();
-    } else {
-      _pauseBgmPlayers();
+    if (!_backendAvailable) return;
+    if (!enabled) {
+      _pendingWebBgm = false;
+      if (_initialized) {
+        unawaited(_pauseBgmPlayers());
+      }
+      return;
+    }
+    if (!_musicPaused) {
+      if (!_initialized) {
+        unawaited(_initializeAndEnsureBgm());
+      } else {
+        _pendingWebBgm = false;
+        unawaited(_ensureBgmRunning());
+      }
+    }
+  }
+
+  Future<void> _initializeAndEnsureBgm() async {
+    await initialize();
+    if (_backendAvailable && _musicEnabled && !_musicPaused) {
+      _pendingWebBgm = false;
+      await _ensureBgmRunning();
     }
   }
 
@@ -105,21 +176,41 @@ final class AudioPlayersAudioService implements AudioPort {
 
   @override
   Future<void> playSfx(SfxId id) async {
-    if (!_sfxEnabled || !_backendAvailable) return;
+    if (!_backendAvailable) return;
+    final needsWebBgmUnlock =
+        _isWeb &&
+        _musicEnabled &&
+        !_musicPaused &&
+        (_pendingWebBgm || !_bgmStarted);
+    if (!_sfxEnabled && !needsWebBgmUnlock) return;
+
     if (!_initialized) {
       await initialize();
     }
-    if (!_backendAvailable || _sfxPlayer == null) return;
+    if (!_backendAvailable) return;
+
+    // First user-triggered SFX interaction unlocks deferred/blocked Web BGM.
+    if (_isWeb &&
+        _musicEnabled &&
+        !_musicPaused &&
+        (_pendingWebBgm || !_bgmStarted)) {
+      _pendingWebBgm = false;
+      await _ensureBgmRunning();
+    }
+
+    if (!_sfxEnabled || !_backendAvailable || _sfxPool.isEmpty) return;
+
+    final player = _sfxPool[_sfxNextIndex];
+    _sfxNextIndex = (_sfxNextIndex + 1) % _sfxPool.length;
 
     try {
-      await _sfxPlayer!.stop();
-      await _sfxPlayer!.play(
+      await player.stop();
+      await player.play(
         AssetSource(AudioAssetCatalog.sfxPath(id)),
         volume: sfxVolume,
       );
     } catch (error, stack) {
-      _backendAvailable = false;
-      onError?.call(error, stack);
+      _handleError(error, stack);
     }
   }
 
@@ -129,8 +220,15 @@ final class AudioPlayersAudioService implements AudioPort {
     if (!_initialized || !_backendAvailable || !_musicEnabled || _musicPaused) {
       return;
     }
+    if (_isWeb && _pendingWebBgm && !_bgmStarted) {
+      // Wait for user gesture before starting BGM on Web; intensity volume is
+      // applied automatically once BGM starts.
+      return;
+    }
     await _ensureBgmRunning();
-    await _syncBgmLayerVolumes();
+    if (_bgmStarted) {
+      await _syncBgmLayerVolumes();
+    }
   }
 
   @override
@@ -143,7 +241,12 @@ final class AudioPlayersAudioService implements AudioPort {
   @override
   Future<void> resumeMusic() async {
     _musicPaused = false;
-    if (!_initialized || !_backendAvailable || !_musicEnabled) return;
+    if (!_backendAvailable || !_musicEnabled) return;
+    if (!_initialized) {
+      await initialize();
+    }
+    if (!_backendAvailable || !_musicEnabled || _musicPaused) return;
+    _pendingWebBgm = false;
     await _ensureBgmRunning();
   }
 
@@ -164,14 +267,19 @@ final class AudioPlayersAudioService implements AudioPort {
           volume: _highIntensity ? musicVolume : 0.0,
         );
         _bgmStarted = true;
+        _pendingWebBgm = false;
       } else {
         await _bgmBasePlayer!.resume();
         await _bgmIntensePlayer!.resume();
         await _syncBgmLayerVolumes();
+        _pendingWebBgm = false;
       }
     } catch (error, stack) {
-      _backendAvailable = false;
-      onError?.call(error, stack);
+      _handleError(error, stack);
+      if (_backendAvailable && _isWeb && _musicEnabled && !_musicPaused) {
+        // Keep retryable on the next user gesture (e.g. Web NotAllowedError).
+        _pendingWebBgm = true;
+      }
     }
   }
 
@@ -180,8 +288,7 @@ final class AudioPlayersAudioService implements AudioPort {
       await _bgmBasePlayer?.setVolume(_highIntensity ? 0.0 : musicVolume);
       await _bgmIntensePlayer?.setVolume(_highIntensity ? musicVolume : 0.0);
     } catch (error, stack) {
-      _backendAvailable = false;
-      onError?.call(error, stack);
+      _handleError(error, stack);
     }
   }
 
@@ -190,8 +297,7 @@ final class AudioPlayersAudioService implements AudioPort {
       await _bgmBasePlayer?.pause();
       await _bgmIntensePlayer?.pause();
     } catch (error, stack) {
-      _backendAvailable = false;
-      onError?.call(error, stack);
+      _handleError(error, stack);
     }
   }
 
@@ -199,13 +305,18 @@ final class AudioPlayersAudioService implements AudioPort {
     try {
       await _bgmBasePlayer?.dispose();
       await _bgmIntensePlayer?.dispose();
-      await _sfxPlayer?.dispose();
+      for (final player in _sfxPool) {
+        await player.dispose();
+      }
     } catch (_) {
       // Ignore disposal errors in headless environments.
     }
     _bgmBasePlayer = null;
     _bgmIntensePlayer = null;
-    _sfxPlayer = null;
+    _sfxPool.clear();
+    _sfxNextIndex = 0;
+    _bgmStarted = false;
+    _pendingWebBgm = false;
   }
 }
 

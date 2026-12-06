@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'bitmask64.dart';
+import 'daily_seed.dart';
 import 'leaderboard_models.dart';
 import 'rng.dart';
 import 'save_data.dart';
@@ -247,7 +248,32 @@ abstract final class RewardService {
     return raw > Tuning.runCoinsCap ? Tuning.runCoinsCap : raw;
   }
 
+  /// Maximum number of ephemeral per-run / daily-gift keys retained in
+  /// `SaveData.economy.claimedIds` so saves never grow unbounded.
+  static const int maxEphemeralClaimedIds = 200;
+
+  /// Rolls over daily counters (`rewardedToday`, `dailyGiftsToday`,
+  /// `interstitialsToday`, and daily mission progress) when the date has
+  /// changed, allowing callers to refresh counters BEFORE launching any
+  /// rewarded ad.
+  ///
+  /// Defaults to canonical UTC+7 (`Asia/Jakarta`) date derived from [nowUtc],
+  /// or uses [localDate] (`YYYY-MM-DD`) when explicitly provided.
+  static SaveData rolloverDailyCounters(
+    SaveData save,
+    DateTime nowUtc, {
+    String? localDate,
+  }) {
+    final targetDate =
+        localDate ?? DailySeed.utcPlus7DateString(nowUtc.toUtc());
+    return _rolloverDailyCountersIfNeeded(save, targetDate);
+  }
+
   /// Grants end-of-run coins, XP, level-ups, mission progress, and achievements.
+  ///
+  /// When [countAsScoredRun] is `false` (e.g. `GameMode.dailyPractice` or FTUE),
+  /// zero progression stats (`bestScore`, `totalRuns`, `linesTotal`,
+  /// `missionProgress`, or achievements) are mutated.
   static EconomyResult grantRunCoins(
     SaveData save, {
     required String runId,
@@ -270,14 +296,27 @@ abstract final class RewardService {
     }
 
     var current = _rolloverDailyCountersIfNeeded(save, localDate);
-    final runCoins = countAsScoredRun ? computeRunCoins(score) : 0;
-    final xpGain = countAsScoredRun
-        ? computeXpGain(
-            score: score,
-            lines: lines,
-            hadPerfectClear: hadPerfectClear,
-          )
-        : 0;
+    if (!countAsScoredRun) {
+      final updated = current.copyWith(
+        economy: current.economy.copyWith(
+          claimedIds: _appendClaimedId(current.economy.claimedIds, key),
+        ),
+      );
+      return EconomyResult(
+        save: updated,
+        coinsDelta: 0,
+        xpDelta: 0,
+        levelsGained: 0,
+        applied: true,
+      );
+    }
+
+    final runCoins = computeRunCoins(score);
+    final xpGain = computeXpGain(
+      score: score,
+      lines: lines,
+      hadPerfectClear: hadPerfectClear,
+    );
 
     final (newLevel, newXp, levelsGained) = _applyXp(
       current.player.level,
@@ -337,7 +376,7 @@ abstract final class RewardService {
       player: updatedPlayer,
       stats: updatedStats,
       economy: current.economy.copyWith(
-        claimedIds: _appendUnique(current.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(current.economy.claimedIds, key),
         missionDate: localDate,
         missionProgress: Map<String, int>.unmodifiable(nextProgress),
       ),
@@ -390,7 +429,7 @@ abstract final class RewardService {
         rewardedToday: current.economy.rewardedToday + 1,
         lastRewardedEpochMs:
             rewardedEpochMs ?? current.economy.lastRewardedEpochMs,
-        claimedIds: _appendUnique(current.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(current.economy.claimedIds, key),
       ),
     );
     return EconomyResult(save: updated, coinsDelta: bonus, applied: true);
@@ -435,7 +474,7 @@ abstract final class RewardService {
         rewardedToday: current.economy.rewardedToday + 1,
         lastRewardedEpochMs:
             rewardedEpochMs ?? current.economy.lastRewardedEpochMs,
-        claimedIds: _appendUnique(current.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(current.economy.claimedIds, key),
       ),
     );
     return EconomyResult(
@@ -477,7 +516,7 @@ abstract final class RewardService {
       player: save.player.copyWith(coins: save.player.coins + reward),
       daily: save.daily.copyWith(lastClaimDate: localDate, loginDay: nextDay),
       economy: save.economy.copyWith(
-        claimedIds: _appendUnique(save.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(save.economy.claimedIds, key),
       ),
     );
 
@@ -542,13 +581,13 @@ abstract final class RewardService {
     if (score >= Tuning.dailyChallengeMinScore &&
         !claimedIds.contains(baseKey)) {
       coinsDelta += Tuning.dailyChallengeBaseCoins;
-      claimedIds = _appendUnique(claimedIds, baseKey);
+      claimedIds = _appendClaimedId(claimedIds, baseKey);
     }
 
     final topHalfKey = 'daily_challenge_top50:$challengeDateUtc7';
     if (isTopHalf && !claimedIds.contains(topHalfKey)) {
       coinsDelta += Tuning.dailyChallengeTopHalfBonusCoins;
-      claimedIds = _appendUnique(claimedIds, topHalfKey);
+      claimedIds = _appendClaimedId(claimedIds, topHalfKey);
     }
 
     final updated = save.copyWith(
@@ -625,7 +664,7 @@ abstract final class RewardService {
         coins: save.player.coins + mission.rewardCoins,
       ),
       economy: save.economy.copyWith(
-        claimedIds: _appendUnique(save.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(save.economy.claimedIds, key),
         claimedMissionIds: _appendUnique(
           save.economy.claimedMissionIds,
           missionId,
@@ -683,7 +722,7 @@ abstract final class RewardService {
     var unlocked = save.economy.unlockedAchievements;
     for (final id in newlyUnlocked) {
       unlocked = _appendUnique(unlocked, id);
-      claimedIds = _appendUnique(claimedIds, 'achievement:$id');
+      claimedIds = _appendClaimedId(claimedIds, 'achievement:$id');
     }
 
     final updated = save.copyWith(
@@ -742,16 +781,19 @@ abstract final class RewardService {
     );
   }
 
-  /// Spends `250` coins for a single run rescue, enforcing non-negative balance & idempotency.
+  /// Spends [cost] coins (defaults to `Tuning.rescueCoinCost`, 250) for a
+  /// single run rescue, enforcing non-negative balance & idempotency.
   static EconomyResult spendRescueCoins(
     SaveData save, {
     required String runId,
+    int cost = Tuning.rescueCoinCost,
   }) {
     final key = 'rescue_spend:$runId';
     if (save.economy.claimedIds.contains(key)) {
       return EconomyResult(save: save, applied: false, reason: 'ALREADY_SPENT');
     }
-    if (save.player.coins < Tuning.rescueCoinCost) {
+    final effectiveCost = cost < 0 ? 0 : cost;
+    if (save.player.coins < effectiveCost) {
       return EconomyResult(
         save: save,
         applied: false,
@@ -759,16 +801,14 @@ abstract final class RewardService {
       );
     }
     final updated = save.copyWith(
-      player: save.player.copyWith(
-        coins: save.player.coins - Tuning.rescueCoinCost,
-      ),
+      player: save.player.copyWith(coins: save.player.coins - effectiveCost),
       economy: save.economy.copyWith(
-        claimedIds: _appendUnique(save.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(save.economy.claimedIds, key),
       ),
     );
     return EconomyResult(
       save: updated,
-      coinsDelta: -Tuning.rescueCoinCost,
+      coinsDelta: -effectiveCost,
       applied: true,
     );
   }
@@ -802,7 +842,7 @@ abstract final class RewardService {
     final updated = save.copyWith(
       player: save.player.copyWith(coins: save.player.coins + coins),
       economy: save.economy.copyWith(
-        claimedIds: _appendUnique(save.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(save.economy.claimedIds, key),
       ),
     );
     return EconomyResult(save: updated, coinsDelta: coins, applied: true);
@@ -835,10 +875,49 @@ abstract final class RewardService {
       economy: save.economy.copyWith(
         lastPurchaseEpochMs:
             purchaseEpochMs ?? save.economy.lastPurchaseEpochMs,
-        claimedIds: _appendUnique(save.economy.claimedIds, key),
+        claimedIds: _appendClaimedId(save.economy.claimedIds, key),
       ),
     );
     return EconomyResult(save: updated, coinsDelta: coins, applied: true);
+  }
+
+  /// Prunes ephemeral per-run / daily-gift idempotency keys (`run:`,
+  /// `double_run:`, `daily_gift:`, `rescue_spend:`) beyond [maxEphemeral],
+  /// while preserving all permanent keys (`iap:`, `iap_starter_pack`,
+  /// `achievement:`, `daily_login:`, `login:`, `season:`, `season_reward:`,
+  /// `league_reward:`, `mission:`, `daily_challenge_*`).
+  static List<String> pruneClaimedIds(
+    List<String> claimedIds, {
+    int maxEphemeral = maxEphemeralClaimedIds,
+  }) {
+    final safeCap = maxEphemeral < 0 ? 0 : maxEphemeral;
+    var ephemeralCount = 0;
+    for (final id in claimedIds) {
+      if (_isEphemeralClaimedId(id)) {
+        ephemeralCount++;
+      }
+    }
+    if (ephemeralCount <= safeCap) {
+      return claimedIds;
+    }
+
+    var toDrop = ephemeralCount - safeCap;
+    final pruned = <String>[];
+    for (final id in claimedIds) {
+      if (_isEphemeralClaimedId(id) && toDrop > 0) {
+        toDrop--;
+        continue;
+      }
+      pruned.add(id);
+    }
+    return List<String>.unmodifiable(pruned);
+  }
+
+  static bool _isEphemeralClaimedId(String id) {
+    return id.startsWith('run:') ||
+        id.startsWith('double_run:') ||
+        id.startsWith('daily_gift:') ||
+        id.startsWith('rescue_spend:');
   }
 
   static SaveData _rolloverDailyCountersIfNeeded(
@@ -855,6 +934,7 @@ abstract final class RewardService {
         rewardedToday: 0,
         dailyGiftsToday: 0,
         interstitialsToday: 0,
+        claimedIds: pruneClaimedIds(save.economy.claimedIds),
         missionDate: resetMissions ? localDate : save.economy.missionDate,
         missionProgress: resetMissions
             ? const {}
@@ -887,6 +967,11 @@ abstract final class RewardService {
     final end = DateTime.tryParse('${to}T00:00:00Z');
     if (start == null || end == null) return 999;
     return end.difference(start).inDays;
+  }
+
+  static List<String> _appendClaimedId(List<String> list, String value) {
+    if (list.contains(value)) return pruneClaimedIds(list);
+    return pruneClaimedIds(List<String>.unmodifiable([...list, value]));
   }
 
   static List<String> _appendUnique(List<String> list, String value) {

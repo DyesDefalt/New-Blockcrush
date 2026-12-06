@@ -2,7 +2,7 @@
 
 **KuboSnap** (`com.kubosnap.app`) adalah game puzzle blok original untuk Android/iOS/Web: susun blok di grid 8x8, ledakkan baris/kolom, kejar combo dan streak, main offline kapan saja. Dokumen di repo ini adalah **sumber kebenaran tunggal** untuk desain, monetisasi, teknik, dan cara memakai frontier AI secara aman dan produktif.
 
-> Status: MVP Release Candidate (Gate A selesai; lihat [`docs/12-build-report.md`](docs/12-build-report.md), [`docs/13-qa-report.md`](docs/13-qa-report.md), dan [`docs/14-store-readiness.md`](docs/14-store-readiness.md)). Semua target KPI dan proyeksi monetisasi tetap berupa hipotesis yang divalidasi lewat playtest dan soft launch.
+> Status: MVP Release Candidate + Staging Live (Gate A, Superpowers QC, Chrome DevTools QC & Browser Human UI/UX Testing selesai; lihat [`docs/12-build-report.md`](docs/12-build-report.md), [`docs/13-qa-report.md`](docs/13-qa-report.md), [`docs/14-store-readiness.md`](docs/14-store-readiness.md), dan [`docs/15-qc-and-staging-report.md`](docs/15-qc-and-staging-report.md)). Semua target KPI dan proyeksi monetisasi tetap berupa hipotesis yang divalidasi lewat playtest dan soft launch.
 
 ---
 
@@ -24,10 +24,11 @@
 | [`docs/12-build-report.md`](docs/12-build-report.md) | Laporan build, hasil tes, arsitektur aktual, dan audit kebijakan | Engineering, producer |
 | [`docs/13-qa-report.md`](docs/13-qa-report.md) | Laporan QA berbasis risiko & Red Team audit (Gate A selesai, Gate B eksternal) | QA, engineering, legal |
 | [`docs/14-store-readiness.md`](docs/14-store-readiness.md) | Paket kesiapan Google Play (metadata ID/EN, aset visual, IARC, Data Safety, checklist) | Marketing, launch |
+| [`docs/15-qc-and-staging-report.md`](docs/15-qc-and-staging-report.md) | Laporan Superpowers QC, Chrome DevTools QC, Cloudflare Pages Staging & Browser Human UI/UX Testing | QA, engineering, product |
 | [`docs/privacy-policy.md`](docs/privacy-policy.md) | Draf Kebijakan Privasi dwibahasa EN/ID (UU PDP, GDPR, CCPA, COPPA) | Legal, compliance |
 | [`docs/terms-of-service.md`](docs/terms-of-service.md) | Draf Ketentuan Layanan dwibahasa EN/ID (IAP, Remove Ads, UGC, Fair Play) | Legal, compliance |
 
-Urutan baca yang saya sarankan: **01 → 05 → 02 → 03 → 04 → 06 → 10 → 07 → 08 → 09 → 11–14**.
+Urutan baca yang saya sarankan: **01 → 05 → 02 → 03 → 04 → 06 → 10 → 07 → 08 → 09 → 11–15**.
 
 ---
 

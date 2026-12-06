@@ -19,6 +19,11 @@ void main() {
       expect(find.byKey(const Key('age_gate_screen')), findsOneWidget);
       expect(ads.initializeCalled, isFalse);
 
+      // System Back cannot bypass AgeGateScreen.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('age_gate_screen')), findsOneWidget);
+
       // Select an eligible adult birth year (2000) and confirm.
       await tester.tap(find.byKey(const Key('age_gate_year_dropdown')));
       await tester.pumpAndSettle();
@@ -36,9 +41,12 @@ void main() {
       await tester.tap(find.byKey(const Key('age_gate_confirm_button')));
       await tester.pumpAndSettle();
 
-      // 2. Routes to privacy-first ConsentScreen before Ad SDK init.
+      // 2. Routes to privacy-first ConsentScreen before Ad SDK init (non-bypassable via Back).
       expect(find.byKey(const Key('consent_screen')), findsOneWidget);
       expect(ads.initializeCalled, isFalse);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('consent_screen')), findsOneWidget);
 
       // 3. Granting non-personalized consent initializes Ad SDK and advances to 3-step FTUE.
       await tester.tap(

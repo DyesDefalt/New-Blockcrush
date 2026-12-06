@@ -40,9 +40,17 @@ class _FtueOverlayState extends State<FtueOverlay> {
 
   void _nextStep() {
     if (_step < 3) {
+      final nextStep = _step + 1;
       setState(() {
-        _step++;
+        _step = nextStep;
       });
+      if (nextStep == 2) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _step == 2) {
+            _ftueBoardFocusNode.requestFocus();
+          }
+        });
+      }
     } else {
       widget.controller.completeFtue();
     }
@@ -273,15 +281,23 @@ class _FtueOverlayState extends State<FtueOverlay> {
               child: Focus(
                 key: const Key('ftue_keyboard_focus'),
                 focusNode: _ftueBoardFocusNode,
-                autofocus: false,
+                autofocus: true,
                 onKeyEvent: _handleFtueKeyEvent,
-                child: Semantics(
-                  key: const Key('ftue_board_semantics'),
-                  label: ftueBoardSemantics,
-                  child: GameWidget(
-                    key: const Key('ftue_practice_game_widget'),
-                    autofocus: false,
-                    game: controller.ftuePracticeGame,
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (_) {
+                    if (!_ftueBoardFocusNode.hasFocus) {
+                      _ftueBoardFocusNode.requestFocus();
+                    }
+                  },
+                  child: Semantics(
+                    key: const Key('ftue_board_semantics'),
+                    label: ftueBoardSemantics,
+                    child: GameWidget(
+                      key: const Key('ftue_practice_game_widget'),
+                      autofocus: false,
+                      game: controller.ftuePracticeGame,
+                    ),
                   ),
                 ),
               ),

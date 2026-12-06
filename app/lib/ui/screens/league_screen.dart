@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -221,15 +223,37 @@ class LeagueScreen extends StatelessWidget {
   }
 }
 
-class _WeeklyLeagueTab extends StatelessWidget {
+class _WeeklyLeagueTab extends StatefulWidget {
   final AppController controller;
 
   const _WeeklyLeagueTab({required this.controller});
 
   @override
+  State<_WeeklyLeagueTab> createState() => _WeeklyLeagueTabState();
+}
+
+class _WeeklyLeagueTabState extends State<_WeeklyLeagueTab> {
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final localeCode = Localizations.localeOf(context).languageCode;
+    final controller = widget.controller;
     final page = controller.cachedLeaguePage;
     final rawEntries = page?.entries ?? const <LeaderboardEntry>[];
     final tier =
@@ -268,6 +292,7 @@ class _WeeklyLeagueTab extends StatelessWidget {
                             color: tierAccentColor(tier),
                           ),
                           KuboStatPill(
+                            key: const Key('league_countdown_pill'),
                             icon: Icons.schedule_rounded,
                             label: l10n.dailyResetsIn(countdown),
                           ),
@@ -311,7 +336,18 @@ class _WeeklyLeagueTab extends StatelessWidget {
                         title: Text(l10n.leagueOptOutTitle),
                         subtitle: Text(l10n.leagueOptOutSubtitle),
                         value: controller.save.leaderboard.optOut,
-                        onChanged: (v) => controller.setOptOut(v),
+                        onChanged: (v) async {
+                          final ok = await controller.setOptOut(v);
+                          if (!ok && context.mounted) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(l10n.settingsOptOutFailed),
+                                ),
+                              );
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -803,69 +839,106 @@ class _FriendsTab extends StatelessWidget {
 Future<void> _showEditDisplayNameDialog(
   BuildContext context,
   AppController controller,
-) async {
+) {
   final l10n = AppLocalizations.of(context);
-  final textController = TextEditingController(
-    text: controller.save.leaderboard.displayName,
-  );
-  String? errorText;
-
-  await showDialog<void>(
+  final messenger = ScaffoldMessenger.of(context);
+  return showDialog<void>(
     context: context,
-    builder: (dialogCtx) {
-      return StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          return AlertDialog(
-            title: Semantics(
-              header: true,
-              child: Text(l10n.leagueEditDisplayName),
-            ),
-            content: SingleChildScrollView(
-              child: TextField(
-                controller: textController,
-                maxLength: Tuning.displayNameMaxLength,
-                decoration: InputDecoration(
-                  hintText: l10n.leagueDisplayNameHint,
-                  errorText: errorText,
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
-                onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
-                onPressed: () async {
-                  final res = await controller.setDisplayName(
-                    textController.text,
+    builder: (dialogCtx) => _LeagueDisplayNameDialog(
+      controller: controller,
+      onUpdated: () {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(l10n.leagueDisplayNameUpdated)),
+          );
+      },
+    ),
+  );
+}
+
+class _LeagueDisplayNameDialog extends StatefulWidget {
+  final AppController controller;
+  final VoidCallback onUpdated;
+
+  const _LeagueDisplayNameDialog({
+    required this.controller,
+    required this.onUpdated,
+  });
+
+  @override
+  State<_LeagueDisplayNameDialog> createState() =>
+      _LeagueDisplayNameDialogState();
+}
+
+class _LeagueDisplayNameDialogState extends State<_LeagueDisplayNameDialog> {
+  late final TextEditingController _textController;
+  String? _errorText;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _textController = TextEditingController(
+      text: widget.controller.save.leaderboard.displayName,
+    );
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Semantics(header: true, child: Text(l10n.leagueEditDisplayName)),
+      content: SingleChildScrollView(
+        child: TextField(
+          controller: _textController,
+          maxLength: Tuning.displayNameMaxLength,
+          decoration: InputDecoration(
+            hintText: l10n.leagueDisplayNameHint,
+            errorText: _errorText,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
+          onPressed: _isSaving
+              ? null
+              : () async {
+                  setState(() => _isSaving = true);
+                  final res = await widget.controller.setDisplayName(
+                    _textController.text,
                   );
                   if (!res.valid) {
-                    setDialogState(() {
-                      errorText = _localizedNameError(l10n, res.reason);
-                    });
+                    if (mounted) {
+                      setState(() {
+                        _isSaving = false;
+                        _errorText = _localizedNameError(l10n, res.reason);
+                      });
+                    }
                     return;
                   }
-                  if (dialogCtx.mounted) {
-                    Navigator.of(dialogCtx).pop();
-                  }
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.leagueDisplayNameUpdated)),
-                    );
+                    Navigator.of(context).pop();
                   }
+                  widget.onUpdated();
                 },
-                child: Text(l10n.save),
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
-  textController.dispose();
+          child: Text(l10n.save),
+        ),
+      ],
+    );
+  }
 }
 
 String _localizedNameError(AppLocalizations l10n, String? reason) {
@@ -875,6 +948,7 @@ String _localizedNameError(AppLocalizations l10n, String? reason) {
     'URL_BLOCKED' => l10n.nameErrorUrlBlocked,
     'PHONE_BLOCKED' => l10n.nameErrorPhoneBlocked,
     'INVALID_CHARACTERS' => l10n.nameErrorInvalidChars,
+    'SERVER_ERROR' => l10n.settingsDisplayNameFailed,
     _ => l10n.nameErrorBlockedTerm,
   };
 }

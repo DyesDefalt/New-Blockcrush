@@ -23,11 +23,14 @@ abstract final class IapCatalog {
 
   /// SKUs that must be explicitly consumed on Android Play Billing ONLY after
   /// server receipt verification succeeds (`RT-02`).
+  ///
+  /// Strictly pure coin consumables (`coins_500`, `coins_1500`, `coins_4000`).
+  /// One-time bundles such as `starter_pack` are non-consumables so Play retains
+  /// ownership across reinstalls and prevents repeated re-purchase.
   static const Set<String> androidConsumeAfterVerifySkus = {
     coins500,
     coins1500,
     coins4000,
-    starterPack,
   };
 
   static const Set<String> nonConsumableSkus = {
@@ -74,8 +77,17 @@ abstract final class IapCatalog {
   }
 
   /// Localized mock catalog for [FakeIapService] (prices NEVER hardcoded in UI).
-  static List<IapProductInfo> localizedMockCatalog({String currency = 'IDR'}) {
-    final isUsd = currency.toUpperCase() == 'USD';
+  ///
+  /// Accepts locale codes (`'en'`, `'en_US'`, `'id'`, `'id_ID'`) as well as
+  /// currency codes (`'USD'`, `'IDR'`), displaying USD for `'en'` and IDR for
+  /// `'id'` on Web Preview.
+  static List<IapProductInfo> localizedMockCatalog([String localeCode = 'id']) {
+    final normalized = localeCode.trim().toLowerCase();
+    final isUsd =
+        normalized == 'usd' ||
+        normalized == 'en' ||
+        normalized.startsWith('en_') ||
+        normalized.startsWith('en-');
     return [
       IapProductInfo(
         sku: removeAds,
@@ -90,8 +102,8 @@ abstract final class IapCatalog {
         sku: removeAdsBundle,
         title: isUsd ? 'Remove Ads Bundle' : 'Paket Hapus Iklan',
         description: isUsd
-            ? 'Remove forced ads + 1,000 coins + 1 theme.'
-            : 'Hapus iklan paksa + 1.000 koin + 1 tema.',
+            ? 'Remove forced ads + 1,000 coins + Sunset Theme (or Neon if Sunset owned).'
+            : 'Hapus iklan paksa + 1.000 koin + Tema Sunset (atau Neon jika Sunset sudah dimiliki).',
         formattedPrice: isUsd ? r'$4.99' : 'Rp 59.000',
         isConsumable: false,
       ),
@@ -161,32 +173,38 @@ abstract final class IapCatalog {
 }
 
 /// Server-side receipt verifier callback (e.g. Cloud Function calling Google
-/// Play Developer API).
-typedef ReceiptVerifier = Future<bool> Function({
+/// Play Developer API) returning [IapVerificationResult].
+typedef PlayBillingReceiptVerifier = Future<IapVerificationResult> Function({
   required String sku,
   required String? purchaseToken,
   required String serverVerificationData,
   required bool isConsumable,
 });
 
+/// Backward-compatible alias for [PlayBillingReceiptVerifier].
+typedef ReceiptVerifier = PlayBillingReceiptVerifier;
+
 /// Production Google Play Billing adapter implementing [IapPort] (`in_app_purchase ^3.3.1`).
 ///
 /// **Compliance (Phase 5.5 / `RT-02`):**
 /// - Always passes `autoConsume: false` to `buyConsumable`.
 /// - NEVER calls `completePurchase` or Android `consumePurchase` unless
-///   [receiptVerifier] is configured and returns `true`.
-/// - Fails closed with [IapPurchaseStatus.error] when verification is missing,
-///   throws, or returns `false` so Google Play auto-refunds unacknowledged items.
+///   [receiptVerifier] is configured and returns `verified == true`.
+/// - Rejects consumable replays where `alreadyClaimed == true`.
+/// - Tracks all in-flight verification futures so `restorePurchases()` never
+///   drops slow server round-trips, and broadcasts finalized results on
+///   [purchaseResultsStream] so late-arriving purchases/restores are never lost.
 final class PlayBillingIapService implements IapPort {
   static const String unverifiedLogMessage =
       'Receipt validation server unavailable — purchase failed closed without consuming';
 
   final InAppPurchase? _injectedIap;
-  final ReceiptVerifier? receiptVerifier;
+  final PlayBillingReceiptVerifier? receiptVerifier;
   final Future<void> Function(PurchaseDetails purchase)? _androidConsumer;
   final bool? _isAndroidPlatformOverride;
   final void Function(String message)? logger;
   final Duration purchaseTimeout;
+  final Duration restoreStreamGracePeriod;
 
   InAppPurchase? _iap;
   StreamSubscription<List<PurchaseDetails>>? _subscription;
@@ -196,6 +214,9 @@ final class PlayBillingIapService implements IapPort {
   final Map<String, ProductDetails> _productCache = {};
   final Set<String> _entitledSkus = {};
   final Map<String, Completer<IapPurchaseResult>> _pendingPurchases = {};
+  final Set<Future<void>> _inFlightVerifications = {};
+  final StreamController<IapPurchaseResult> _purchaseResultsController =
+      StreamController<IapPurchaseResult>.broadcast();
   List<IapPurchaseResult>? _activeRestoreBuffer;
 
   PlayBillingIapService({
@@ -205,6 +226,7 @@ final class PlayBillingIapService implements IapPort {
     this._isAndroidPlatformOverride,
     this.logger,
     this.purchaseTimeout = const Duration(seconds: 60),
+    this.restoreStreamGracePeriod = const Duration(milliseconds: 250),
     Set<String> initialEntitlements = const {},
   }) : _injectedIap = inAppPurchase {
     _entitledSkus.addAll(initialEntitlements);
@@ -212,6 +234,10 @@ final class PlayBillingIapService implements IapPort {
 
   bool get isAvailable => _available;
   bool get isInitialized => _initialized;
+
+  @override
+  Stream<IapPurchaseResult> get purchaseResultsStream =>
+      _purchaseResultsController.stream;
 
   bool get _isAndroidPlatform =>
       _isAndroidPlatformOverride ??
@@ -358,8 +384,30 @@ final class PlayBillingIapService implements IapPort {
     _activeRestoreBuffer = buffer;
     try {
       await _iap!.restorePurchases();
-      // Give the broadcast purchaseStream a brief window to deliver restored items.
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      // Give the Billing purchaseStream time to emit restored purchases before
+      // awaiting all in-flight verification futures to completion.
+      await Future<void>.delayed(restoreStreamGracePeriod);
+
+      final deadline = DateTime.now().add(purchaseTimeout);
+      while (_inFlightVerifications.isNotEmpty) {
+        final remaining = deadline.difference(DateTime.now());
+        if (remaining <= Duration.zero) {
+          logger?.call(
+            'IAP restorePurchases timed out waiting for in-flight verifications',
+          );
+          break;
+        }
+        final pendingBatch = List<Future<void>>.from(_inFlightVerifications);
+        try {
+          await Future.wait(pendingBatch).timeout(remaining);
+        } on TimeoutException {
+          logger?.call(
+            'IAP restorePurchases timed out waiting for in-flight verifications',
+          );
+          break;
+        }
+      }
+
       return List<IapPurchaseResult>.unmodifiable(buffer);
     } catch (error) {
       logger?.call('IAP restorePurchases failed: $error');
@@ -373,45 +421,63 @@ final class PlayBillingIapService implements IapPort {
   bool isEntitled(String sku) =>
       IapCatalog.satisfiesEntitlement(_entitledSkus, sku);
 
-  Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
+  void _handlePurchaseUpdates(List<PurchaseDetails> purchases) {
     for (final details in purchases) {
-      final sku = details.productID;
-      final isConsumable = IapCatalog.isConsumable(sku);
-      IapPurchaseResult result;
+      late final Future<void> task;
+      task = _processPurchaseDetail(details).whenComplete(() {
+        _inFlightVerifications.remove(task);
+      });
+      _inFlightVerifications.add(task);
+    }
+  }
 
-      switch (details.status) {
-        case PurchaseStatus.pending:
-          result = IapPurchaseResult(
-            sku: sku,
-            status: IapPurchaseStatus.pending,
-            purchaseToken: details.purchaseID,
-          );
-        case PurchaseStatus.canceled:
-          result = IapPurchaseResult(
-            sku: sku,
-            status: IapPurchaseStatus.canceled,
-          );
-        case PurchaseStatus.error:
-          result = IapPurchaseResult(
-            sku: sku,
-            status: IapPurchaseStatus.error,
-            errorMessage: details.error?.message ?? 'Store purchase failed.',
-          );
-        case PurchaseStatus.purchased:
-        case PurchaseStatus.restored:
-          result = await _verifyAndComplete(
-            details: details,
-            isConsumable: isConsumable,
-          );
-      }
+  Future<void> _processPurchaseDetail(PurchaseDetails details) async {
+    final sku = details.productID;
+    final isConsumable = IapCatalog.isConsumable(sku);
+    final IapPurchaseResult result;
 
-      if (details.status == PurchaseStatus.restored) {
-        _activeRestoreBuffer?.add(result);
-      }
-      final completer = _pendingPurchases.remove(sku);
-      if (completer != null && !completer.isCompleted) {
-        completer.complete(result);
-      }
+    switch (details.status) {
+      case PurchaseStatus.pending:
+        result = IapPurchaseResult(
+          sku: sku,
+          status: IapPurchaseStatus.pending,
+          purchaseToken: details.purchaseID,
+        );
+      case PurchaseStatus.canceled:
+        result = IapPurchaseResult(
+          sku: sku,
+          status: IapPurchaseStatus.canceled,
+        );
+      case PurchaseStatus.error:
+        result = IapPurchaseResult(
+          sku: sku,
+          status: IapPurchaseStatus.error,
+          errorMessage: details.error?.message ?? 'Store purchase failed.',
+        );
+      case PurchaseStatus.purchased:
+      case PurchaseStatus.restored:
+        result = await _verifyAndComplete(
+          details: details,
+          isConsumable: isConsumable,
+        );
+    }
+
+    final belongsToRestore =
+        details.status == PurchaseStatus.restored ||
+        (_activeRestoreBuffer != null &&
+            !_pendingPurchases.containsKey(sku) &&
+            details.status == PurchaseStatus.purchased);
+    if (belongsToRestore) {
+      _activeRestoreBuffer?.add(result);
+    }
+
+    final completer = _pendingPurchases.remove(sku);
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(result);
+    }
+
+    if (!_purchaseResultsController.isClosed) {
+      _purchaseResultsController.add(result);
     }
   }
 
@@ -435,9 +501,9 @@ final class PlayBillingIapService implements IapPort {
       );
     }
 
-    var verified = false;
+    IapVerificationResult verification;
     try {
-      verified = await receiptVerifier!(
+      verification = await receiptVerifier!(
         sku: sku,
         purchaseToken: token,
         serverVerificationData: details.verificationData.serverVerificationData,
@@ -453,13 +519,17 @@ final class PlayBillingIapService implements IapPort {
       );
     }
 
-    if (!verified) {
+    final rejectConsumableReplay = isConsumable && verification.alreadyClaimed;
+    if (!verification.verified || rejectConsumableReplay) {
       logger?.call('Receipt verification rejected for $sku');
       return IapPurchaseResult(
         sku: sku,
         status: IapPurchaseStatus.error,
         purchaseToken: token,
-        errorMessage: 'Receipt verification rejected.',
+        errorMessage: rejectConsumableReplay
+            ? 'Consumable receipt already claimed.'
+            : 'Receipt verification rejected.',
+        alreadyClaimed: verification.alreadyClaimed,
       );
     }
 
@@ -499,12 +569,16 @@ final class PlayBillingIapService implements IapPort {
       sku: sku,
       status: IapPurchaseStatus.purchased,
       purchaseToken: token,
+      alreadyClaimed: verification.alreadyClaimed,
     );
   }
 
   Future<void> dispose() async {
     await _subscription?.cancel();
     _subscription = null;
+    if (!_purchaseResultsController.isClosed) {
+      await _purchaseResultsController.close();
+    }
   }
 }
 
@@ -512,6 +586,8 @@ final class PlayBillingIapService implements IapPort {
 /// programmable purchase/pending/cancel/error/restore flows.
 final class FakeIapService implements IapPort {
   final List<IapProductInfo> _catalog;
+  final bool _hasCustomProducts;
+  final Stream<IapPurchaseResult> _purchaseResultsStream;
   final Set<String> _entitledSkus = {};
   final Set<String> _restorableSkus = {};
   final Map<String, IapPurchaseStatus> _perSkuOutcome = {};
@@ -526,16 +602,33 @@ final class FakeIapService implements IapPort {
 
   FakeIapService({
     String currency = 'IDR',
+    String? localeCode,
     List<IapProductInfo>? customProducts,
     Set<String> initialEntitlements = const {},
     Set<String> restorableSkus = const {},
     this.available = true,
     this.defaultOutcome = IapPurchaseStatus.purchased,
-  }) : _catalog =
-           customProducts ??
-           IapCatalog.localizedMockCatalog(currency: currency) {
+    Stream<IapPurchaseResult>? purchaseResultsStream,
+  }) : _catalog = List<IapProductInfo>.from(
+         customProducts ??
+             IapCatalog.localizedMockCatalog(localeCode ?? currency),
+       ),
+       _hasCustomProducts = customProducts != null,
+       _purchaseResultsStream =
+           purchaseResultsStream ?? const Stream<IapPurchaseResult>.empty() {
     _entitledSkus.addAll(initialEntitlements);
     _restorableSkus.addAll(restorableSkus);
+  }
+
+  @override
+  Stream<IapPurchaseResult> get purchaseResultsStream => _purchaseResultsStream;
+
+  /// Updates the mock catalog currency & copy when switching locales in Web Preview.
+  void setLocale(String localeCode) {
+    if (_hasCustomProducts) return;
+    _catalog
+      ..clear()
+      ..addAll(IapCatalog.localizedMockCatalog(localeCode));
   }
 
   void setNextOutcomeForSku(String sku, IapPurchaseStatus status) {
@@ -659,6 +752,7 @@ final class FakeIapService implements IapPort {
           sku: sku,
           status: IapPurchaseStatus.purchased,
           purchaseToken: 'fake_restore_${sku}_$_tokenSeq',
+          alreadyClaimed: true,
         ),
       );
     }
