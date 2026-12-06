@@ -1,6 +1,7 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { compareLeagueEntries } from './finalizeSeason';
+import { enforcePacerTopCaps } from './pacerEngine';
 import {
   BitMask64,
   computeDailySeed,
@@ -12,9 +13,11 @@ import { FirestoreLeaderboardStore, LeaderboardStore } from './store';
 import {
   CohortDoc,
   DailyEntryDoc,
+  FUNCTIONS_REGION,
   GameMode,
   LIMITS,
   LeagueEntryDoc,
+  LeagueTier,
   PlayerPrivateDoc,
   PlayerPublicDoc,
   ReplayPayload,
@@ -43,22 +46,29 @@ export interface SubmitRunRequest {
 
 export interface SubmitRunResponse {
   readonly accepted: boolean;
+  readonly status: 'accepted' | 'rejected_cheat';
   readonly updatedBest: boolean;
   readonly mode: 'classic' | 'daily_scored';
   readonly entryId: string;
   readonly seasonId?: string;
   readonly cohortId?: string;
+  readonly tier?: LeagueTier;
   readonly date?: string;
+  readonly score: number;
   readonly bestScore: number;
   readonly rank: number | null;
+  readonly percentile: number | null;
+  readonly totalEntries: number;
+  readonly submittedAt: number;
   readonly replayHash: string;
   readonly replayStatus: ReplayStatus;
   readonly flagged: boolean;
+  readonly reason?: string;
   readonly validationReason?: string;
 }
 
 export interface SubmitRunOptions {
-  /** Force immediate replay validation even outside top 10 (useful for suspicious runs/testing). */
+  /** Kept for API compatibility; replays are now ALWAYS deterministically validated (`RT-08`). */
   alwaysValidateReplay?: boolean;
 }
 
@@ -237,33 +247,6 @@ async function resolveActiveSeason(
   return created;
 }
 
-async function resolveOrCreateCohort(
-  store: LeaderboardStore,
-  seasonId: string,
-  tier: PlayerPublicDoc['tier'],
-  nowMs: number,
-): Promise<CohortDoc> {
-  const open = await store.findOpenCohort(seasonId, tier, LIMITS.cohortCapacity);
-  if (open) {
-    const updated: CohortDoc = { ...open, memberCount: open.memberCount + 1 };
-    await store.setCohort(updated);
-    return updated;
-  }
-
-  const allCohorts = await store.listCohortsBySeason(seasonId);
-  const tierCount = allCohorts.filter((c) => c.tier === tier).length;
-  const cohortId = `${seasonId}_${tier}_${tierCount + 1}`;
-  const created: CohortDoc = {
-    cohortId,
-    seasonId,
-    tier,
-    memberCount: 1,
-    createdAt: nowMs,
-  };
-  await store.setCohort(created);
-  return created;
-}
-
 function isValidDailySubmissionWindow(requestedDate: string, nowMs: number): boolean {
   const todayUtc7 = getUtcPlus7DateString(nowMs);
   if (requestedDate === todayUtc7) return true;
@@ -279,17 +262,21 @@ function isValidDailySubmissionWindow(requestedDate: string, nowMs: number): boo
 }
 
 /**
- * Pure, testable implementation of `submitRun`.
- * Enforces auth, ban check, mode gate, theoretical max score bound, 1/30s & 60/day rate limits,
- * UTC+7 active season / daily window, idempotent best-score transaction, private replay storage,
- * and top-10 replay validation.
+ * Pure, testable implementation of `submitRun` (`RT-01`, `RT-06`, `RT-08`).
+ * Enforces:
+ * - Auth, ban check, mode gate, theoretical max score bound, 1/30s & 60/day rate limits.
+ * - Unconditional deterministic replay validation for ALL ranks (including `#11+`).
+ * - Rejection with `status: 'rejected_cheat'` BEFORE mutating any existing valid entry,
+ *   preserving prior legitimate personal bests.
+ * - Real Firestore transaction (strict reads-before-writes) with atomic daily `entryCount`
+ *   and cohort `memberCount` increments.
  */
 export async function handleSubmitRun(
   store: LeaderboardStore,
   authUid: string | null | undefined,
   rawData: unknown,
   nowMs: number = Date.now(),
-  options?: SubmitRunOptions,
+  _options?: SubmitRunOptions,
 ): Promise<SubmitRunResponse> {
   if (!authUid) {
     throw new HttpsError('unauthenticated', 'Authentication required.');
@@ -332,9 +319,44 @@ export async function handleSubmitRun(
     }
 
     const entryId = `daily_${date}_${authUid}`;
+
+    // Always validate replay deterministically BEFORE touching any persisted entry (`RT-08`).
+    const check = validateReplay(replayPayload);
+    if (!check.valid) {
+      const existing = await store.getDailyEntry(date, authUid);
+      const preservedScore =
+        existing && !existing.flagged && existing.replayStatus !== 'rejected' ? existing.score : 0;
+      await store.setPlayerPrivate({
+        ...priv,
+        lastSubmitAt: nowMs,
+        dailySubmitDate: todayUtc7,
+        dailySubmitCount: nextDailyCount,
+      });
+      return {
+        accepted: false,
+        status: 'rejected_cheat',
+        updatedBest: false,
+        mode: 'daily_scored',
+        entryId,
+        date,
+        score: req.score,
+        bestScore: preservedScore,
+        rank: null,
+        percentile: null,
+        totalEntries: 0,
+        submittedAt: nowMs,
+        replayHash,
+        replayStatus: 'rejected',
+        flagged: true,
+        reason: 'rejected_cheat',
+        validationReason: check.reason,
+      };
+    }
+
     await ensurePlayerPublic(store, authUid, req.score, nowMs);
 
     const txOutcome = await store.runTransaction(async (txStore) => {
+      // Reads first
       const existing = await txStore.getDailyEntry(date, authUid);
       if (existing) {
         if (existing.replayHash === replayHash) {
@@ -346,6 +368,7 @@ export async function handleSubmitRun(
         );
       }
 
+      // Writes after all reads
       const entry: DailyEntryDoc = {
         date,
         uid: authUid,
@@ -354,12 +377,13 @@ export async function handleSubmitRun(
         rescues: req.rescues,
         submittedAt: nowMs,
         replayHash,
-        replayStatus: 'pending',
-        replayValidated: false,
+        replayStatus: 'verified',
+        replayValidated: true,
         isBot: false,
         flagged: false,
       };
       await txStore.setDailyEntry(entry);
+      await txStore.incrementDailyEntryCount(date, 1, nowMs);
       await txStore.savePrivateReplay({
         ...replayPayload,
         entryId,
@@ -375,80 +399,105 @@ export async function handleSubmitRun(
       return { existing: entry, isDuplicate: false };
     });
 
-    const allDaily = (await store.listDailyEntries(date)).filter(
-      (e) => !e.flagged && e.replayStatus !== 'rejected',
-    );
-    allDaily.sort(compareLeagueEntries);
-    const rankIdx = allDaily.findIndex((e) => e.uid === authUid);
+    const [topDailyRaw, dailyEntryCount] = await Promise.all([
+      store.listDailyEntries(date, LIMITS.dailyLeaderboardLimit),
+      store.getDailyEntryCount(date),
+    ]);
+    const topDaily = topDailyRaw.filter((e) => !e.flagged && e.replayStatus !== 'rejected');
+    topDaily.sort(compareLeagueEntries);
+    const rankIdx = topDaily.findIndex((e) => e.uid === authUid);
     const rank = rankIdx >= 0 ? rankIdx + 1 : null;
+    const totalEntries = Math.max(topDaily.length, dailyEntryCount);
+    const percentile =
+      rank !== null && totalEntries > 0 ? Math.max(1, Math.ceil((rank / totalEntries) * 100)) : null;
 
     if (txOutcome.isDuplicate) {
       return {
         accepted: true,
+        status: 'accepted',
         updatedBest: false,
         mode: 'daily_scored',
         entryId,
         date,
+        score: req.score,
         bestScore: txOutcome.existing.score,
         rank,
+        percentile,
+        totalEntries,
+        submittedAt: txOutcome.existing.submittedAt,
         replayHash: txOutcome.existing.replayHash,
         replayStatus: txOutcome.existing.replayStatus,
         flagged: Boolean(txOutcome.existing.flagged),
       };
     }
 
-    const shouldAudit =
-      options?.alwaysValidateReplay === true ||
-      (rank !== null && rank <= LIMITS.topNReplayValidation);
-
-    let replayStatus: ReplayStatus = 'pending';
-    let flagged = false;
-    let validationReason: string | undefined;
-
-    if (shouldAudit) {
-      const check = validateReplay(replayPayload);
-      if (check.valid) {
-        replayStatus = 'verified';
-        await store.setDailyEntry({
-          ...txOutcome.existing,
-          replayStatus: 'verified',
-          replayValidated: true,
-          flagged: false,
-        });
-      } else {
-        replayStatus = 'rejected';
-        flagged = true;
-        validationReason = check.reason;
-        await store.setDailyEntry({
-          ...txOutcome.existing,
-          replayStatus: 'rejected',
-          replayValidated: false,
-          flagged: true,
-        });
-      }
-    }
-
     return {
-      accepted: !flagged,
-      updatedBest: !flagged,
+      accepted: true,
+      status: 'accepted',
+      updatedBest: true,
       mode: 'daily_scored',
       entryId,
       date,
+      score: req.score,
       bestScore: txOutcome.existing.score,
-      rank: flagged ? null : rank,
+      rank,
+      percentile,
+      totalEntries,
+      submittedAt: nowMs,
       replayHash,
-      replayStatus,
-      flagged,
-      validationReason,
+      replayStatus: 'verified',
+      flagged: false,
     };
   }
 
   // Classic Weekly League submission
   const season = await resolveActiveSeason(store, req.seasonId, nowMs);
-  const playerPub = await ensurePlayerPublic(store, authUid, req.score, nowMs);
   const entryId = `${season.seasonId}_${authUid}`;
 
+  // Always validate replay deterministically BEFORE mutating or overwriting entries/{seasonId}_{uid} (`RT-08`).
+  const check = validateReplay(replayPayload);
+  if (!check.valid) {
+    const [existing, playerPub] = await Promise.all([
+      store.getLeagueEntry(entryId),
+      store.getPlayerPublic(authUid),
+    ]);
+    const preservedValid =
+      existing && !existing.flagged && existing.replayStatus !== 'rejected' ? existing : null;
+
+    await store.setPlayerPrivate({
+      ...priv,
+      lastSubmitAt: nowMs,
+      dailySubmitDate: todayUtc7,
+      dailySubmitCount: nextDailyCount,
+    });
+
+    return {
+      accepted: false,
+      status: 'rejected_cheat',
+      updatedBest: false,
+      mode: 'classic',
+      entryId,
+      seasonId: season.seasonId,
+      cohortId: preservedValid?.cohortId,
+      tier: playerPub?.tier,
+      score: req.score,
+      bestScore: preservedValid ? preservedValid.score : 0,
+      rank: null,
+      percentile: null,
+      totalEntries: 0,
+      submittedAt: nowMs,
+      replayHash,
+      replayStatus: 'rejected',
+      flagged: true,
+      reason: 'rejected_cheat',
+      validationReason: check.reason,
+    };
+  }
+
+  const playerPub = await ensurePlayerPublic(store, authUid, req.score, nowMs);
+
   const txResult = await store.runTransaction(async (txStore) => {
+    // Strictly execute ALL reads before ANY writes (`RT-06`).
     const existing = await txStore.getLeagueEntry(entryId);
 
     // Idempotent best-score rule: NEVER lower an existing valid best score.
@@ -467,13 +516,42 @@ export async function handleSubmitRun(
       return {
         updatedBest: false,
         entry: existing,
-        previousValidEntry: existing,
       };
     }
 
-    const cohortId =
-      existing?.cohortId ??
-      (await resolveOrCreateCohort(txStore, season.seasonId, playerPub.tier, nowMs)).cohortId;
+    let cohortId = existing?.cohortId;
+    let openCohortToIncrement: CohortDoc | null = null;
+    let newCohortToCreate: CohortDoc | null = null;
+
+    if (!cohortId) {
+      const open = await txStore.findOpenCohort(
+        season.seasonId,
+        playerPub.tier,
+        LIMITS.cohortCapacity,
+      );
+      if (open) {
+        cohortId = open.cohortId;
+        openCohortToIncrement = open;
+      } else {
+        const allCohorts = await txStore.listCohortsBySeason(season.seasonId);
+        const tierCount = allCohorts.filter((c) => c.tier === playerPub.tier).length;
+        cohortId = `${season.seasonId}_${playerPub.tier}_${tierCount + 1}`;
+        newCohortToCreate = {
+          cohortId,
+          seasonId: season.seasonId,
+          tier: playerPub.tier,
+          memberCount: 1,
+          createdAt: nowMs,
+        };
+      }
+    }
+
+    // All reads complete — execute writes now.
+    if (openCohortToIncrement) {
+      await txStore.incrementCohortMemberCount(openCohortToIncrement.cohortId, 1);
+    } else if (newCohortToCreate) {
+      await txStore.setCohort(newCohortToCreate);
+    }
 
     const newEntry: LeagueEntryDoc = {
       entryId,
@@ -487,8 +565,8 @@ export async function handleSubmitRun(
       durationMs: req.durationMs,
       submittedAt: nowMs,
       replayHash,
-      replayStatus: 'pending',
-      replayValidated: false,
+      replayStatus: 'verified',
+      replayValidated: true,
       isBot: false,
       flagged: false,
     };
@@ -510,10 +588,6 @@ export async function handleSubmitRun(
     return {
       updatedBest: true,
       entry: newEntry,
-      previousValidEntry:
-        existing && !existing.flagged && existing.replayStatus !== 'rejected'
-          ? existing
-          : null,
     };
   });
 
@@ -521,77 +595,41 @@ export async function handleSubmitRun(
     await store.listLeagueEntriesByCohort(season.seasonId, txResult.entry.cohortId)
   ).filter((e) => !e.flagged && e.replayStatus !== 'rejected');
   cohortEntries.sort(compareLeagueEntries);
-  const rankIdx = cohortEntries.findIndex((e) => e.uid === authUid);
+  const cappedEntries = enforcePacerTopCaps(cohortEntries);
+  const rankIdx = cappedEntries.findIndex((e) => e.uid === authUid);
   const rank = rankIdx >= 0 ? rankIdx + 1 : null;
-
-  if (!txResult.updatedBest) {
-    return {
-      accepted: true,
-      updatedBest: false,
-      mode: 'classic',
-      entryId,
-      seasonId: season.seasonId,
-      cohortId: txResult.entry.cohortId,
-      bestScore: txResult.entry.score,
-      rank,
-      replayHash: txResult.entry.replayHash,
-      replayStatus: txResult.entry.replayStatus,
-      flagged: txResult.entry.flagged,
-    };
-  }
-
-  // Async/post-write replay audit for top-10 entries or anomalous scoring speed.
-  const suspiciousSpeed =
-    req.durationMs > 0 && req.score / (req.durationMs / 1000) > 500;
-  const shouldAudit =
-    options?.alwaysValidateReplay === true ||
-    suspiciousSpeed ||
-    (rank !== null && rank <= LIMITS.topNReplayValidation);
-
-  let replayStatus: ReplayStatus = 'pending';
-  let flagged = false;
-  let validationReason: string | undefined;
-
-  if (shouldAudit) {
-    const check = validateReplay(replayPayload);
-    if (check.valid) {
-      replayStatus = 'verified';
-      await store.setLeagueEntry({
-        ...txResult.entry,
-        replayStatus: 'verified',
-        replayValidated: true,
-        flagged: false,
-      });
-    } else {
-      replayStatus = 'rejected';
-      flagged = true;
-      validationReason = check.reason;
-      await store.setLeagueEntry({
-        ...txResult.entry,
-        replayStatus: 'rejected',
-        replayValidated: false,
-        flagged: true,
-      });
-    }
-  }
+  const totalEntries = cappedEntries.length;
+  const percentile =
+    rank !== null && totalEntries > 0 ? Math.max(1, Math.ceil((rank / totalEntries) * 100)) : null;
 
   return {
-    accepted: !flagged,
-    updatedBest: !flagged,
+    accepted: true,
+    status: 'accepted',
+    updatedBest: txResult.updatedBest,
     mode: 'classic',
     entryId,
     seasonId: season.seasonId,
     cohortId: txResult.entry.cohortId,
+    tier: playerPub.tier,
+    score: req.score,
     bestScore: txResult.entry.score,
-    rank: flagged ? null : rank,
-    replayHash,
-    replayStatus,
-    flagged,
-    validationReason,
+    rank,
+    percentile,
+    totalEntries,
+    submittedAt: txResult.entry.submittedAt,
+    replayHash: txResult.entry.replayHash,
+    replayStatus: txResult.entry.replayStatus,
+    flagged: txResult.entry.flagged,
   };
 }
 
-export const submitRun = onCall({ enforceAppCheck: true }, async (request) => {
-  const store = new FirestoreLeaderboardStore(getFirestore());
-  return handleSubmitRun(store, request.auth?.uid, request.data);
-});
+export const submitRun = onCall(
+  {
+    region: FUNCTIONS_REGION,
+    enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
+  },
+  async (request) => {
+    const store = new FirestoreLeaderboardStore(getFirestore());
+    return handleSubmitRun(store, request.auth?.uid, request.data);
+  },
+);

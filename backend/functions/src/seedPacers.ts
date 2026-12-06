@@ -8,6 +8,7 @@ import {
 import { FirestoreLeaderboardStore, LeaderboardStore } from './store';
 import {
   CohortDoc,
+  FUNCTIONS_REGION,
   PacerLifecyclePhase,
   getSeasonBoundsUtcMs,
   getUtcPlus7SeasonId,
@@ -162,6 +163,7 @@ export async function handleSeedPacersForSeason(
  */
 export const seedPacers = onSchedule(
   {
+    region: FUNCTIONS_REGION,
     schedule: '5 0 * * *',
     timeZone: 'Asia/Jakarta',
   },

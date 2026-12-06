@@ -19,21 +19,26 @@ class ResultScreen extends StatelessWidget {
     final isRescuePhase = engine.phase == RunPhase.rescueOffer;
 
     return Positioned.fill(
-      child: Material(
-        key: const Key('result_screen'),
-        color: Colors.black.withValues(alpha: 0.78),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Card(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: isRescuePhase
-                        ? _buildRescueOffer(context, l10n)
-                        : _buildFinalResult(context, l10n),
+      child: BlockSemantics(
+        child: FocusScope(
+          autofocus: true,
+          child: Material(
+            key: const Key('result_screen'),
+            color: Colors.black.withValues(alpha: 0.78),
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Card(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: isRescuePhase
+                            ? _buildRescueOffer(context, l10n)
+                            : _buildFinalResult(context, l10n),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -54,13 +59,22 @@ class ResultScreen extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(Icons.health_and_safety_rounded, size: 48, color: scheme.primary),
+        ExcludeSemantics(
+          child: Icon(
+            Icons.health_and_safety_rounded,
+            size: 48,
+            color: scheme.primary,
+          ),
+        ),
         const SizedBox(height: 12),
-        Text(
-          l10n.rescueTitle,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w800),
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.rescueTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
         ),
         const SizedBox(height: 8),
         Text(
@@ -69,12 +83,21 @@ class ResultScreen extends StatelessWidget {
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),
-        Center(
-          child: KuboStatPill(
-            icon: Icons.monetization_on_rounded,
-            label: l10n.coinsWithLabel(controller.save.player.coins),
-            color: controller.palette.comboGold,
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            KuboStatPill(
+              icon: Icons.monetization_on_rounded,
+              label: l10n.coinsWithLabel(controller.save.player.coins),
+              color: controller.palette.comboGold,
+            ),
+            KuboStatPill(
+              icon: Icons.timer_outlined,
+              label: l10n.gameRescueCountdown(10),
+            ),
+          ],
         ),
         const SizedBox(height: 20),
         if (controller.shouldShowRewardedAdButtons) ...[
@@ -122,6 +145,7 @@ class ResultScreen extends StatelessWidget {
   Widget _buildFinalResult(BuildContext context, AppLocalizations l10n) {
     final engine = controller.runEngine;
     final scheme = Theme.of(context).colorScheme;
+    final localeCode = Localizations.localeOf(context).languageCode;
     final canDoubleCoins =
         controller.runCoinsJustEarned > 0 &&
         !controller.doubleCoinsClaimedThisRun &&
@@ -132,38 +156,53 @@ class ResultScreen extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.gameOverTitle,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w800),
+        Semantics(
+          header: true,
+          child: Text(
+            l10n.gameOverTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
         ),
         if (controller.isNewBestThisRun) ...[
           const SizedBox(height: 8),
           Center(
             child: Chip(
               key: const Key('result_new_best_badge'),
-              avatar: Icon(
-                Icons.star_rounded,
-                color: controller.palette.comboGold,
+              avatar: ExcludeSemantics(
+                child: Icon(
+                  Icons.star_rounded,
+                  color: controller.palette.comboGold,
+                ),
               ),
               label: Text(l10n.newBestBadge),
             ),
           ),
         ],
         const SizedBox(height: 12),
-        Text(
-          l10n.finalScoreLabel,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        Text(
-          formatScore(engine.score),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w900,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        Semantics(
+          label:
+              '${l10n.finalScoreLabel}: ${formatScore(engine.score, locale: localeCode)}',
+          child: ExcludeSemantics(
+            child: Column(
+              children: [
+                Text(
+                  l10n.finalScoreLabel,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                Text(
+                  formatScore(engine.score, locale: localeCode),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),

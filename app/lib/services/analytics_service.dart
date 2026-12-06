@@ -110,6 +110,7 @@ abstract base class BufferedAnalyticsService implements AnalyticsPort {
   String _locale;
   bool _isOnline;
   bool _consentGranted;
+  bool _isChildAccount;
   int _droppedEventCount = 0;
 
   final ListQueue<AnalyticsEventRecord> _buffer =
@@ -122,12 +123,15 @@ abstract base class BufferedAnalyticsService implements AnalyticsPort {
     this._locale = 'id',
     this._isOnline = true,
     this._consentGranted = false,
+    this._isChildAccount = false,
     this.maxBufferSize = Tuning.analyticsOfflineBufferMax,
   }) : sessionId = sessionId ?? _generateSessionId(),
        platform = platform ?? _detectPlatform();
 
   bool get isOnline => _isOnline;
   bool get consentGranted => _consentGranted;
+  bool get isChildAccount => _isChildAccount;
+  bool get isCollectionAllowed => _consentGranted && !_isChildAccount;
   String get locale => _locale;
   int get droppedEventCount => _droppedEventCount;
   List<AnalyticsEventRecord> get bufferedEvents =>
@@ -147,7 +151,18 @@ abstract base class BufferedAnalyticsService implements AnalyticsPort {
   }
 
   @override
+  void setChildAccount(bool isChild) {
+    _isChildAccount = isChild;
+    if (_isChildAccount) {
+      _buffer.clear();
+    }
+  }
+
+  @override
   void logEvent(String name, [Map<String, Object?> parameters = const {}]) {
+    // Under-13 accounts never record or forward behavioral analytics.
+    if (_isChildAccount) return;
+
     final scrubbed = AnalyticsPiiScrubber.scrub(parameters);
     final enriched = Map<String, Object>.unmodifiable({
       ...scrubbed,
@@ -156,7 +171,7 @@ abstract base class BufferedAnalyticsService implements AnalyticsPort {
       'platform': platform,
       'locale': _locale,
       'is_online': _isOnline,
-      'consent_state': _consentGranted ? 'granted' : 'denied',
+      'consent_state': isCollectionAllowed ? 'granted' : 'denied',
     });
 
     final record = AnalyticsEventRecord(
@@ -165,7 +180,7 @@ abstract base class BufferedAnalyticsService implements AnalyticsPort {
       recordedAtUtc: DateTime.now().toUtc(),
     );
 
-    if (_isOnline && _consentGranted) {
+    if (_isOnline && isCollectionAllowed) {
       if (_buffer.isNotEmpty) {
         _enqueue(record);
         unawaited(flush());
@@ -179,9 +194,9 @@ abstract base class BufferedAnalyticsService implements AnalyticsPort {
 
   @override
   Future<void> flush() async {
-    if (!_isOnline || !_consentGranted || _buffer.isEmpty) return;
+    if (!_isOnline || !isCollectionAllowed || _buffer.isEmpty) return;
 
-    while (_buffer.isNotEmpty && _isOnline && _consentGranted) {
+    while (_buffer.isNotEmpty && _isOnline && isCollectionAllowed) {
       final next = _buffer.removeFirst();
       final sent = await emitRecord(next);
       if (!sent) {
@@ -246,6 +261,7 @@ final class FirebaseAnalyticsService extends BufferedAnalyticsService {
     super.locale,
     super.isOnline,
     super.consentGranted,
+    super.isChildAccount,
     super.maxBufferSize,
     this.onError,
   }) : _injected = analytics;
@@ -266,13 +282,11 @@ final class FirebaseAnalyticsService extends BufferedAnalyticsService {
     }
   }
 
-  @override
-  void setConsentGranted(bool granted) {
-    super.setConsentGranted(granted);
+  void _syncCollectionEnabled() {
     final client = _resolveClient();
     if (client != null) {
       unawaited(
-        client.setAnalyticsCollectionEnabled(granted).catchError((
+        client.setAnalyticsCollectionEnabled(isCollectionAllowed).catchError((
           Object err,
           StackTrace st,
         ) {
@@ -283,7 +297,20 @@ final class FirebaseAnalyticsService extends BufferedAnalyticsService {
   }
 
   @override
+  void setConsentGranted(bool granted) {
+    super.setConsentGranted(granted);
+    _syncCollectionEnabled();
+  }
+
+  @override
+  void setChildAccount(bool isChild) {
+    super.setChildAccount(isChild);
+    _syncCollectionEnabled();
+  }
+
+  @override
   Future<bool> emitRecord(AnalyticsEventRecord record) async {
+    if (!isCollectionAllowed) return false;
     final client = _resolveClient();
     if (client == null) {
       // Offline / Firebase uninitialized: keep safely buffered without crashing.
@@ -321,11 +348,13 @@ final class FakeAnalyticsService extends BufferedAnalyticsService {
     super.locale = 'id',
     super.isOnline = true,
     super.consentGranted = false,
+    super.isChildAccount = false,
     super.maxBufferSize = Tuning.analyticsOfflineBufferMax,
   });
 
   @override
   Future<bool> emitRecord(AnalyticsEventRecord record) async {
+    if (!isCollectionAllowed) return false;
     emittedEvents.add(record);
     return true;
   }

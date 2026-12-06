@@ -28,55 +28,70 @@ void main() {
     expect(find.text('Pacer'), findsOneWidget);
   });
 
-  testWidgets('LeagueScreen renders PacerBadge on every visible bot row', (
-    WidgetTester tester,
-  ) async {
-    final save = SaveData.initial().copyWith(
-      settings: const SettingsSaveData(language: 'en'),
-      flags: const FlagsSaveData(consentGranted: true, ftueComplete: true),
-    );
-    final services = ServiceRegistry.fake(
-      save: InMemorySaveService(initialData: save),
-    );
-    final controller = AppController(services: services);
-    await controller.boot(splashDelay: Duration.zero);
-    controller.navigateTo(AppRoute.league);
-    await controller.loadLeaderboard(LeaderboardTab.league);
-
-    await tester.pumpWidget(
-      KuboSnapApp(controller: controller, splashDuration: Duration.zero),
-    );
-    await tester.pumpAndSettle();
-
-    final entries = controller.cachedLeaguePage?.entries ?? const [];
-    final botEntries = entries.where((e) => e.isBot).toList();
-    expect(botEntries, isNotEmpty);
-
-    // Verify PacerBadge renders bot icon + "Pacer" across the league view.
-    expect(find.byType(PacerBadge), findsWidgets);
-    expect(find.byIcon(Icons.smart_toy_outlined), findsWidgets);
-    expect(find.text('Pacer'), findsWidgets);
-
-    // Every bot row present in the rendered widget tree carries a PacerBadge.
-    for (final bot in botEntries.take(3)) {
-      final rowFinder = find.byKey(Key('league_row_${bot.uid}'));
-      if (rowFinder.evaluate().isNotEmpty) {
-        expect(
-          find.descendant(of: rowFinder, matching: find.byType(PacerBadge)),
-          findsOneWidget,
-        );
-      }
-    }
-
-    controller.dispose();
-  });
-
   testWidgets(
-    'LeagueFailClosedGuard hides leaderboard and renders maintenance notice when forceAuditFailure is true',
+    'LeagueScreen renders PacerBadge on every visible bot row and non-color Promotion/Safe/Demotion badges (H1)',
     (WidgetTester tester) async {
       final save = SaveData.initial().copyWith(
         settings: const SettingsSaveData(language: 'en'),
-        flags: const FlagsSaveData(consentGranted: true, ftueComplete: true),
+        flags: const FlagsSaveData(
+          ageVerified: true,
+          consentGranted: true,
+          ftueComplete: true,
+        ),
+      );
+      final services = ServiceRegistry.fake(
+        save: InMemorySaveService(initialData: save),
+      );
+      final controller = AppController(services: services);
+      await controller.boot(splashDelay: Duration.zero);
+      controller.navigateTo(AppRoute.league);
+      await controller.loadLeaderboard(LeaderboardTab.league);
+
+      await tester.pumpWidget(
+        KuboSnapApp(controller: controller, splashDuration: Duration.zero),
+      );
+      await tester.pumpAndSettle();
+
+      final entries = controller.cachedLeaguePage?.entries ?? const [];
+      final botEntries = entries.where((e) => e.isBot).toList();
+      expect(botEntries, isNotEmpty);
+
+      // Verify PacerBadge renders bot icon + "Pacer" across the league view.
+      expect(find.byType(PacerBadge), findsWidgets);
+      expect(find.byIcon(Icons.smart_toy_outlined), findsWidgets);
+      expect(find.text('Pacer'), findsWidgets);
+
+      // Every bot row present in the rendered widget tree carries a PacerBadge
+      // AND a non-color Promotion/Safe/Demotion icon + text badge (H1).
+      for (final bot in botEntries.take(3)) {
+        final rowFinder = find.byKey(Key('league_row_${bot.uid}'));
+        if (rowFinder.evaluate().isNotEmpty) {
+          expect(
+            find.descendant(of: rowFinder, matching: find.byType(PacerBadge)),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(Key('league_zone_badge_${bot.uid}')),
+            findsOneWidget,
+          );
+        }
+      }
+      expect(find.text('Promote'), findsWidgets);
+
+      controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'LeagueFailClosedGuard hides Weekly AND Daily leaderboards and renders maintenance notice when forceAuditFailure is true (RT-14)',
+    (WidgetTester tester) async {
+      final save = SaveData.initial().copyWith(
+        settings: const SettingsSaveData(language: 'en'),
+        flags: const FlagsSaveData(
+          ageVerified: true,
+          consentGranted: true,
+          ftueComplete: true,
+        ),
       );
       final services = ServiceRegistry.fake(
         save: InMemorySaveService(initialData: save),
@@ -88,6 +103,7 @@ void main() {
       await controller.boot(splashDelay: Duration.zero);
       controller.navigateTo(AppRoute.league);
       await controller.loadLeaderboard(LeaderboardTab.league);
+      await controller.loadLeaderboard(LeaderboardTab.daily);
 
       await tester.pumpWidget(
         KuboSnapApp(controller: controller, splashDuration: Duration.zero),
@@ -119,6 +135,14 @@ void main() {
         expect(find.byKey(Key('league_row_${entry.uid}')), findsNothing);
       }
       expect(find.byKey(const Key('league_pinned_you_row')), findsNothing);
+
+      // Switch to Daily Rank tab -> RT-14 fail-closed guard also active!
+      await tester.tap(find.text('Daily Rank'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('league_fail_closed_notice')),
+        findsOneWidget,
+      );
 
       controller.dispose();
     },

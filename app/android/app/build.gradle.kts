@@ -36,6 +36,26 @@ val resolvedAdmobAppId =
         ?: System.getenv("ADMOB_APP_ID")?.trim()?.takeIf { it.isNotEmpty() }
         ?: "ca-app-pub-3940256099942544~3347511713"
 
+val requireReleaseConfig =
+    (project.findProperty("requireReleaseConfig") as String?)
+        ?.trim()
+        ?.equals("true", ignoreCase = true) == true
+
+val isTestAdmobAppId = resolvedAdmobAppId.startsWith("ca-app-pub-3940256099942544")
+
+if (requireReleaseConfig) {
+    if (!hasReleaseKeystore) {
+        throw org.gradle.api.GradleException(
+            "Release keystore configuration (android/key.properties + valid keystore file) is required when -PrequireReleaseConfig=true is set."
+        )
+    }
+    if (isTestAdmobAppId) {
+        throw org.gradle.api.GradleException(
+            "Production ADMOB_APP_ID is required when -PrequireReleaseConfig=true is set (Google test App ID detected: $resolvedAdmobAppId)."
+        )
+    }
+}
+
 android {
     namespace = "com.kubosnap.app"
     compileSdk = 36
@@ -73,6 +93,12 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig =
                 if (hasReleaseKeystore) {
                     signingConfigs.getByName("release")

@@ -1,69 +1,106 @@
-# Build Report
+# Build Report — KuboSnap (`com.kubosnap.app`)
 
 ## Environment
 - **OS:** Linux Ubuntu 24.04.5 LTS (`6.18.65 #1-NixOS SMP PREEMPT_DYNAMIC x86_64`)
 - **Flutter:** `3.50.0` (channel stable, revision `ab2912035e`)
 - **Dart:** `3.14.0` (DevTools `2.61.0`)
+- **Game Engine:** Flame `1.38.2` (`D-013`)
 - **Java / JDK:** OpenJDK `21.0.13.0.3`
-- **Android SDK:** `/opt/android-sdk` (`platforms/android-34`, `android-35`, `android-36`; `build-tools/33.0.2`, `34.0.0`, `35.0.0`; all Android licenses accepted)
+- **Android SDK:** `/opt/android-sdk` (`compileSdk 36`, `targetSdk 35`, `minSdk 26`; `build-tools/36.0.0`; all Android licenses accepted)
 - **Web Browser:** Google Chrome `158.0.8127.36` (`/usr/bin/google-chrome`)
-- **Node.js:** `v22.23.5`
-- **Emulator / Physical Device:** None attached in environment (web Chrome + Linux desktop available)
-- **Firebase CLI / Auth:** `firebase` binary not preinstalled globally (`npx -y firebase-tools@latest` available per Firebase remote auth guidance); `FIREBASE_TOKEN` is currently unset
+- **Node.js:** `v22.23.5` (`TypeScript` + `Vitest 3.2.7`)
+- **Physical Device:** None attached in container environment (Chrome Web + Linux VM headless/widget/emulator tests executed)
+- **Firebase CLI:** `npx -y firebase-tools@latest` (local Firestore Emulator Suite executed; `FIREBASE_TOKEN` unset so live project deployment is deferred to Gate B)
 
 ## Repo changes
-- Created branch `feat/flutter-flame-mvp` from `main` (`e6d0dd3`).
-- Moved `01-game-design-document.md` through `10-leaderboard-and-competitive.md` from repo root into `docs/` via `git mv`.
-- Preserved `README.md` and `Blockcrush.zip` at the repository root.
-- Created `app/` directory with `.gitkeep` placeholder (zero Dart or game code written prior to Gate 0 and Gate 1 approval).
-- Added `.gitignore` covering Flutter/Dart, Android/keystore secrets, Firebase/Functions artifacts, credentials, and local `.env` files.
-- Created `docs/12-build-report.md` skeleton.
-- **Link check result:** Verified `39` relative markdown links across `11` files (`README.md` and `docs/01..10`) — `0` broken links.
+- **Branch strategy:** Feature branches merged via `--no-ff` into `feat/flutter-flame-mvp` targeting `main`:
+  - `feat/phase1-plan-scaffold` (`7ab7697`) — moved `01`–`10` docs into [`docs/`](.), preserved `README.md` and `Blockcrush.zip` at root, added `.gitignore`, [`11-implementation-plan.md`](11-implementation-plan.md), [`12-build-report.md`](12-build-report.md), recorded `D-013`–`D-015` in [`README.md`](../README.md), scaffolded `app/`.
+  - `feat/phase2-core`, `feat/phase6-backend`, `feat/assets-audio`, `feat/phase9-store` (`baa5a84`) — pure-Dart core engine, Cloud Functions TypeScript backend + Firestore rules/indexes, procedural SFX/brand assets, store readiness + legal drafts.
+  - `feat/phase4-5-services`, `feat/phase3-flame-game`, `feat/phase8-l10n-ci` (`3a0afbe`) — service ports/implementations, Flame scene/pools/themes, 240-key `en`/`id` ARB localization, Android manifest/Gradle, GitHub Actions CI.
+  - `feat/phase3-ui-shell` (`6d43ace`) — Flutter UI shell, FTUE, Accessibility & QuickA11ySheet.
+  - `feat/phase7-10-qa-build-reports` — Wave 4.5 Gate A remediation closing all Critical/High QA (`RT-01`–`RT-10` + `RT-12`–`RT-17`) and Accessibility (`C1`–`C2`, `H1`–`H4`, `M1`–`M4`) findings across backend (`verifyPlayPurchase`, `deleteUserData`, `claimPendingSeasonRewards`, `asia-southeast2`, real `FirestoreTxStore`, bounded daily reads, unconditional replay validation, leetspeak defense), services (`activateFirebaseAppCheck`, `autoConsume: false` server-gated Play Billing, fail-closed UMP consent + NPA persistence, persisted `sessionCount` & `blockedUids`/`offlineQueue`), `298`-key EN/ID localization, Android R8 + CI release guards, `AgeGateScreen`, keyboard/tap gameplay, modal focus/pause isolation, finalized [`13-qa-report.md`](13-qa-report.md), [`14-store-readiness.md`](14-store-readiness.md), and this report.
+- **Link verification:** `Checked 56 relative links across 17 files. Broken: 0`.
+- **Core isolation:** `rg -n "package:flutter" app/lib/core` -> `0` matches.
 
 ## Architecture
-(Pending Phase 1–6)
+- **`app/lib/core/` (Pure Dart — 0 Flutter imports):** 16 deterministic modules (`bitmask64.dart`, `board.dart`, `piece_catalog.dart`, `rng.dart`, `generator.dart`, `scoring.dart`, `run_state.dart`, `replay.dart`, `economy.dart`, `interstitial_policy.dart`, `pacer.dart`, `leaderboard_models.dart`, `save_data.dart`, `service_ports.dart`, `tuning.dart`, plus barrel exports).
+- **`app/lib/game/` (Flame 1.38.2 Engine Scene):** [`kubosnap_game.dart`](../app/lib/game/kubosnap_game.dart), [`particle_pool.dart`](../app/lib/game/particle_pool.dart), [`floating_text_pool.dart`](../app/lib/game/floating_text_pool.dart), [`theme_palette.dart`](../app/lib/game/theme_palette.dart) (`classic`, `sunset`, `neon`, `monochrome` + colorblind glyphs/contrast).
+- **`app/lib/services/` (Platform Adapters):** Firebase Auth/Firestore/Functions (`asia-southeast2`), App Check (`AndroidPlayIntegrityProvider` / `AndroidDebugProvider` / `WebDebugProvider`), AdMob + UMP (`AdMobAdService`, `UmpConsentService`), Play Billing (`PlayBillingIapService` + server `verifyPlayPurchase`), PII-free `BufferedAnalyticsService`, `RemoteConfigService`, atomic `.json`/`.bak` `JsonSaveService`, `AudioService`, `HapticService`.
+- **`app/lib/ui/` (Flutter Responsive Shell):** `AgeGateScreen`, `ConsentScreen`, `SplashScreen`, `FtueOverlay`, `HomeScreen`, `GameScreen`, `PauseOverlay`, `ResultScreen`, `DailyScreen`, `LeagueScreen`, `ShopScreen`, `SettingsScreen`, `PacerBadge`, `QuickA11ySheet`, backed by `AppController` and `298`-key EN/ID ARBs.
+- **`backend/functions/` (Node 22 / TypeScript):** 10 Firebase v2 exports pinned to `asia-southeast2` (`submitRun`, `getLeaderboard`, `finalizeSeason`, `claimPendingSeasonRewards`, `seedPacers`, `setDisplayName`, `optOutLeaderboard`, `reportPlayer`, `verifyPlayPurchase`, `deleteUserData`), `firestore.rules` (authored by `firestore-rules-author`), and `firestore.indexes.json`.
 
 ## Core correctness
-(Pending Phase 2)
+- **Bitboard & Intersection Clearing:** 8×8 grid stored as unsigned-safe `BitMask64` hi/lo pair + 64-entry `Uint8List` color array; full row/column intersections count shared cells once.
+- **Catalog & Generator (`docs/01` §3.3):** 21 piece archetypes with 4-rotation deduplication and data-driven A/B/C tier interpolation (`0 -> 2500 -> 10000`), anti-triple-duplicate rejection, placeability verification (max 20 draws + deterministic smallest-piece fallback), and Classic soft pity (`6/5` after 4 no-clear placements, capped at 3 consecutive triggers).
+- **Scoring & Determinism (`docs/01` §3.5 / §3.6):** Exact formula (`10 * cells * comboMult * streakMult + 300 perfect bonus`, half away from zero, 64-bit safe), `xorshift64*` PRNG, and UTC+7 daily seed `SHA256("blockcrush-v1:" + YYYY-MM-DD)`.
+- **Verified Metrics:**
+  - `flutter test test/core/` + full suite: `1,000`-run determinism equality passes; `10,000`-tray property test has `0%` dead trays & `0%` triple duplicates; all `7` cross-language vectors in [`shared/golden_replays.json`](../shared/golden_replays.json) match in both Dart and TypeScript.
+  - `dart run tools/simulate_balance.dart`: `1,000` simulated Classic runs averaged `65.86` placements with `0%` dead trays across `22,352` trays.
 
 ## Game feel
-(Pending Phase 3)
+- **Input & Accessibility Parity (`C1`, `M2`):** Drag-and-drop applies an exact `48.0dp` vertical lift offset with valid/invalid ghost snapping and clean cancel-on-release-outside (`event.canvasEndPosition`), alongside full tap-to-select/tap-to-place (`TapCallbacks`) and keyboard cursor controls (`Arrow` / `1-3` / `Tab` / `Enter` / `Escape`) playable through FTUE and Classic.
+- **Juice & Pooling (`RT-17`):** Pre-allocated `ParticlePool` hard-capped at `120` particles, `16`-slot `FloatingTextPool` without `saveLayer` alpha allocations, cached terminal game-over `ColorFilter`, `<= 3 Hz` flash cooldown (`>= 334ms`), and 13 original procedural WAV SFX generated via [`tools/generate_audio.py`](../tools/generate_audio.py).
+- **Reduced Motion & Colorblind:** Syncs both user setting and OS `MediaQuery.disableAnimationsOf(context)`; disables screen shake, particles, and slow-mo while retaining score/popup clarity; pairs Okabe-Ito high-contrast hues with 6 geometric block glyphs, `X`/dashed invalid ghost outlines (`H1`), and `>= 3.0:1` grid line contrast (`H3`).
+- **Chrome DevTools Web Release Verification (`390x844`):** Walked Age Gate -> Equal Consent -> FTUE Steps 1–3 -> Home -> Game -> Pause -> League -> Shop -> Settings on `http://localhost:8765/` with `0` console errors and visual screenshot verification across every view.
 
 ## Monetization
-(Pending Phase 4–5)
+- **Policy Enforcement:** `InterstitialPolicy` enforces all 11 gates (`>= 3` FTUE runs ad-free, Daily Challenge ad-free, `180s` cooldown, `2/session`, `6/day`, `90s` post-rewarded cooldown, `24h` post-IAP cooldown, Remote Config kill switch, persisted `sessionCount`, Consent/Remove Ads guards).
+- **Consent & Age Protection (`RT-03`, `RT-05`):** Neutral birth-year `AgeGateScreen` precedes `ConsentScreen`; buttons on `ConsentScreen` have identical visual prominence; under-13 users enforce `MaxAdContentRating.g`, `AgeRestrictedTreatment.child`, `nonPersonalizedAds: true`, zero behavioral analytics, and global leaderboard lockout; UMP failures and restarts fail closed preserving NPA opt-outs.
+- **Honest IAP & Economy:** Play Billing `buyConsumable(..., autoConsume: false)` with fail-closed `verifyPlayPurchase` server verification (`iap_receipts/{tokenHash}`) prior to consumption/completion; Remove Ads removes only forced ads while leaving rewarded Rescue (`Watch Ad` OR `250 Coins`) optional; starter pack & restore flows accurately report real item descriptions and restored counts; monochrome/high-contrast themes are free.
 
 ## Leaderboard
-(Pending Phase 6)
+- **Anti-Cheat & Atomicity (`RT-01`, `RT-04`, `RT-06`, `RT-08`):** Direct Firestore client writes are denied in `firestore.rules` (verified live on Emulator Suite); `submitRun` (`asia-southeast2`, App Check enforced) validates deterministic replays synchronously across all entries without overwriting prior valid personal bests on cheat rejection, using real transactional `FirestoreTxStore` writes and `.limit(100)` bounded daily reads.
+- **Labeled Pacers (`R3`):** Hard-coded [`PacerBadge`](../app/lib/ui/widgets/pacer_badge.dart) displays bot icon + `"Pacer"` label (`LeagueFailClosedGuard` fails closed on mislabeled bots on both Weekly & Daily tabs); Pacers never win prizes (`finalizeSeason` enforces `enforcePacerTopCaps` and grants coins/badges only to real players via idempotent `claimPendingSeasonRewards`), never appear in Friends tab, and respect `max 1 in top 3` / `max 3 in top 10`.
+- **User Rights:** In-app `deleteUserData` erases Firestore profile, weekly/daily entries, private replays, pending rewards, and Firebase Auth UID (retaining only anonymized/scrubbed ban hash if banned) before revoking local consent; leetspeak-normalized display name moderation, opt-out, persistent `blockedUids`, report error handling, and `leaderboard_enabled` kill switch are verified.
 
 ## Builds
-(Pending Phase 8)
+| Target | Command | Output Path | Status & Size |
+|---|---|---|---|
+| **Web Release** | `cd app && flutter build web --release` | `app/build/web/main.dart.js` | **PASS** (`3.6M` `main.dart.js`, `14K` `flutter_bootstrap.js`, Wasm dry run clean) |
+| **Android Debug APK** | `cd app && flutter build apk --debug` | `app/build/app/outputs/flutter-apk/app-debug.apk` | **PASS** (`174M`, Gradle `assembleDebug` `36.5s`, exit `0`) |
+| **Android Release AAB** | `cd app && flutter build appbundle --release` | `app/build/app/outputs/bundle/release/app-release.aab` | **PASS** (`68.8MB` / `66M` `ls -lh`, `bundleRelease` `85.6s`, R8 enabled, `unzip -tq` `0` errors; [`gradle.properties`](../app/android/gradle.properties) tuned `-Xmx3072m`, `workers.max=2`) |
+| **Backend TypeScript** | `cd backend/functions && npm run build` | `backend/functions/lib/` | **PASS** (`tsc` exit `0`) |
 
 ## Test summary
-(Pending Phase 2–7)
+| Check / Suite | Command | Result | Notes |
+|---|---|---|---|
+| **Dart Formatting** | `cd app && dart format --output=none --set-exit-if-changed lib/ test/` | **PASS** (`0` diffs) | `70` files verified |
+| **Static Analysis** | `cd app && flutter analyze` | **PASS** (`0` issues) | Ran in `5.1s` |
+| **Flutter Test + Coverage** | `cd app && flutter test --coverage --reporter compact` | **PASS** (`108/108`) | Coverage: `73.25%` (`6390/8724`); Core `89.24%`; Game `93.26%` |
+| **Backend Unit & Parity** | `cd backend/functions && npm test` | **PASS** (`36/36`) | `5` suites (`iapAndErasure`, `submitRun`, `pacerAndModeration`, `goldenReplays`, `leaderboardAndSeason`) |
+| **Firestore Rules (Live)** | `npx -y firebase-tools@latest emulators:exec --only firestore --project kubosnap-rules-test "npm --prefix backend/functions run test:rules"` | **PASS** (`4/4`) | Auth reads, zero client writes, admin collections locked |
+| **Markdown Link Check** | Python link check across `README.md` + `docs/*.md` | **PASS** (`56` links, `0` broken) | `17` markdown files checked |
+| **A11y Guidelines (EN & ID)** | `accessibility_layout_test.dart` (`meetsGuideline`) | **PASS** | Tap target, labeled target, text contrast across 12 views @ `320x640` `1.5x` |
 
 ## Known issues
-(Pending Phase 7)
+- **Residual Medium/Low items tracked in [`13-qa-report.md`](13-qa-report.md):**
+  - `RT-11` (`dailySalt` string `'blockcrush-v1:'` & root `Blockcrush.zip` preserved intentionally per Phase 0.2 and Phase 2.6 deterministic seed specification; web metadata renamed cleanly to `KuboSnap`).
+  - `RT-18` (legal entity placeholders `[RELEASE_DATE]`, `[DEVELOPER_LEGAL_ENTITY_NAME]`, `[REGISTERED_ADDRESS]`, and unhosted `privacy@`/`support@` inboxes in [`privacy-policy.md`](privacy-policy.md) and [`terms-of-service.md`](terms-of-service.md) pending counsel & domain setup).
+- **Local Release Build Fallback:** Locally, running `flutter build appbundle --release` without `-PrequireReleaseConfig=true` signs with debug keys and default test AdMob manifest placeholder so CI/local compilation can be verified; production CI sets `-PrequireReleaseConfig=true` to fail hard on test AdMob IDs or missing keystore secrets.
 
 ## Blocked items
-- **Firebase live deployment / App Check / Firestore deploy:** `FIREBASE_TOKEN` (and target Firebase project ID) not yet provided in environment; local Firebase Emulator Suite tests remain possible if Java/emulator binaries download cleanly during Phase 6, otherwise live deployment is blocked on credentials.
-- **Android Release Signing Keystore:** Release upload keystore / `key.properties` not provided; unsigned/debug or build-script CI workflow will be handled per Phase 8 rules (never committing secrets).
-- **Live AdMob / Play Console IAP IDs & Service Account:** Test IDs and interface fakes will be used until live Google Play Console / AdMob credentials are configured.
+All code/engineering blockers (Gate A) are cleared. External deployment/store blockers (Gate B) require live operator credentials and hardware:
+1. **Firebase Project & Secrets:** Supply `FIREBASE_TOKEN` / Firebase project ID, upload `google-services.json`, deploy `firestore.rules`, `firestore.indexes.json`, and `backend/functions` (`asia-southeast2`), and enable Play Integrity in Firebase App Check.
+2. **AdMob & UMP Console IDs:** Provision live AdMob App ID, Banner/Interstitial/Rewarded Unit IDs, and GDPR/CCPA UMP form; populate CI secrets `ADMOB_APP_ID`, `ADMOB_BANNER_UNIT_ID`, `ADMOB_INTERSTITIAL_UNIT_ID`, `ADMOB_REWARDED_UNIT_ID`.
+3. **Google Play Console IAP & Signing:** Create the 9 SKUs (`remove_ads`, `remove_ads_bundle`, `coins_500`, `coins_1500`, `coins_4000`, `theme_sunset`, `theme_neon`, `theme_bundle`, `starter_pack`), set `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, generate release upload keystore (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
+4. **Legal Hosting & Trademark Clearance:** Finalize `KuboSnap` trademark clearance, host live Privacy Policy & Terms URLs (`https://kubosnap.app/privacy`, `https://kubosnap.app/terms`), activate monitored `privacy@` / `support@` emails.
+5. **Physical Device Benchmarks & Closed Track QA:** Measure frame times and RSS memory on a physical API 26–30 Android device and run the 20–50 tester closed track before production promotion.
 
 ## Policy and ethics self-audit
 | Rule | Description | Status | Evidence |
 |---|---|---|---|
-| R1 | Original IP; no "Block Blast" / "Block Crush" in code, metadata, or marketing | Pending Gate 0 name decision | Play Store search found 8+ "Block Crush" apps (`com.blockcrush.flutter`, etc.); candidate alternatives proposed at Gate 0 |
-| R2 | No dark patterns | Compliant (design stage) | Enforced in `docs/01`, `docs/02`, `docs/05` |
-| R3 | Labeled bots only ("Pacer" + bot icon, hard-coded) | Pending Phase 3 & 6 | `docs/10` §9; shared widget + UI fail-closed test planned |
-| R4 | No paid rank; server-validated scores | Pending Phase 5 & 6 | `docs/02`, `docs/10` |
-| R5 | Privacy (no PII, consent before personalized ads, opt-out & deletion) | Pending Phase 3–6 | `docs/05` §6, `docs/09` §7 |
-| R6 | Platform compliance (Play Ads, Families, Payments, User Data) | Pending Phase 5 & 9 | `docs/02` §7, `docs/05` §7 |
-| R7 | Accessibility (colorblind + shapes, reduced motion, separate toggles, 48dp, 4.5:1, <=3Hz) | Pending Phase 3 & 7 | `docs/01` §8, `docs/05` §10 |
-| R8 | Verify, don't guess (Context7/official docs) | Ongoing | Toolchain & Play Store collisions verified before Gate 0 |
-| R9 | No fabrication (real outputs only) | Compliant | Exact command outputs recorded |
-| R10 | Untrusted content treated as data | Compliant | No external instructions executed |
-| R11 | No secrets in repo | Compliant | `.gitignore` configured for keys, `.env`, `google-services.json`, service accounts |
-| R12 | Smallest shippable implementation | Pending Phase 1–6 | Plan scoped to MVP (`docs/07` §1) |
-| R13 | No plagiarism; license-compatible packages logged in `docs/09` | Pending Phase 1 & 7 | Package licenses to be verified at Phase 1 |
-| R14 | Ethics Gate (>=4 Ethics, >=4 Policy) | Ongoing | Checked on all proposals |
-| R15 | Stop conditions respected | Compliant | Stopping at Gate 0 for `APPROVE` and conflict/name decisions |
+| **R1** | Original IP; zero "Block Blast" / "Block Crush" in code, metadata, or marketing | **Compliant** | `KuboSnap` (`com.kubosnap.app`); original procedural code/WAV/PNGs; `rg` scan confirmed `0` trademark hits in code/store copy |
+| **R2** | No dark patterns (no fake urgency, scarcity, forced mid-run ads, gacha, loot boxes, P2W, streak hostage) | **Compliant** | Verified across core economy, 11-gate `InterstitialPolicy`, Grace Token streak, equal `ConsentScreen` buttons, honest Shop copy |
+| **R3** | Labeled bots only ("Pacer" + bot icon, hard-coded) | **Compliant** | Hard-coded `PacerBadge`, Weekly + Daily `LeagueFailClosedGuard`, max 1 top-3 / max 3 top-10 caps, `0` rewards, no Friends tab/DM |
+| **R4** | No paid rank; server-validated scores | **Compliant** | Server-only Firestore writes (`rules.test.ts` 4/4 pass), unconditional `ReplayValidator`, `submitRun` preserves valid bests on cheat rejection |
+| **R5** | Privacy (minimal data, no PII analytics, consent before ads, opt-out & deletion, GDPR/CCPA/UU PDP/COPPA) | **Compliant** | Neutral `<13` Age Gate, fail-closed UMP + persisted NPA, PII scrubber, child analytics block, server `deleteUserData` + Auth erasure |
+| **R6** | Platform compliance (Google Play Ads, Families, Payments, User Data) | **Compliant (Code)** | Play Billing `autoConsume: false` + server `verifyPlayPurchase`, `MaxAdContentRating.g`, `AgeRestrictedTreatment.child`, Play Data Safety table |
+| **R7** | Accessibility (colorblind + shapes, reduced motion, separate toggles, `>=48dp`, `>=4.5:1`, `<=3Hz`, screen reader) | **Compliant** | Okabe-Ito + 6 shapes, `X` invalid ghosts, `MediaQuery.disableAnimationsOf`, `<=3Hz` flash cooldown, tap+keyboard play, `meetsGuideline` EN/ID pass |
+| **R8** | Verify, don't guess (official docs / installed SDK sources) | **Compliant** | Package APIs verified against Context7 and resolved `app/.dart_tool/package_config.json` / `.pub-cache` sources (`D-013`, `D-014`, `D-015`) |
+| **R9** | No fabrication (real outputs only) | **Compliant** | Only verified command results, test counts, coverage, Chrome DevTools checks, and exact Gate B blockers reported |
+| **R10** | Untrusted content treated as data | **Compliant** | Store/policy text parsed strictly as data; display names filtered with leetspeak normalization |
+| **R11** | No secrets in repo | **Compliant** | `.gitignore` blocks keys/envs/`google-services.json`; `rg` verified zero committed API keys/private keys; secrets injected via CI/runtime |
+| **R12** | Smallest shippable implementation | **Compliant** | Scoped strictly to MVP (`docs/07` §1); modular pure-Dart core + clean ports |
+| **R13** | No plagiarism; license-compatible packages logged in `docs/09` | **Compliant** | All MIT/BSD/Apache dependencies verified and recorded in [`09-brand-naming-and-legal.md`](09-brand-naming-and-legal.md) §14 + `showLicensePage` |
+| **R14** | Ethics Gate (`>=4` Ethics, `>=4` Policy) | **Compliant** | Verified on all meta, monetization, Pacer, and UI flows |
+| **R15** | Stop conditions respected | **Compliant** | Gate 0/Gate 1 approved; external Gate B actions documented rather than bypassed or fabricated |

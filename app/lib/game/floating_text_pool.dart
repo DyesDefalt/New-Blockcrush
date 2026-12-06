@@ -21,20 +21,26 @@ final class FloatingTextSlot {
     textDirection: TextDirection.ltr,
     textAlign: TextAlign.center,
   );
+  final Paint _strokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 3.2
+    ..strokeJoin = StrokeJoin.round;
 
   bool _needsLayout = false;
+  int _laidOutAlphaStep = -1;
   double _halfWidth = 0.0;
   double _halfHeight = 0.0;
 
-  void _layoutIfNeeded() {
-    if (!_needsLayout) return;
+  void _layoutForAlpha(double alpha) {
+    final alphaStep = (alpha.clamp(0.0, 1.0) * 20).round();
+    if (!_needsLayout && _laidOutAlphaStep == alphaStep) return;
     _needsLayout = false;
+    _laidOutAlphaStep = alphaStep;
 
-    final strokePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
-      ..strokeJoin = StrokeJoin.round
-      ..color = outlineColor;
+    final effectiveAlpha = alphaStep / 20.0;
+    _strokePaint.color = outlineColor.withValues(
+      alpha: outlineColor.a * effectiveAlpha,
+    );
 
     _strokePainter
       ..text = TextSpan(
@@ -43,7 +49,7 @@ final class FloatingTextSlot {
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.4,
-          foreground: strokePaint,
+          foreground: _strokePaint,
         ),
       )
       ..layout();
@@ -55,7 +61,7 @@ final class FloatingTextSlot {
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.4,
-          color: color,
+          color: color.withValues(alpha: color.a * effectiveAlpha),
         ),
       )
       ..layout();
@@ -77,8 +83,6 @@ final class FloatingTextPool {
     (_) => FloatingTextSlot(),
     growable: false,
   );
-
-  final Paint _layerPaint = Paint();
 
   int _activeCount = 0;
   int _nextSearchIndex = 0;
@@ -147,7 +151,8 @@ final class FloatingTextPool {
       ..color = color
       ..outlineColor = outlineColor
       ..fontSize = fontSize
-      .._needsLayout = true;
+      .._needsLayout = true
+      .._laidOutAlphaStep = -1;
     return true;
   }
 
@@ -170,7 +175,8 @@ final class FloatingTextPool {
     }
   }
 
-  /// Renders active popups with quick scale-in and smooth fade-out.
+  /// Renders active popups with quick scale-in and smooth direct-alpha fade-out
+  /// (zero `canvas.saveLayer` allocations on mobile GPUs).
   void render(Canvas canvas) {
     if (_activeCount == 0) return;
 
@@ -178,7 +184,6 @@ final class FloatingTextPool {
       final slot = _slots[i];
       if (!slot.active) continue;
 
-      slot._layoutIfNeeded();
       final progress = (slot.age / slot.lifetime).clamp(0.0, 1.0);
 
       // Quick pop scale over first 25%, then settle to 1.0.
@@ -194,29 +199,15 @@ final class FloatingTextPool {
           : (1.0 - (progress - 0.60) / 0.40).clamp(0.0, 1.0);
       if (alpha <= 0.01) continue;
 
+      slot._layoutForAlpha(alpha);
+
       canvas.save();
       canvas.translate(slot.x, slot.y);
       canvas.scale(scale, scale);
 
       final drawOffset = Offset(-slot._halfWidth, -slot._halfHeight);
-      if (alpha < 0.99) {
-        _layerPaint.color = Color.fromRGBO(255, 255, 255, alpha);
-        canvas.saveLayer(
-          Rect.fromLTWH(
-            -slot._halfWidth - 6.0,
-            -slot._halfHeight - 6.0,
-            slot._fillPainter.width + 12.0,
-            slot._fillPainter.height + 12.0,
-          ),
-          _layerPaint,
-        );
-        slot._strokePainter.paint(canvas, drawOffset);
-        slot._fillPainter.paint(canvas, drawOffset);
-        canvas.restore();
-      } else {
-        slot._strokePainter.paint(canvas, drawOffset);
-        slot._fillPainter.paint(canvas, drawOffset);
-      }
+      slot._strokePainter.paint(canvas, drawOffset);
+      slot._fillPainter.paint(canvas, drawOffset);
       canvas.restore();
     }
   }

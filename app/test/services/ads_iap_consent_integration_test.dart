@@ -130,10 +130,11 @@ void main() {
       expect(childStatus, ConsentStatus.nonPersonalizedOnly);
       expect(childConsent.useNonPersonalizedAds, isTrue);
 
-      // Case 4: Production UMP & AdMob adapters gracefully fall back on desktop/test host.
+      // Case 4: Production UMP fails closed to denied when UMP cannot verify canRequestAds().
       final ump = UmpConsentService();
       final umpStatus = await ump.requestConsentIfRequired();
-      expect(umpStatus, ConsentStatus.nonPersonalizedOnly);
+      expect(umpStatus, ConsentStatus.denied);
+      expect(ump.isAdSdkAllowed, isFalse);
       expect(ump.useNonPersonalizedAds, isTrue);
 
       final admob = AdMobAdService(isChild: true);

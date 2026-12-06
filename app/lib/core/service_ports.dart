@@ -18,6 +18,7 @@ abstract interface class SavePort {
 abstract interface class AnalyticsPort {
   void logEvent(String name, [Map<String, Object?> parameters = const {}]);
   void setConsentGranted(bool granted);
+  void setChildAccount(bool isChild);
   Future<void> flush();
 }
 
@@ -30,6 +31,8 @@ abstract interface class AdPort {
     required bool consentGranted,
     required bool nonPersonalizedOnly,
   });
+  Future<void> setChildAccount(bool isChild);
+  Future<void> setPersonalizedAdsAllowed(bool allowed);
   bool get isInterstitialReady;
   bool get isRewardedReady;
   Future<void> preloadInterstitial();
@@ -99,6 +102,10 @@ abstract interface class ConsentPort {
   ConsentStatus get status;
   bool get isAdSdkAllowed;
   bool get useNonPersonalizedAds;
+  bool get isChildAccount;
+  bool get personalizedAdsAllowed;
+  Future<void> setChildAccount(bool isChild);
+  Future<void> setPersonalizedAdsAllowed(bool allowed);
   Future<ConsentStatus> requestConsentIfRequired();
   Future<ConsentStatus> openPrivacyOptions();
 }
@@ -149,29 +156,68 @@ final class RunSubmission {
   final ReplayLog replay;
   final int durationMs;
   final String? dailyDateUtc7;
+  final String? displayName;
+  final String? country;
 
   const RunSubmission({
     required this.replay,
     required this.durationMs,
     this.dailyDateUtc7,
+    this.displayName,
+    this.country,
   });
+
+  Map<String, dynamic> toJson() => {
+    'replay': replay.toJson(),
+    'durationMs': durationMs,
+    if (dailyDateUtc7 != null) 'date': dailyDateUtc7,
+    if (displayName != null) 'displayName': displayName,
+    if (country != null) 'country': country,
+  };
+
+  factory RunSubmission.fromJson(Map<String, dynamic> json) {
+    final replayRaw = json['replay'];
+    final replayMap = replayRaw is Map
+        ? Map<String, dynamic>.from(replayRaw)
+        : json;
+    return RunSubmission(
+      replay: ReplayLog.fromJson(replayMap),
+      durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      dailyDateUtc7:
+          (json['date'] as String?) ?? (json['dailyDateUtc7'] as String?),
+      displayName: json['displayName'] as String?,
+      country: json['country'] as String?,
+    );
+  }
 }
 
 /// Server response for a leaderboard run submission.
 final class SubmitResult {
   final bool accepted;
   final bool queuedOffline;
+  final int? score;
   final int? rank;
+  final int? percentile;
+  final int? totalEntries;
   final String? seasonId;
+  final String? cohortId;
   final LeagueTier? tier;
+  final String? status;
+  final DateTime? submittedAt;
   final String? reason;
 
   const SubmitResult({
     required this.accepted,
     this.queuedOffline = false,
+    this.score,
     this.rank,
+    this.percentile,
+    this.totalEntries,
     this.seasonId,
+    this.cohortId,
     this.tier,
+    this.status,
+    this.submittedAt,
     this.reason,
   });
 }
@@ -209,7 +255,9 @@ final class LeaderboardPage {
   final List<LeaderboardEntry> entries;
   final LeaderboardEntry? me;
   final SeasonState? season;
+  final String? cohortId;
   final int? totalPlayers;
+  final int? percentile;
   final String? nextCursor;
   final bool fromCache;
   final DateTime fetchedAtUtc;
@@ -218,7 +266,9 @@ final class LeaderboardPage {
     required this.entries,
     this.me,
     this.season,
+    this.cohortId,
     this.totalPlayers,
+    this.percentile,
     this.nextCursor,
     this.fromCache = false,
     required this.fetchedAtUtc,
@@ -235,6 +285,11 @@ abstract interface class LeaderboardPort {
   Future<bool> reportPlayer({
     required String targetUid,
     required String reasonCategory,
+    String? notes,
   });
   Future<int> flushOfflineQueue();
+  Future<bool> deleteUserData();
+  Future<int> claimPendingSeasonRewards();
+  void restoreQueue(List<Map<String, dynamic>> serialized);
+  List<Map<String, dynamic>> exportQueue();
 }

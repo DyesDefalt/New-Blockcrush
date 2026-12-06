@@ -8,6 +8,7 @@ import 'game/theme_palette.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'services/services.dart';
 import 'ui/app_controller.dart';
+import 'ui/screens/age_gate_screen.dart';
 import 'ui/screens/consent_screen.dart';
 import 'ui/screens/daily_screen.dart';
 import 'ui/screens/ftue_overlay.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
+      await activateFirebaseAppCheck();
     } catch (_) {
       // Offline / unconfigured Firebase builds fall back cleanly to local adapters.
     }
@@ -145,6 +147,7 @@ class _KuboSnapAppState extends State<KuboSnapApp> {
 
     return ThemeData(
       useMaterial3: true,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: palette.canvasBackground,
       cardTheme: CardThemeData(
@@ -152,8 +155,13 @@ class _KuboSnapAppState extends State<KuboSnapApp> {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: palette.boardBorder.withValues(alpha: 0.7)),
+          side: BorderSide(color: palette.boardBorder.withValues(alpha: 0.9)),
         ),
+      ),
+      chipTheme: ChipThemeData(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        side: BorderSide(color: palette.boardBorder),
+        labelStyle: TextStyle(color: palette.uiTextPrimary),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: palette.uiSurface,
@@ -174,6 +182,7 @@ class _KuboSnapAppState extends State<KuboSnapApp> {
   Widget _buildActiveScreen() {
     return switch (_controller.activeRoute) {
       AppRoute.splash => const SplashScreen(),
+      AppRoute.ageGate => AgeGateScreen(controller: _controller),
       AppRoute.consent => ConsentScreen(controller: _controller),
       AppRoute.ftue => FtueOverlay(controller: _controller),
       AppRoute.home => HomeScreen(controller: _controller),
@@ -200,6 +209,12 @@ class _KuboSnapAppState extends State<KuboSnapApp> {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: _controller.locale,
           theme: _buildTheme(_controller.palette),
+          builder: (context, child) {
+            _controller.syncSystemDisableAnimations(
+              MediaQuery.disableAnimationsOf(context),
+            );
+            return child ?? const SizedBox.shrink();
+          },
           home: _buildActiveScreen(),
         );
       },

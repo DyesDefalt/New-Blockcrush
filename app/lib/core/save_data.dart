@@ -87,6 +87,7 @@ final class PlayerSaveData {
   final int bestScore;
   final int totalRuns;
   final int runsWithoutRescueStreak;
+  final int sessionCount;
 
   const PlayerSaveData({
     this.level = 1,
@@ -95,6 +96,7 @@ final class PlayerSaveData {
     this.bestScore = 0,
     this.totalRuns = 0,
     this.runsWithoutRescueStreak = 0,
+    this.sessionCount = 0,
   });
 
   PlayerSaveData copyWith({
@@ -104,6 +106,7 @@ final class PlayerSaveData {
     int? bestScore,
     int? totalRuns,
     int? runsWithoutRescueStreak,
+    int? sessionCount,
   }) {
     return PlayerSaveData(
       level: level ?? this.level,
@@ -113,6 +116,7 @@ final class PlayerSaveData {
       totalRuns: totalRuns ?? this.totalRuns,
       runsWithoutRescueStreak:
           runsWithoutRescueStreak ?? this.runsWithoutRescueStreak,
+      sessionCount: sessionCount ?? this.sessionCount,
     );
   }
 
@@ -123,6 +127,7 @@ final class PlayerSaveData {
     'bestScore': bestScore,
     'totalRuns': totalRuns,
     'runsWithoutRescueStreak': runsWithoutRescueStreak,
+    'sessionCount': sessionCount,
   };
 
   factory PlayerSaveData.fromJson(Map<String, dynamic> json) {
@@ -136,6 +141,7 @@ final class PlayerSaveData {
         _asInt(json['runsWithoutRescueStreak'], 0),
         0,
       ),
+      sessionCount: _clampMin(_asInt(json['sessionCount'], 0), 0),
     );
   }
 }
@@ -442,16 +448,26 @@ final class LeaderboardSaveData {
 }
 
 final class FlagsSaveData {
+  static const int maxOfflineQueueLength = 20;
+
   final bool ftueComplete;
   final bool starterPackSeen;
   final bool consentGranted;
   final bool isChildAccount;
+  final bool ageVerified;
+  final bool personalizedAdsAllowed;
+  final List<String> blockedUids;
+  final List<Map<String, dynamic>> offlineQueue;
 
   const FlagsSaveData({
     this.ftueComplete = false,
     this.starterPackSeen = false,
     this.consentGranted = false,
     this.isChildAccount = false,
+    this.ageVerified = false,
+    this.personalizedAdsAllowed = false,
+    this.blockedUids = const [],
+    this.offlineQueue = const [],
   });
 
   FlagsSaveData copyWith({
@@ -459,12 +475,25 @@ final class FlagsSaveData {
     bool? starterPackSeen,
     bool? consentGranted,
     bool? isChildAccount,
+    bool? ageVerified,
+    bool? personalizedAdsAllowed,
+    List<String>? blockedUids,
+    List<Map<String, dynamic>>? offlineQueue,
   }) {
     return FlagsSaveData(
       ftueComplete: ftueComplete ?? this.ftueComplete,
       starterPackSeen: starterPackSeen ?? this.starterPackSeen,
       consentGranted: consentGranted ?? this.consentGranted,
       isChildAccount: isChildAccount ?? this.isChildAccount,
+      ageVerified: ageVerified ?? this.ageVerified,
+      personalizedAdsAllowed:
+          personalizedAdsAllowed ?? this.personalizedAdsAllowed,
+      blockedUids: blockedUids != null
+          ? _normalizeBlockedUids(blockedUids)
+          : this.blockedUids,
+      offlineQueue: offlineQueue != null
+          ? _capOfflineQueue(offlineQueue)
+          : this.offlineQueue,
     );
   }
 
@@ -473,6 +502,10 @@ final class FlagsSaveData {
     'starterPackSeen': starterPackSeen,
     'consentGranted': consentGranted,
     'isChildAccount': isChildAccount,
+    'ageVerified': ageVerified,
+    'personalizedAdsAllowed': personalizedAdsAllowed,
+    'blockedUids': _normalizeBlockedUids(blockedUids),
+    'offlineQueue': _capOfflineQueue(offlineQueue),
   };
 
   factory FlagsSaveData.fromJson(Map<String, dynamic> json) {
@@ -481,7 +514,47 @@ final class FlagsSaveData {
       starterPackSeen: _asBool(json['starterPackSeen'], false),
       consentGranted: _asBool(json['consentGranted'], false),
       isChildAccount: _asBool(json['isChildAccount'], false),
+      ageVerified: _asBool(json['ageVerified'], false),
+      personalizedAdsAllowed: _asBool(json['personalizedAdsAllowed'], false),
+      blockedUids: _normalizeBlockedUids(_asStringList(json['blockedUids'])),
+      offlineQueue: _parseOfflineQueue(json['offlineQueue']),
     );
+  }
+
+  static List<String> _normalizeBlockedUids(Iterable<String> input) {
+    final cleaned = <String>{
+      for (final raw in input)
+        if (raw.trim().isNotEmpty) raw.trim(),
+    };
+    return List<String>.unmodifiable(cleaned);
+  }
+
+  static List<Map<String, dynamic>> _parseOfflineQueue(Object? raw) {
+    if (raw is! List) return const [];
+    final items = <Map<String, dynamic>>[];
+    for (final entry in raw) {
+      if (entry is Map) {
+        items.add(
+          Map<String, dynamic>.unmodifiable(
+            entry.map((k, v) => MapEntry(k.toString(), v)),
+          ),
+        );
+      }
+    }
+    return _capOfflineQueue(items);
+  }
+
+  static List<Map<String, dynamic>> _capOfflineQueue(
+    List<Map<String, dynamic>> items,
+  ) {
+    if (items.isEmpty) return const [];
+    final sliced = items.length > maxOfflineQueueLength
+        ? items.sublist(items.length - maxOfflineQueueLength)
+        : items;
+    return List<Map<String, dynamic>>.unmodifiable([
+      for (final item in sliced)
+        Map<String, dynamic>.unmodifiable(Map<String, dynamic>.from(item)),
+    ]);
   }
 }
 
@@ -629,6 +702,7 @@ abstract final class SaveMigrator {
           playerMap['bestScore'] ?? raw['bestScore'] ?? raw['highScore'] ?? 0,
       'totalRuns': playerMap['totalRuns'] ?? raw['totalRuns'] ?? 0,
       'runsWithoutRescueStreak': playerMap['runsWithoutRescueStreak'] ?? 0,
+      'sessionCount': playerMap['sessionCount'] ?? raw['sessionCount'] ?? 0,
     };
 
     final settingsMap = _asMap(raw['settings']);

@@ -18,6 +18,8 @@ export type PacerLifecyclePhase = 'cold_start' | 'hybrid' | 'organic' | 'off';
 
 export const PACER_LABEL = 'Pacer' as const;
 
+export const FUNCTIONS_REGION = 'asia-southeast2' as const;
+
 export const COLLECTIONS = {
   players: 'players',
   playersPrivate: 'players_private',
@@ -29,6 +31,8 @@ export const COLLECTIONS = {
   reports: 'reports',
   bans: 'bans',
   seasonLocks: 'season_locks',
+  iapReceipts: 'iap_receipts',
+  pendingRewards: 'pending_rewards',
 } as const;
 
 export const LIMITS = {
@@ -86,6 +90,8 @@ export interface PlayerPrivateDoc {
   consentState: string;
   banned: boolean;
   banReason?: string;
+  scrubbed?: boolean;
+  deletedAt?: number;
   lastSubmitAt?: number;
   dailySubmitDate?: string;
   dailySubmitCount?: number;
@@ -97,6 +103,38 @@ export interface PlayerPrivateDoc {
   dailyOptOuts?: number;
   coinsAwardedTotal?: number;
   awardedSeasons?: string[];
+}
+
+/** Minimal scrubbed record retained in `players_private/{uid}` ONLY when a banned account requests erasure. */
+export interface ScrubbedBannedPlayerPrivateDoc {
+  banned: true;
+  scrubbed: true;
+  deletedAt: number;
+}
+
+export type TierOutcome = 'promoted' | 'stayed' | 'demoted' | 'none';
+
+/** Claimable season payout stored in `players_private/{uid}/pending_rewards/{seasonId}`. */
+export interface PendingSeasonRewardDoc {
+  seasonId: string;
+  uid: string;
+  tier: LeagueTier;
+  newTier: LeagueTier;
+  tierOutcome: TierOutcome;
+  rank: number;
+  coins: number;
+  seasonTop3Badge: boolean;
+  seasonTop10Particles: boolean;
+  claimed: boolean;
+  awardedAt: number;
+  claimedAt?: number;
+}
+
+/** Atomic daily metadata stored at `daily/{date}` for O(1) entry counts & percentiles. */
+export interface DailyMetaDoc {
+  date: string;
+  entryCount: number;
+  updatedAt: number;
 }
 
 export interface SeasonDoc {

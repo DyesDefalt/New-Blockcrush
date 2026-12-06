@@ -50,12 +50,31 @@ final class DragSnapResult {
   });
 }
 
+/// Localized canvas floating popup strings supplied from Flutter `AppLocalizations` (`RT-16`).
+final class KuboGamePopupStrings {
+  final String Function(int count) comboLabel;
+  final String Function(int count) streakLabel;
+  final String perfectClearPopup;
+  final String newBestPopup;
+
+  const KuboGamePopupStrings({
+    this.comboLabel = _defaultComboLabel,
+    this.streakLabel = _defaultStreakLabel,
+    this.perfectClearPopup = 'PERFECT!',
+    this.newBestPopup = 'NEW BEST!',
+  });
+
+  static String _defaultComboLabel(int count) => 'COMBO x$count';
+  static String _defaultStreakLabel(int count) => 'STREAK $count';
+}
+
 /// Core Flame 2D game canvas for KuboSnap (`docs/01` §6, Phase 3).
 ///
-/// Owns visual rendering, drag-and-drop with `48.0` dp lift offset, pooled
-/// particles (hard cap 120), pooled floating popups (16 slots), and juice
-/// effects while delegating authoritative rules to [RunEngine].
-class KuboSnapGame extends FlameGame with DragCallbacks {
+/// Owns visual rendering, drag-and-drop with `48.0` dp lift offset, tap-to-place
+/// and keyboard cursor accessibility (`C1`), pooled particles (hard cap 120),
+/// pooled floating popups (16 slots), and juice effects while delegating
+/// authoritative rules to [RunEngine].
+class KuboSnapGame extends FlameGame with DragCallbacks, TapCallbacks {
   static const double dragLiftOffsetDp = 48.0;
   static const double draggedPieceScale = 1.08;
   static const double minTouchTargetDp = 48.0;
@@ -65,6 +84,9 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   static const double snapBounceDurationSeconds = 0.09;
   static const double invalidShakeDurationSeconds = 0.14;
   static const double clearFlashDurationSeconds = 0.18;
+
+  /// Minimum interval between board flashes (`>= 334ms` enforces `<= 3 Hz`, `M2`).
+  static const double flashCooldownSeconds = 0.334;
   static const double multiClearPulseDurationSeconds = 0.22;
   static const double comboSlowMoDurationSeconds = 0.06;
   static const double comboSlowMoTimeScale = 0.35;
@@ -72,6 +94,11 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   static const double gameOverDesatDurationSeconds = 0.30;
 
   static const double _boardPulsePeakScale = 1.02;
+
+  /// Cached final desaturated game-over filter (`saturation = 0.35`, `RT-17`).
+  static final ColorFilter _finalGameOverDesatFilter = ColorFilter.matrix(
+    _saturationMatrix(0.35),
+  );
 
   final RunEngine runEngine;
   final AudioPort audio;
@@ -85,6 +112,7 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   ColorblindMode _colorblindMode;
   bool _reducedMotion;
   KuboThemePalette _palette;
+  KuboGamePopupStrings _popupStrings;
 
   KuboGameLayout _layout;
 
@@ -101,6 +129,12 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   bool _cancellingDragEvent = false;
   double _pickupTimer = 0.0;
 
+  // Accessible tap-to-place & keyboard cursor state (C1)
+  int? _selectedSlotIndex;
+  int _cursorCol = 0;
+  int _cursorRow = 0;
+  bool _keyboardCursorActive = false;
+
   // Juice timers & masks (zero blocking input)
   double _snapBounceRemaining = 0.0;
   BitMask64 _snappedMask = BitMask64.zero;
@@ -109,6 +143,7 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   double _invalidTintRemaining = 0.0;
 
   double _clearFlashRemaining = 0.0;
+  double _flashCooldownRemaining = 0.0;
   BitMask64 _clearFlashMask = BitMask64.zero;
   final Uint8List _clearFlashColors = Uint8List(Tuning.boardCells);
 
@@ -118,6 +153,8 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
 
   bool _isGameOverDesaturated = false;
   double _gameOverDesatProgress = 0.0;
+  int _cachedDesatStep = -1;
+  ColorFilter? _cachedDesatFilter;
 
   // Pre-allocated paints for 60fps zero-churn rendering
   final Paint _surfacePaint = Paint()..style = PaintingStyle.fill;
@@ -126,6 +163,10 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   final Paint _gridLinePaint = Paint()..style = PaintingStyle.stroke;
   final Paint _ghostFillPaint = Paint()..style = PaintingStyle.fill;
   final Paint _ghostOutlinePaint = Paint()..style = PaintingStyle.stroke;
+  final Paint _ghostCrosshatchPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  final Paint _cursorPaint = Paint()..style = PaintingStyle.stroke;
   final Paint _flashPaint = Paint()..style = PaintingStyle.fill;
   final Paint _shadowPaint = Paint()..style = PaintingStyle.fill;
   final Paint _desatLayerPaint = Paint();
@@ -137,11 +178,13 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
     KuboThemeId initialThemeId = KuboThemeId.classic,
     ColorblindMode initialColorblindMode = ColorblindMode.off,
     this._reducedMotion = false,
+    KuboGamePopupStrings? popupStrings,
     this.onStateChanged,
     this.onPlacementOutcome,
     this.onDragChanged,
   }) : _themeId = initialThemeId,
        _colorblindMode = initialColorblindMode,
+       _popupStrings = popupStrings ?? const KuboGamePopupStrings(),
        _palette = KuboThemePalette.resolve(
          themeId: initialThemeId,
          colorblindMode: initialColorblindMode,
@@ -153,6 +196,7 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   ColorblindMode get colorblindMode => _colorblindMode;
   bool get reducedMotion => _reducedMotion;
   KuboThemePalette get palette => _palette;
+  KuboGamePopupStrings get popupStrings => _popupStrings;
 
   KuboGameLayout get layout => _layout;
   Rect get boardRect => _layout.boardRect;
@@ -166,7 +210,13 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   int? get draggedSlotIndex => _draggedSlotIndex;
   DragSnapResult? get currentSnap => _currentSnap;
 
+  int? get selectedSlotIndex => _selectedSlotIndex;
+  int get cursorCol => _cursorCol;
+  int get cursorRow => _cursorRow;
+  bool get isKeyboardCursorActive => _keyboardCursorActive;
+
   bool get isClearFlashActive => _clearFlashRemaining > 0.0;
+  double get flashCooldownRemaining => _flashCooldownRemaining;
   bool get isSnapBounceActive => _snapBounceRemaining > 0.0;
   bool get isGameOverDesaturated => _isGameOverDesaturated;
   double get gameOverDesatProgress => _gameOverDesatProgress;
@@ -309,11 +359,17 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
     );
   }
 
+  /// Updates localized canvas popup strings without triggering a rebuild loop (`RT-16`).
+  void updatePopupStrings(KuboGamePopupStrings strings) {
+    _popupStrings = strings;
+  }
+
   /// Updates visual/accessibility settings without resetting the active run.
   void updateSettings({
     KuboThemeId? themeId,
     ColorblindMode? colorblindMode,
     bool? reducedMotion,
+    bool notify = true,
   }) {
     if (themeId != null) _themeId = themeId;
     if (colorblindMode != null) _colorblindMode = colorblindMode;
@@ -330,7 +386,9 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
       themeId: _themeId,
       colorblindMode: _colorblindMode,
     );
-    onStateChanged?.call();
+    if (notify) {
+      onStateChanged?.call();
+    }
   }
 
   /// Cancels any active drag cleanly (e.g. when pausing mid-drag, `docs/01` §3.2).
@@ -346,10 +404,106 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
     onStateChanged?.call();
   }
 
-  /// Triggers the non-blocking `NEW BEST!` celebration (`docs/01` §6).
+  /// Clears tap-to-place / keyboard cursor selection cleanly (`C1`).
+  void clearSelection() {
+    if (_selectedSlotIndex == null && !_keyboardCursorActive) return;
+    _selectedSlotIndex = null;
+    _keyboardCursorActive = false;
+    onStateChanged?.call();
+  }
+
+  /// Selects an unplaced tray slot (`0..2`) for tap-to-place or keyboard play (`C1`).
+  bool selectTraySlot(int slotIndex, {bool activateKeyboardCursor = true}) {
+    if (runEngine.phase != RunPhase.awaitingPlacement) return false;
+    if (slotIndex < 0 || slotIndex >= runEngine.tray.length) return false;
+    if (runEngine.tray[slotIndex].placed) return false;
+
+    cancelActiveDrag();
+    _selectedSlotIndex = slotIndex;
+    if (activateKeyboardCursor) {
+      _keyboardCursorActive = true;
+    }
+    _clampCursorForSelectedVariant();
+    unawaited(audio.playSfx(SfxId.pick));
+    unawaited(haptics.trigger(HapticPattern.light));
+    onStateChanged?.call();
+    return true;
+  }
+
+  /// Cycles selection to the next available unplaced tray slot (`Tab` key, `C1`).
+  bool cycleSelectedTraySlot() {
+    if (runEngine.phase != RunPhase.awaitingPlacement) return false;
+    final len = runEngine.tray.length;
+    if (len == 0) return false;
+    final start = _selectedSlotIndex == null
+        ? 0
+        : (_selectedSlotIndex! + 1) % len;
+    for (var offset = 0; offset < len; offset++) {
+      final idx = (start + offset) % len;
+      if (!runEngine.tray[idx].placed) {
+        return selectTraySlot(idx, activateKeyboardCursor: true);
+      }
+    }
+    return false;
+  }
+
+  /// Moves the accessible keyboard board cursor by `(dx, dy)` (`C1`).
+  void moveCursor(int dx, int dy) {
+    if (runEngine.phase != RunPhase.awaitingPlacement) return;
+    _keyboardCursorActive = true;
+    if (_selectedSlotIndex == null ||
+        _selectedSlotIndex! >= runEngine.tray.length ||
+        runEngine.tray[_selectedSlotIndex!].placed) {
+      for (var i = 0; i < runEngine.tray.length; i++) {
+        if (!runEngine.tray[i].placed) {
+          _selectedSlotIndex = i;
+          break;
+        }
+      }
+    }
+    _cursorCol += dx;
+    _cursorRow += dy;
+    _clampCursorForSelectedVariant();
+    onStateChanged?.call();
+  }
+
+  /// Places the currently selected tray slot at `(cursorCol, cursorRow)` (`Enter`/`Space`, `C1`).
+  PlacementOutcome? placeSelectedAtCursor() {
+    if (runEngine.phase != RunPhase.awaitingPlacement) return null;
+    final slotIndex = _selectedSlotIndex;
+    if (slotIndex == null ||
+        slotIndex >= runEngine.tray.length ||
+        runEngine.tray[slotIndex].placed) {
+      return null;
+    }
+    return _commitPlacement(slotIndex, _cursorCol, _cursorRow);
+  }
+
+  void _clampCursorForSelectedVariant() {
+    final slotIndex = _selectedSlotIndex;
+    var maxCol = Tuning.boardSize - 1;
+    var maxRow = Tuning.boardSize - 1;
+    if (slotIndex != null &&
+        slotIndex < runEngine.tray.length &&
+        !runEngine.tray[slotIndex].placed) {
+      final variant = runEngine.tray[slotIndex].variant;
+      maxCol = (Tuning.boardSize - variant.width).clamp(
+        0,
+        Tuning.boardSize - 1,
+      );
+      maxRow = (Tuning.boardSize - variant.height).clamp(
+        0,
+        Tuning.boardSize - 1,
+      );
+    }
+    _cursorCol = _cursorCol.clamp(0, maxCol);
+    _cursorRow = _cursorRow.clamp(0, maxRow);
+  }
+
+  /// Triggers the non-blocking `NEW BEST!` celebration (`docs/01` §6, `RT-16`).
   void triggerNewBestCelebration() {
     _floatingTextPool.spawn(
-      text: 'NEW BEST!',
+      text: _popupStrings.newBestPopup,
       x: _layout.boardRect.center.dx,
       y: _layout.boardRect.top + _layout.cellSize * 1.4,
       color: _palette.comboGold,
@@ -374,6 +528,8 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   void triggerRescueEffect(List<int> clearedRows) {
     _isGameOverDesaturated = false;
     _gameOverDesatProgress = 0.0;
+    _cachedDesatStep = -1;
+    _cachedDesatFilter = null;
 
     var mask = BitMask64.zero;
     for (final row in clearedRows) {
@@ -382,8 +538,7 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
       }
     }
     if (!mask.isZero) {
-      _clearFlashMask = mask;
-      _clearFlashRemaining = clearFlashDurationSeconds;
+      _tryStartBoardFlash(mask);
       if (!_reducedMotion) {
         for (final row in clearedRows) {
           if (row < 0 || row >= Tuning.boardSize) continue;
@@ -406,17 +561,24 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   /// Clears transient VFX state (call when starting or restarting a run).
   void resetVisualEffects() {
     cancelActiveDrag();
+    _selectedSlotIndex = null;
+    _cursorCol = 0;
+    _cursorRow = 0;
+    _keyboardCursorActive = false;
     _snapBounceRemaining = 0.0;
     _snappedMask = BitMask64.zero;
     _shakeRemaining = 0.0;
     _invalidTintRemaining = 0.0;
     _clearFlashRemaining = 0.0;
+    _flashCooldownRemaining = 0.0;
     _clearFlashMask = BitMask64.zero;
     _boardPulseRemaining = 0.0;
     _slowMoRemaining = 0.0;
     _perfectGlowRemaining = 0.0;
     _isGameOverDesaturated = false;
     _gameOverDesatProgress = 0.0;
+    _cachedDesatStep = -1;
+    _cachedDesatFilter = null;
     _particlePool.clear();
     _floatingTextPool.clear();
     onStateChanged?.call();
@@ -426,6 +588,78 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
     _layout = computeLayout(size);
+  }
+
+  // TapCallbacks integration for non-drag playability (C1)
+  @override
+  void onTapUp(TapUpEvent event) {
+    super.onTapUp(event);
+    handleTapAt(event.canvasPosition);
+  }
+
+  /// Handles tap-to-select a tray slot or tap-to-place on a board cell (`C1`).
+  PlacementOutcome? handleTapAt(Vector2 canvasPosition) {
+    if (_draggedSlotIndex != null) return null;
+    if (runEngine.phase != RunPhase.awaitingPlacement) return null;
+
+    final tappedSlot = _hitTestTraySlot(canvasPosition);
+    if (tappedSlot != null) {
+      if (tappedSlot >= runEngine.tray.length ||
+          runEngine.tray[tappedSlot].placed) {
+        return null;
+      }
+      if (_selectedSlotIndex == tappedSlot) {
+        _selectedSlotIndex = null;
+        _keyboardCursorActive = false;
+        onStateChanged?.call();
+      } else {
+        selectTraySlot(tappedSlot, activateKeyboardCursor: false);
+      }
+      return null;
+    }
+
+    final selectedSlot = _selectedSlotIndex;
+    if (selectedSlot == null ||
+        selectedSlot >= runEngine.tray.length ||
+        runEngine.tray[selectedSlot].placed) {
+      return null;
+    }
+
+    final point = Offset(canvasPosition.x, canvasPosition.y);
+    if (!_layout.boardRect.contains(point)) return null;
+
+    final cell = _layout.cellSize;
+    final tappedCol = ((point.dx - _layout.boardRect.left) / cell)
+        .floor()
+        .clamp(0, Tuning.boardSize - 1);
+    final tappedRow = ((point.dy - _layout.boardRect.top) / cell).floor().clamp(
+      0,
+      Tuning.boardSize - 1,
+    );
+
+    final variant = runEngine.tray[selectedSlot].variant;
+    var targetX = tappedCol;
+    var targetY = tappedRow;
+
+    // Accept either tapping the piece's top-left anchor or its center cell.
+    if (!runEngine.board.canPlaceVariantAt(variant, targetX, targetY)) {
+      final centeredX = (tappedCol - (variant.width ~/ 2)).clamp(
+        0,
+        Tuning.boardSize - variant.width,
+      );
+      final centeredY = (tappedRow - (variant.height ~/ 2)).clamp(
+        0,
+        Tuning.boardSize - variant.height,
+      );
+      if (runEngine.board.canPlaceVariantAt(variant, centeredX, centeredY)) {
+        targetX = centeredX;
+        targetY = centeredY;
+      }
+    }
+
+    _cursorCol = targetX;
+    _cursorRow = targetY;
+    return _commitPlacement(selectedSlot, targetX, targetY);
   }
 
   // DragCallbacks integration
@@ -438,7 +672,8 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   @override
   void onDragUpdate(DragUpdateEvent event) {
     super.onDragUpdate(event);
-    updateDragAt(event.canvasStartPosition, pointerId: event.pointerId);
+    // RT-17: use canvasEndPosition to eliminate 1-frame drag pointer lag.
+    updateDragAt(event.canvasEndPosition, pointerId: event.pointerId);
   }
 
   @override
@@ -475,6 +710,8 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
 
     if (!runEngine.beginPlacing(slotIndex)) return false;
 
+    _selectedSlotIndex = null;
+    _keyboardCursorActive = false;
     _draggedSlotIndex = slotIndex;
     _activePointerId = pointerId;
     _pointerPosition.setFrom(canvasPosition);
@@ -544,12 +781,18 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
       return null;
     }
 
+    return _commitPlacement(slotIndex, snap.boardX, snap.boardY);
+  }
+
+  PlacementOutcome _commitPlacement(int slotIndex, int boardX, int boardY) {
+    final slot = runEngine.tray[slotIndex];
+
     // Snapshot pre-clear colors (including newly placed cells) for particles & flash.
     final preClearColors = Uint8List.fromList(runEngine.board.colorsSnapshot);
     var placedMask = BitMask64.zero;
     for (final cell in slot.variant.cells) {
-      final bx = snap.boardX + cell.x;
-      final by = snap.boardY + cell.y;
+      final bx = boardX + cell.x;
+      final by = boardY + cell.y;
       if (bx >= 0 &&
           bx < Tuning.boardSize &&
           by >= 0 &&
@@ -560,13 +803,14 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
       }
     }
 
-    final outcome = runEngine.placePiece(slotIndex, snap.boardX, snap.boardY);
+    final outcome = runEngine.placePiece(slotIndex, boardX, boardY);
     if (!outcome.accepted) {
       _triggerInvalidDropFeedback();
       onStateChanged?.call();
       return outcome;
     }
 
+    _selectedSlotIndex = null;
     _applyPlacementJuice(
       outcome: outcome,
       placedMask: placedMask,
@@ -576,6 +820,14 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
     onPlacementOutcome?.call(outcome);
     onStateChanged?.call();
     return outcome;
+  }
+
+  void _tryStartBoardFlash(BitMask64 mask) {
+    // M2: Enforce <= 3 Hz flash rate (>= 334ms cooldown between flashes).
+    if (_flashCooldownRemaining > 0.0) return;
+    _clearFlashMask = mask;
+    _clearFlashRemaining = clearFlashDurationSeconds;
+    _flashCooldownRemaining = flashCooldownSeconds;
   }
 
   void _triggerInvalidDropFeedback() {
@@ -603,9 +855,8 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
 
     // 2. Line clear feedback
     if (clear.lineCount >= 1) {
-      _clearFlashMask = clear.clearMask;
       _clearFlashColors.setAll(0, preClearColors);
-      _clearFlashRemaining = clearFlashDurationSeconds;
+      _tryStartBoardFlash(clear.clearMask);
 
       // Centroid of cleared cells for floating score/combo popups
       var sumX = 0.0;
@@ -667,10 +918,10 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
         );
       }
 
-      // Streak popup (streak >= 2)
+      // Streak popup (streak >= 2, RT-16 localized)
       if (scoreResult != null && scoreResult.newStreak >= 2) {
         _floatingTextPool.spawn(
-          text: 'STREAK ${scoreResult.newStreak}',
+          text: _popupStrings.streakLabel(scoreResult.newStreak),
           x: _layout.boardRect.center.dx,
           y: popupY + 26.0,
           color: _palette.uiAccent,
@@ -680,10 +931,10 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
         );
       }
 
-      // Combo >= 3: golden popup + 60ms slow-mo (suppressed in reducedMotion) + heavy impact
+      // Combo >= 3: golden popup (RT-16 localized) + 60ms slow-mo + heavy impact
       if (scoreResult != null && scoreResult.combo >= 3) {
         _floatingTextPool.spawn(
-          text: 'COMBO x${scoreResult.combo}',
+          text: _popupStrings.comboLabel(scoreResult.combo),
           x: _layout.boardRect.center.dx,
           y: popupY - 26.0,
           color: _palette.comboGold,
@@ -698,11 +949,11 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
         unawaited(haptics.trigger(HapticPattern.heavy));
       }
 
-      // Perfect clear: PERFECT! + glow + celebratory burst (suppressed in reducedMotion)
+      // Perfect clear: localized PERFECT! + glow + celebratory burst
       if (scoreResult != null && scoreResult.isPerfectClear) {
         _perfectGlowRemaining = perfectGlowDurationSeconds;
         _floatingTextPool.spawn(
-          text: 'PERFECT!',
+          text: _popupStrings.perfectClearPopup,
           x: _layout.boardRect.center.dx,
           y: _layout.boardRect.center.dy - 14.0,
           color: _palette.comboGold,
@@ -731,6 +982,8 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
     if (outcome.isGameOver) {
       _isGameOverDesaturated = true;
       _gameOverDesatProgress = 0.0;
+      _cachedDesatStep = -1;
+      _cachedDesatFilter = null;
       unawaited(audio.playSfx(SfxId.gameOver));
     }
   }
@@ -795,6 +1048,9 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
     if (_clearFlashRemaining > 0.0) {
       _clearFlashRemaining = math.max(0.0, _clearFlashRemaining - effectiveDt);
     }
+    if (_flashCooldownRemaining > 0.0) {
+      _flashCooldownRemaining = math.max(0.0, _flashCooldownRemaining - rawDt);
+    }
     if (_boardPulseRemaining > 0.0) {
       _boardPulseRemaining = _reducedMotion
           ? 0.0
@@ -818,6 +1074,20 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
     _floatingTextPool.update(effectiveDt);
   }
 
+  ColorFilter _resolveDesatFilter() {
+    if (_gameOverDesatProgress >= 1.0) {
+      return _finalGameOverDesatFilter;
+    }
+    final step = (_gameOverDesatProgress * 30).round();
+    if (_cachedDesatFilter != null && _cachedDesatStep == step) {
+      return _cachedDesatFilter!;
+    }
+    _cachedDesatStep = step;
+    final saturation = 1.0 - 0.65 * (step / 30.0);
+    _cachedDesatFilter = ColorFilter.matrix(_saturationMatrix(saturation));
+    return _cachedDesatFilter!;
+  }
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -828,10 +1098,7 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
 
     final applyDesat = _isGameOverDesaturated && _gameOverDesatProgress > 0.01;
     if (applyDesat) {
-      final saturation = 1.0 - 0.65 * _gameOverDesatProgress;
-      _desatLayerPaint.colorFilter = ColorFilter.matrix(
-        _saturationMatrix(saturation),
-      );
+      _desatLayerPaint.colorFilter = _resolveDesatFilter();
       canvas.saveLayer(
         Rect.fromLTWH(0, 0, _layout.viewportSize.x, _layout.viewportSize.y),
         _desatLayerPaint,
@@ -897,10 +1164,10 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
       }
     }
 
-    // Crisp grid lines
+    // Crisp contrast-safe grid lines (H3: 1.0 in highContrast/monochrome, 0.85 standard)
     _gridLinePaint
-      ..color = _palette.gridLine.withValues(alpha: 0.45)
-      ..strokeWidth = 1.0;
+      ..color = _palette.gridLine.withValues(alpha: _palette.gridLineOpacity)
+      ..strokeWidth = 1.25;
     final c = _layout.cellSize;
     for (var i = 1; i < Tuning.boardSize; i++) {
       final vx = _layout.boardRect.left + i * c;
@@ -989,52 +1256,133 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
   }
 
   void _renderGhostPreview(Canvas canvas) {
-    final slotIndex = _draggedSlotIndex;
-    final snap = _currentSnap;
-    if (slotIndex == null || snap == null || !snap.isOverBoard) return;
-    if (slotIndex >= runEngine.tray.length) return;
+    int? slotIndex;
+    int originX = 0;
+    int originY = 0;
+    bool isValid = false;
 
-    final slot = runEngine.tray[slotIndex];
-    final variant = slot.variant;
-    final radius = (_layout.cellSize * 0.16).clamp(2.0, 6.0);
+    if (_draggedSlotIndex != null &&
+        _currentSnap != null &&
+        _currentSnap!.isOverBoard) {
+      slotIndex = _draggedSlotIndex;
+      originX = _currentSnap!.boardX;
+      originY = _currentSnap!.boardY;
+      isValid = _currentSnap!.isValid;
+    } else if (_keyboardCursorActive &&
+        _selectedSlotIndex != null &&
+        _selectedSlotIndex! < runEngine.tray.length &&
+        !runEngine.tray[_selectedSlotIndex!].placed) {
+      slotIndex = _selectedSlotIndex;
+      originX = _cursorCol;
+      originY = _cursorRow;
+      isValid = runEngine.board.canPlaceVariantAt(
+        runEngine.tray[slotIndex!].variant,
+        originX,
+        originY,
+      );
+    }
 
-    _ghostFillPaint.color = snap.isValid
-        ? _palette.validGhostFill
-        : _palette.invalidGhostFill;
-    _ghostOutlinePaint
-      ..color = snap.isValid
+    if (slotIndex != null && slotIndex < runEngine.tray.length) {
+      final slot = runEngine.tray[slotIndex];
+      final variant = slot.variant;
+      final radius = (_layout.cellSize * 0.16).clamp(2.0, 6.0);
+      final outlineColor = isValid
           ? _palette.validGhostOutline
-          : _palette.invalidGhostOutline
-      ..strokeWidth = 2.2;
+          : _palette.invalidGhostOutline;
 
-    for (final cell in variant.cells) {
-      final bx = snap.boardX + cell.x;
-      final by = snap.boardY + cell.y;
-      if (bx < 0 ||
-          bx >= Tuning.boardSize ||
-          by < 0 ||
-          by >= Tuning.boardSize) {
-        continue;
-      }
-      final rect = _cellRect(bx, by, inset: 1.8);
-      final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-      canvas.drawRRect(rrect, _ghostFillPaint);
-      canvas.drawRRect(rrect, _ghostOutlinePaint);
+      _ghostFillPaint.color = isValid
+          ? _palette.validGhostFill
+          : _palette.invalidGhostFill;
+      _ghostOutlinePaint
+        ..color = outlineColor
+        ..strokeWidth = 2.2;
+      _ghostCrosshatchPaint
+        ..color = outlineColor
+        ..strokeWidth = 2.0;
 
-      if (_palette.showBlockGlyphs) {
-        _blockPainter.drawShapeGlyph(
-          canvas,
-          center: rect.center,
-          radius: rect.shortestSide * 0.22,
-          glyph: KuboThemePalette.glyphForColorId(slot.colorId),
-          color:
-              (snap.isValid
-                      ? _palette.validGhostOutline
-                      : _palette.invalidGhostOutline)
-                  .withValues(alpha: 0.9),
-        );
+      for (final cell in variant.cells) {
+        final bx = originX + cell.x;
+        final by = originY + cell.y;
+        if (bx < 0 ||
+            bx >= Tuning.boardSize ||
+            by < 0 ||
+            by >= Tuning.boardSize) {
+          continue;
+        }
+        final rect = _cellRect(bx, by, inset: 1.8);
+        final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+        canvas.drawRRect(rrect, _ghostFillPaint);
+
+        if (isValid) {
+          canvas.drawRRect(rrect, _ghostOutlinePaint);
+        } else {
+          // H1: Non-color-encoded invalid state (dashed outline + diagonal X crosshatch).
+          _drawDashedRect(canvas, rect, _ghostOutlinePaint);
+          final inset = rect.shortestSide * 0.22;
+          canvas.drawLine(
+            Offset(rect.left + inset, rect.top + inset),
+            Offset(rect.right - inset, rect.bottom - inset),
+            _ghostCrosshatchPaint,
+          );
+          canvas.drawLine(
+            Offset(rect.right - inset, rect.top + inset),
+            Offset(rect.left + inset, rect.bottom - inset),
+            _ghostCrosshatchPaint,
+          );
+        }
+
+        if (_palette.showBlockGlyphs && isValid) {
+          _blockPainter.drawShapeGlyph(
+            canvas,
+            center: rect.center,
+            radius: rect.shortestSide * 0.22,
+            glyph: KuboThemePalette.glyphForColorId(slot.colorId),
+            color: outlineColor.withValues(alpha: 0.9),
+          );
+        }
       }
     }
+
+    // Keyboard cursor anchor frame (C1)
+    if (_keyboardCursorActive && _draggedSlotIndex == null) {
+      final cursorRect = _cellRect(_cursorCol, _cursorRow, inset: 0.8);
+      _cursorPaint
+        ..color = _palette.uiAccent
+        ..strokeWidth = 2.6;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(cursorRect, const Radius.circular(5)),
+        _cursorPaint,
+      );
+    }
+  }
+
+  void _drawDashedRect(Canvas canvas, Rect rect, Paint paint) {
+    const dashLen = 5.0;
+    const gapLen = 3.5;
+
+    void drawDashedLine(Offset start, Offset end) {
+      final dx = end.dx - start.dx;
+      final dy = end.dy - start.dy;
+      final totalLen = math.sqrt(dx * dx + dy * dy);
+      if (totalLen <= 0.1) return;
+      final ux = dx / totalLen;
+      final uy = dy / totalLen;
+      var dist = 0.0;
+      while (dist < totalLen) {
+        final next = math.min(dist + dashLen, totalLen);
+        canvas.drawLine(
+          Offset(start.dx + ux * dist, start.dy + uy * dist),
+          Offset(start.dx + ux * next, start.dy + uy * next),
+          paint,
+        );
+        dist += dashLen + gapLen;
+      }
+    }
+
+    drawDashedLine(rect.topLeft, rect.topRight);
+    drawDashedLine(rect.topRight, rect.bottomRight);
+    drawDashedLine(rect.bottomRight, rect.bottomLeft);
+    drawDashedLine(rect.bottomLeft, rect.topLeft);
   }
 
   void _renderBoardFeedbackOverlays(Canvas canvas) {
@@ -1088,13 +1436,18 @@ class KuboSnapGame extends FlameGame with DragCallbacks {
         slotRect,
         const Radius.circular(12),
       );
+      final isSelected = _selectedSlotIndex == i && _draggedSlotIndex == null;
 
-      _surfacePaint.color = _palette.traySlotFill;
+      _surfacePaint.color = isSelected
+          ? _palette.uiAccent.withValues(alpha: 0.14)
+          : _palette.traySlotFill;
       canvas.drawRRect(rrect, _surfacePaint);
 
       _borderPaint
-        ..color = _palette.traySlotBorder.withValues(alpha: 0.65)
-        ..strokeWidth = 1.4;
+        ..color = isSelected
+            ? _palette.uiAccent
+            : _palette.traySlotBorder.withValues(alpha: 0.8)
+        ..strokeWidth = isSelected ? 3.0 : 1.5;
       canvas.drawRRect(rrect, _borderPaint);
 
       if (i >= tray.length) continue;

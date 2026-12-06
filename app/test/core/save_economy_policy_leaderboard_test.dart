@@ -28,6 +28,59 @@ void main() {
         roundTrip.entitlements.themes,
         containsAll(['classic', 'monochrome', 'sunset']),
       );
+      expect(roundTrip.player.sessionCount, 0);
+      expect(roundTrip.flags.ageVerified, isFalse);
+      expect(roundTrip.flags.personalizedAdsAllowed, isFalse);
+      expect(roundTrip.flags.blockedUids, isEmpty);
+      expect(roundTrip.flags.offlineQueue, isEmpty);
+    });
+
+    test('persists sessionCount, ageVerified, personalizedAdsAllowed, blockedUids, and caps offlineQueue at 20', () {
+      // Backward-compat: older v1 save lacking new fields parses cleanly.
+      final legacyV1 = SaveData.fromJson({
+        'version': 1,
+        'player': {'bestScore': 999, 'totalRuns': 4},
+        'flags': {'consentGranted': true, 'ftueComplete': true},
+      });
+      expect(legacyV1.player.sessionCount, 0);
+      expect(legacyV1.flags.ageVerified, isFalse);
+      expect(legacyV1.flags.personalizedAdsAllowed, isFalse);
+      expect(legacyV1.flags.blockedUids, isEmpty);
+      expect(legacyV1.flags.offlineQueue, isEmpty);
+
+      // 25 queued entries -> capped at latest 20 on copyWith/toJson and fromJson.
+      final rawQueue = [
+        for (var i = 0; i < 25; i++)
+          <String, dynamic>{'id': 'run_$i', 'score': i * 100},
+      ];
+      final updated = legacyV1.copyWith(
+        player: legacyV1.player.copyWith(sessionCount: 7),
+        flags: legacyV1.flags.copyWith(
+          ageVerified: true,
+          personalizedAdsAllowed: true,
+          blockedUids: ['uid_a', 'uid_b', 'uid_a', '  '],
+          offlineQueue: rawQueue,
+        ),
+      );
+      expect(updated.player.sessionCount, 7);
+      expect(updated.flags.ageVerified, isTrue);
+      expect(updated.flags.personalizedAdsAllowed, isTrue);
+      expect(updated.flags.blockedUids, ['uid_a', 'uid_b']);
+      expect(updated.flags.offlineQueue.length, 20);
+      expect(updated.flags.offlineQueue.first['id'], 'run_5');
+      expect(updated.flags.offlineQueue.last['id'], 'run_24');
+
+      // Also enforce cap on direct fromJson parse with >20 entries.
+      final json = updated.toJson();
+      (json['flags'] as Map<String, dynamic>)['offlineQueue'] = rawQueue;
+      final reparsed = SaveData.fromJson(json);
+      expect(reparsed.player.sessionCount, 7);
+      expect(reparsed.flags.ageVerified, isTrue);
+      expect(reparsed.flags.personalizedAdsAllowed, isTrue);
+      expect(reparsed.flags.blockedUids, ['uid_a', 'uid_b']);
+      expect(reparsed.flags.offlineQueue.length, 20);
+      expect(reparsed.flags.offlineQueue.first['id'], 'run_5');
+      expect(reparsed.flags.offlineQueue.last['id'], 'run_24');
     });
   });
 
@@ -589,8 +642,9 @@ void main() {
       );
     });
 
-    test('DisplayNameValidator blocks profanity, URLs, phones, impersonation, >14 chars', () {
+    test('DisplayNameValidator blocks profanity, leetspeak evasion, URLs, phones, impersonation, >14 chars', () {
       expect(DisplayNameValidator.validate('KuboHero_99').valid, isTrue);
+      expect(DisplayNameValidator.validate('Player-1000').valid, isTrue);
       expect(
         DisplayNameValidator.validate('ThisNameIsWayTooLong').reason,
         'TOO_LONG',
@@ -606,6 +660,29 @@ void main() {
       );
       expect(DisplayNameValidator.validate('Pacer01').reason, 'BLOCKED_TERM');
       expect(DisplayNameValidator.validate('anjing123').reason, 'BLOCKED_TERM');
+      // RT-14: Leetspeak normalization matches backend moderation rules
+      expect(
+        DisplayNameValidator.normalizeForModeration(r'P4c3r-01_@$'),
+        'paceroias',
+      );
+      for (final spoof in [
+        'P4cer-01',
+        'p4c3r',
+        'Adm1n',
+        'Kub0Snap',
+        'f4ck',
+        '4nj1ng',
+        '5h17',
+        'm0d3r4t0r',
+        '5t4ff',
+        '0ff1c14l',
+        'k0nt0l',
+        'G_M',
+      ]) {
+        final res = DisplayNameValidator.validate(spoof);
+        expect(res.valid, isFalse, reason: 'Expected $spoof to be blocked');
+        expect(res.reason, 'BLOCKED_TERM', reason: 'Wrong reason for $spoof');
+      }
       expect(
         DisplayNameValidator.sanitizeOrDefault(
           'http://spam.com',

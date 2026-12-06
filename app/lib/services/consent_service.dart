@@ -11,23 +11,48 @@ import '../core/service_ports.dart';
 /// safely to [ConsentStatus.nonPersonalizedOnly] on Web, desktop, or UMP error
 /// so core gameplay always remains playable.
 final class UmpConsentService implements ConsentPort {
-  final bool isChildAccount;
   final Duration timeout;
   final void Function(Object error, StackTrace stack)? onError;
+  final gma.ConsentInformation? _injectedUmp;
+  final Future<gma.FormError?> Function()? _loadAndShowFormOverride;
+  final Future<gma.FormError?> Function()? _showPrivacyOptionsOverride;
+  final bool? _isMobilePlatformOverride;
 
+  bool _isChildAccount;
+  bool _personalizedAdsAllowed;
   ConsentStatus _status;
 
   UmpConsentService({
-    this.isChildAccount = false,
+    bool isChildAccount = false,
+    bool personalizedAdsAllowed = false,
     this.timeout = const Duration(seconds: 8),
     ConsentStatus initialStatus = ConsentStatus.unknown,
     this.onError,
-  }) : _status = initialStatus;
+    gma.ConsentInformation? consentInformation,
+    this._loadAndShowFormOverride,
+    this._showPrivacyOptionsOverride,
+    this._isMobilePlatformOverride,
+  }) : _isChildAccount = isChildAccount,
+       _personalizedAdsAllowed = isChildAccount
+           ? false
+           : personalizedAdsAllowed,
+       _status = initialStatus,
+       _injectedUmp = consentInformation;
+
+  gma.ConsentInformation get _ump =>
+      _injectedUmp ?? gma.ConsentInformation.instance;
 
   bool get _isMobilePlatform =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+      _isMobilePlatformOverride ??
+      (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS));
+
+  @override
+  bool get isChildAccount => _isChildAccount;
+
+  @override
+  bool get personalizedAdsAllowed => _personalizedAdsAllowed;
 
   @override
   ConsentStatus get status => _status;
@@ -39,7 +64,37 @@ final class UmpConsentService implements ConsentPort {
 
   @override
   bool get useNonPersonalizedAds =>
-      isChildAccount || _status != ConsentStatus.personalizedGranted;
+      _isChildAccount ||
+      !_personalizedAdsAllowed ||
+      _status != ConsentStatus.personalizedGranted;
+
+  @override
+  Future<void> setChildAccount(bool isChild) async {
+    _isChildAccount = isChild;
+    if (_isChildAccount) {
+      _personalizedAdsAllowed = false;
+      if (_status == ConsentStatus.personalizedGranted) {
+        _status = ConsentStatus.nonPersonalizedOnly;
+      }
+    }
+  }
+
+  @override
+  Future<void> setPersonalizedAdsAllowed(bool allowed) async {
+    _personalizedAdsAllowed = _isChildAccount ? false : allowed;
+    if (!_personalizedAdsAllowed &&
+        _status == ConsentStatus.personalizedGranted) {
+      _status = ConsentStatus.nonPersonalizedOnly;
+    }
+  }
+
+  Future<bool> _safeCanRequestAds() async {
+    try {
+      return await _ump.canRequestAds();
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<ConsentStatus> requestConsentIfRequired() async {
@@ -50,13 +105,13 @@ final class UmpConsentService implements ConsentPort {
 
     try {
       final params = gma.ConsentRequestParameters(
-        tagForUnderAgeOfConsent: isChildAccount,
+        tagForUnderAgeOfConsent: _isChildAccount,
       );
 
       final infoCompleter = Completer<void>();
       runZonedGuarded(
         () {
-          gma.ConsentInformation.instance.requestConsentInfoUpdate(
+          _ump.requestConsentInfoUpdate(
             params,
             () {
               if (!infoCompleter.isCompleted) infoCompleter.complete();
@@ -80,22 +135,29 @@ final class UmpConsentService implements ConsentPort {
       );
       await infoCompleter.future.timeout(timeout);
 
-      final formCompleter = Completer<gma.FormError?>();
-      await gma.ConsentForm.loadAndShowConsentFormIfRequired((
-        gma.FormError? formError,
-      ) {
-        if (!formCompleter.isCompleted) {
-          formCompleter.complete(formError);
-        }
-      }).timeout(timeout);
-      await formCompleter.future.timeout(timeout);
+      if (_loadAndShowFormOverride != null) {
+        await _loadAndShowFormOverride().timeout(timeout);
+      } else {
+        final formCompleter = Completer<gma.FormError?>();
+        await gma.ConsentForm.loadAndShowConsentFormIfRequired((
+          gma.FormError? formError,
+        ) {
+          if (!formCompleter.isCompleted) {
+            formCompleter.complete(formError);
+          }
+        }).timeout(timeout);
+        await formCompleter.future.timeout(timeout);
+      }
 
       _status = await _resolveStatusFromUmp();
       return _status;
     } catch (error, stack) {
       onError?.call(error, stack);
-      // Safe fallback: non-personalized ads only; never block core gameplay.
-      _status = ConsentStatus.nonPersonalizedOnly;
+      // Fail closed if UMP has not verified canRequestAds().
+      final canRequest = await _safeCanRequestAds();
+      _status = canRequest
+          ? ConsentStatus.nonPersonalizedOnly
+          : ConsentStatus.denied;
       return _status;
     }
   }
@@ -110,18 +172,27 @@ final class UmpConsentService implements ConsentPort {
     }
 
     try {
-      final completer = Completer<gma.FormError?>();
-      await gma.ConsentForm.showPrivacyOptionsForm((gma.FormError? formError) {
-        if (!completer.isCompleted) {
-          completer.complete(formError);
-        }
-      });
-      await completer.future;
+      if (_showPrivacyOptionsOverride != null) {
+        await _showPrivacyOptionsOverride();
+      } else {
+        final completer = Completer<gma.FormError?>();
+        await gma.ConsentForm.showPrivacyOptionsForm((
+          gma.FormError? formError,
+        ) {
+          if (!completer.isCompleted) {
+            completer.complete(formError);
+          }
+        });
+        await completer.future;
+      }
       _status = await _resolveStatusFromUmp();
       return _status;
     } catch (error, stack) {
       onError?.call(error, stack);
-      if (_status == ConsentStatus.unknown) {
+      final canRequest = await _safeCanRequestAds();
+      if (!canRequest) {
+        _status = ConsentStatus.denied;
+      } else if (_status == ConsentStatus.unknown) {
         _status = ConsentStatus.nonPersonalizedOnly;
       }
       return _status;
@@ -129,16 +200,14 @@ final class UmpConsentService implements ConsentPort {
   }
 
   Future<ConsentStatus> _resolveStatusFromUmp() async {
-    final canRequest = await gma.ConsentInformation.instance.canRequestAds();
-    final umpStatus = await gma.ConsentInformation.instance.getConsentStatus();
+    final canRequest = await _ump.canRequestAds();
+    final umpStatus = await _ump.getConsentStatus();
 
-    if (isChildAccount) {
-      return canRequest
-          ? ConsentStatus.nonPersonalizedOnly
-          : ConsentStatus.denied;
-    }
     if (!canRequest) {
       return ConsentStatus.denied;
+    }
+    if (_isChildAccount || !_personalizedAdsAllowed) {
+      return ConsentStatus.nonPersonalizedOnly;
     }
     switch (umpStatus) {
       case gma.ConsentStatus.obtained:
@@ -156,7 +225,8 @@ final class FakeConsentService implements ConsentPort {
   ConsentStatus _status;
   ConsentStatus nextRequestResult;
   ConsentStatus? nextPrivacyOptionsResult;
-  final bool isChildAccount;
+  bool _isChildAccount;
+  bool _personalizedAdsAllowed;
 
   int requestCount = 0;
   int privacyOptionsCount = 0;
@@ -165,12 +235,35 @@ final class FakeConsentService implements ConsentPort {
     ConsentStatus initialStatus = ConsentStatus.unknown,
     this.nextRequestResult = ConsentStatus.personalizedGranted,
     this.nextPrivacyOptionsResult,
-    this.isChildAccount = false,
-  }) : _status = initialStatus;
+    bool isChildAccount = false,
+    bool? personalizedAdsAllowed,
+  }) : _status = initialStatus,
+       _isChildAccount = isChildAccount,
+       _personalizedAdsAllowed = isChildAccount
+           ? false
+           : (personalizedAdsAllowed ??
+                 nextRequestResult == ConsentStatus.personalizedGranted);
 
   void setStatus(ConsentStatus value) {
+    if (_isChildAccount && value == ConsentStatus.personalizedGranted) {
+      _status = ConsentStatus.nonPersonalizedOnly;
+      _personalizedAdsAllowed = false;
+      return;
+    }
     _status = value;
+    if (value == ConsentStatus.personalizedGranted) {
+      _personalizedAdsAllowed = true;
+    } else if (value == ConsentStatus.nonPersonalizedOnly ||
+        value == ConsentStatus.denied) {
+      _personalizedAdsAllowed = false;
+    }
   }
+
+  @override
+  bool get isChildAccount => _isChildAccount;
+
+  @override
+  bool get personalizedAdsAllowed => _personalizedAdsAllowed;
 
   @override
   ConsentStatus get status => _status;
@@ -182,13 +275,36 @@ final class FakeConsentService implements ConsentPort {
 
   @override
   bool get useNonPersonalizedAds =>
-      isChildAccount || _status != ConsentStatus.personalizedGranted;
+      _isChildAccount ||
+      !_personalizedAdsAllowed ||
+      _status != ConsentStatus.personalizedGranted;
+
+  @override
+  Future<void> setChildAccount(bool isChild) async {
+    _isChildAccount = isChild;
+    if (_isChildAccount) {
+      _personalizedAdsAllowed = false;
+      if (_status == ConsentStatus.personalizedGranted) {
+        _status = ConsentStatus.nonPersonalizedOnly;
+      }
+    }
+  }
+
+  @override
+  Future<void> setPersonalizedAdsAllowed(bool allowed) async {
+    _personalizedAdsAllowed = _isChildAccount ? false : allowed;
+    if (!_personalizedAdsAllowed &&
+        _status == ConsentStatus.personalizedGranted) {
+      _status = ConsentStatus.nonPersonalizedOnly;
+    }
+  }
 
   @override
   Future<ConsentStatus> requestConsentIfRequired() async {
     requestCount++;
     _status =
-        isChildAccount && nextRequestResult == ConsentStatus.personalizedGranted
+        (_isChildAccount || !_personalizedAdsAllowed) &&
+            nextRequestResult == ConsentStatus.personalizedGranted
         ? ConsentStatus.nonPersonalizedOnly
         : nextRequestResult;
     return _status;
@@ -198,7 +314,9 @@ final class FakeConsentService implements ConsentPort {
   Future<ConsentStatus> openPrivacyOptions() async {
     privacyOptionsCount++;
     final target = nextPrivacyOptionsResult ?? _status;
-    _status = isChildAccount && target == ConsentStatus.personalizedGranted
+    _status =
+        (_isChildAccount || !_personalizedAdsAllowed) &&
+            target == ConsentStatus.personalizedGranted
         ? ConsentStatus.nonPersonalizedOnly
         : target;
     return _status;

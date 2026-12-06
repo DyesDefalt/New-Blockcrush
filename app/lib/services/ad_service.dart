@@ -39,18 +39,23 @@ abstract final class AdUnitIds {
 /// - Never throws or retry-loops on `onAdFailedToLoad`.
 /// - Gracefully disables on Web or unsupported desktop/test hosts.
 final class AdMobAdService implements AdPort {
-  final bool isChild;
   final String bannerUnitId;
   final String interstitialUnitId;
   final String rewardedUnitId;
   final void Function(Object error, StackTrace stack)? onError;
+  final Future<void> Function(RequestConfiguration config)?
+  _updateRequestConfigOverride;
+  final bool? _isMobilePlatformOverride;
 
   final ValueNotifier<BannerAd?> _menuBannerNotifier = ValueNotifier<BannerAd?>(
     null,
   );
 
+  bool _isChild;
+  bool _personalizedAdsAllowed;
   bool _initialized = false;
   bool _consentGranted = false;
+  bool _initNonPersonalizedOnly = true;
   bool _nonPersonalizedOnly = true;
   bool _menuBannerVisible = false;
   bool _isLoadingInterstitial = false;
@@ -60,18 +65,27 @@ final class AdMobAdService implements AdPort {
   RewardedAd? _rewardedAd;
 
   AdMobAdService({
-    this.isChild = false,
+    bool isChild = false,
+    bool personalizedAdsAllowed = false,
     this.bannerUnitId = AdUnitIds.banner,
     this.interstitialUnitId = AdUnitIds.interstitial,
     this.rewardedUnitId = AdUnitIds.rewarded,
     this.onError,
-  });
+    this._updateRequestConfigOverride,
+    this._isMobilePlatformOverride,
+  }) : _isChild = isChild,
+       _personalizedAdsAllowed = isChild ? false : personalizedAdsAllowed {
+    _nonPersonalizedOnly = _isChild || !_personalizedAdsAllowed;
+  }
 
   bool get _isMobilePlatform =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+      _isMobilePlatformOverride ??
+      (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS));
 
+  bool get isChild => _isChild;
+  bool get personalizedAdsAllowed => _personalizedAdsAllowed;
   bool get isInitialized => _initialized;
   bool get nonPersonalizedOnly => _nonPersonalizedOnly;
 
@@ -79,8 +93,62 @@ final class AdMobAdService implements AdPort {
   /// Always `null` during gameplay, on Web, or when Remove Ads is active.
   ValueListenable<BannerAd?> get menuBannerAd => _menuBannerNotifier;
 
-  AdRequest _buildAdRequest() =>
-      AdRequest(nonPersonalizedAds: _nonPersonalizedOnly);
+  void _recomputeNonPersonalized() {
+    _nonPersonalizedOnly =
+        _isChild ||
+        !_personalizedAdsAllowed ||
+        !_consentGranted ||
+        _initNonPersonalizedOnly;
+  }
+
+  AdRequest _buildAdRequest() => AdRequest(
+    nonPersonalizedAds:
+        !_personalizedAdsAllowed || _isChild || _nonPersonalizedOnly,
+  );
+
+  /// Exposes the effective [AdRequest] configuration for testing and audits.
+  @visibleForTesting
+  AdRequest buildAdRequestForTesting() => _buildAdRequest();
+
+  Future<void> _applyRequestConfiguration() async {
+    final config = RequestConfiguration(
+      maxAdContentRating: MaxAdContentRating.g,
+      ageRestrictedTreatment: _isChild
+          ? AgeRestrictedTreatment.child
+          : AgeRestrictedTreatment.unspecified,
+    );
+    if (_updateRequestConfigOverride != null) {
+      await _updateRequestConfigOverride(config);
+      return;
+    }
+    if (!_isMobilePlatform) return;
+    await MobileAds.instance.updateRequestConfiguration(config);
+  }
+
+  @override
+  Future<void> setChildAccount(bool isChild) async {
+    _isChild = isChild;
+    if (_isChild) {
+      _personalizedAdsAllowed = false;
+    }
+    _recomputeNonPersonalized();
+
+    if (!_isMobilePlatform && _updateRequestConfigOverride == null) return;
+    try {
+      await _applyRequestConfiguration();
+    } catch (error, stack) {
+      onError?.call(error, stack);
+    }
+  }
+
+  @override
+  Future<void> setPersonalizedAdsAllowed(bool allowed) async {
+    _personalizedAdsAllowed = _isChild ? false : allowed;
+    if (_personalizedAdsAllowed) {
+      _initNonPersonalizedOnly = false;
+    }
+    _recomputeNonPersonalized();
+  }
 
   @override
   Future<void> initialize({
@@ -89,9 +157,12 @@ final class AdMobAdService implements AdPort {
   }) async {
     _initialized = true;
     _consentGranted = consentGranted;
-    _nonPersonalizedOnly = isChild || nonPersonalizedOnly || !consentGranted;
+    _initNonPersonalizedOnly = nonPersonalizedOnly;
+    // Skip personalized ads on init whenever personalizedAdsAllowed == false or child.
+    _recomputeNonPersonalized();
 
-    if (!_consentGranted || !_isMobilePlatform) {
+    if (!_consentGranted ||
+        (!_isMobilePlatform && _updateRequestConfigOverride == null)) {
       return;
     }
 
@@ -99,15 +170,10 @@ final class AdMobAdService implements AdPort {
     runZonedGuarded(
       () async {
         try {
-          await MobileAds.instance.updateRequestConfiguration(
-            RequestConfiguration(
-              maxAdContentRating: MaxAdContentRating.g,
-              ageRestrictedTreatment: isChild
-                  ? AgeRestrictedTreatment.child
-                  : AgeRestrictedTreatment.unspecified,
-            ),
-          );
-          await MobileAds.instance.initialize();
+          await _applyRequestConfiguration();
+          if (_isMobilePlatform) {
+            await MobileAds.instance.initialize();
+          }
         } catch (error, stack) {
           onError?.call(error, stack);
         } finally {
@@ -339,6 +405,9 @@ final class FakeAdService implements AdPort {
   bool initializeCalled = false;
   bool consentGranted = false;
   bool nonPersonalizedOnly = true;
+  bool isChildAccount;
+  bool? _personalizedAdsAllowed;
+  int setChildAccountCallCount = 0;
   int interstitialShownCount = 0;
   int preloadInterstitialCount = 0;
   int preloadRewardedCount = 0;
@@ -354,12 +423,19 @@ final class FakeAdService implements AdPort {
       Queue<AdRewardOutcome>();
 
   FakeAdService({
+    this.isChildAccount = false,
+    bool? personalizedAdsAllowed,
     this._interstitialReady = false,
     this._rewardedReady = false,
     this.failNextInterstitialLoad = false,
     this.failNextRewardedLoad = false,
     this.defaultRewardedOutcome = AdRewardOutcome.earned,
-  });
+  }) : _personalizedAdsAllowed = isChildAccount
+           ? false
+           : personalizedAdsAllowed;
+
+  bool get personalizedAdsAllowed =>
+      !isChildAccount && (_personalizedAdsAllowed ?? !nonPersonalizedOnly);
 
   void setInterstitialReady(bool ready) => _interstitialReady = ready;
   void setRewardedReady(bool ready) => _rewardedReady = ready;
@@ -369,13 +445,37 @@ final class FakeAdService implements AdPort {
   }
 
   @override
+  Future<void> setChildAccount(bool isChild) async {
+    setChildAccountCallCount++;
+    isChildAccount = isChild;
+    if (isChildAccount) {
+      _personalizedAdsAllowed = false;
+      nonPersonalizedOnly = true;
+    }
+  }
+
+  @override
+  Future<void> setPersonalizedAdsAllowed(bool allowed) async {
+    _personalizedAdsAllowed = isChildAccount ? false : allowed;
+    if (_personalizedAdsAllowed == false || isChildAccount) {
+      nonPersonalizedOnly = true;
+    } else if (initializeCalled && consentGranted) {
+      nonPersonalizedOnly = false;
+    }
+  }
+
+  @override
   Future<void> initialize({
     required bool consentGranted,
     required bool nonPersonalizedOnly,
   }) async {
     initializeCalled = true;
     this.consentGranted = consentGranted;
-    this.nonPersonalizedOnly = nonPersonalizedOnly || !consentGranted;
+    this.nonPersonalizedOnly =
+        isChildAccount ||
+        nonPersonalizedOnly ||
+        !consentGranted ||
+        _personalizedAdsAllowed == false;
   }
 
   @override

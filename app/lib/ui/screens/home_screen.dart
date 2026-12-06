@@ -17,6 +17,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final localeCode = Localizations.localeOf(context).languageCode;
     final save = controller.save;
     final scheme = Theme.of(context).colorScheme;
     final leagueEntries =
@@ -34,11 +35,14 @@ class HomeScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    l10n.appTitle,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.appTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
                 QuickA11yIconButton(controller: controller),
@@ -72,7 +76,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Stat pills
+                    // Stat pills with descriptive screen reader units (H4)
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -80,16 +84,24 @@ class HomeScreen extends StatelessWidget {
                         KuboStatPill(
                           icon: Icons.monetization_on_rounded,
                           label: l10n.coinsWithLabel(save.player.coins),
+                          semanticsLabel: l10n.coinsWithLabel(
+                            save.player.coins,
+                          ),
                           color: controller.palette.comboGold,
                         ),
                         KuboStatPill(
                           icon: Icons.military_tech_rounded,
                           label: l10n.levelBadge(save.player.level),
+                          semanticsLabel: l10n.levelBadge(save.player.level),
                           color: scheme.primary,
                         ),
                         KuboStatPill(
+                          key: const Key('home_streak_pill'),
                           icon: Icons.local_fire_department_rounded,
                           label: l10n.dailyStreakBadge(save.daily.streak),
+                          semanticsLabel: l10n.dailyStreakLabel(
+                            save.daily.streak,
+                          ),
                           color: const Color(0xFFFB923C),
                         ),
                       ],
@@ -100,26 +112,39 @@ class HomeScreen extends StatelessWidget {
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.bestScoreFull,
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              formatScore(save.player.bestScore),
-                              style: Theme.of(context).textTheme.headlineMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                        child: Semantics(
+                          label:
+                              '${l10n.bestScoreFull}: ${formatScore(save.player.bestScore, locale: localeCode)}',
+                          child: ExcludeSemantics(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.bestScoreFull,
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  formatScore(
+                                    save.player.bestScore,
+                                    locale: localeCode,
                                   ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -147,17 +172,85 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    // Weekly League Mini-Card protected by LeagueFailClosedGuard
-                    LeagueFailClosedGuard(
-                      entries: leagueEntries,
-                      forceAuditFailure:
-                          controller.forceLeaderboardAuditFailure,
-                      child: _WeeklyLeagueMiniCard(
-                        controller: controller,
-                        tier: currentTier,
+                    // RT-03 / RT-10: Respect minor lockout & Remote Config kill switch
+                    if (controller.isChildAccount)
+                      Card(
+                        key: const Key('home_child_safe_card'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.shield_outlined,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(
+                                        l10n.ageGateUnder13Badge,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                l10n.leagueMinorBlockedBody,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (!controller.isLeaderboardEnabled)
+                      Card(
+                        key: const Key('home_league_maintenance_card'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  l10n.leagueMaintenanceTitle,
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                l10n.leagueMaintenanceBody,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      LeagueFailClosedGuard(
                         entries: leagueEntries,
+                        forceAuditFailure:
+                            controller.forceLeaderboardAuditFailure,
+                        child: _WeeklyLeagueMiniCard(
+                          controller: controller,
+                          tier: currentTier,
+                          entries: leagueEntries,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 12),
 
                     // Meta progression buttons (Daily Login, Daily Gift, Missions, Achievements)
@@ -256,9 +349,12 @@ class HomeScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      l10n.dailyLoginTitle,
-                      style: Theme.of(ctx).textTheme.titleLarge,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.dailyLoginTitle,
+                        style: Theme.of(ctx).textTheme.titleLarge,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -270,13 +366,19 @@ class HomeScreen extends StatelessWidget {
                           i < Tuning.dailyLoginRewards.length;
                           i++
                         )
-                          Chip(
-                            label: Text(
-                              '${l10n.dailyLoginDay(i + 1)}: +${Tuning.dailyLoginRewards[i]}',
+                          Semantics(
+                            label:
+                                '${l10n.dailyLoginDay(i + 1)}, ${l10n.coinsEarned(Tuning.dailyLoginRewards[i])}, ${i < currentDay ? l10n.claimed : l10n.claim}',
+                            child: ExcludeSemantics(
+                              child: Chip(
+                                label: Text(
+                                  '${l10n.dailyLoginDay(i + 1)}: +${Tuning.dailyLoginRewards[i]}',
+                                ),
+                                avatar: i < currentDay
+                                    ? const Icon(Icons.check_circle, size: 18)
+                                    : null,
+                              ),
                             ),
-                            avatar: i < currentDay
-                                ? const Icon(Icons.check_circle, size: 18)
-                                : null,
                           ),
                       ],
                     ),
@@ -327,9 +429,12 @@ class HomeScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      l10n.dailyMissionsTitle,
-                      style: Theme.of(ctx).textTheme.titleLarge,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.dailyMissionsTitle,
+                        style: Theme.of(ctx).textTheme.titleLarge,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     for (final m in missions) ...[
@@ -342,6 +447,11 @@ class HomeScreen extends StatelessWidget {
                           final claimed =
                               sameDate && eco.claimedMissionIds.contains(m.id);
                           final ready = clamped >= m.target && !claimed;
+                          final title = _missionTitle(l10n, m);
+                          final progressText = l10n.missionProgress(
+                            clamped,
+                            m.target,
+                          );
                           return Card(
                             child: Padding(
                               padding: const EdgeInsets.all(12),
@@ -352,7 +462,7 @@ class HomeScreen extends StatelessWidget {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          _missionTitle(l10n, m),
+                                          title,
                                           style: Theme.of(itemCtx)
                                               .textTheme
                                               .titleSmall,
@@ -367,15 +477,15 @@ class HomeScreen extends StatelessWidget {
                                     value: m.target > 0
                                         ? clamped / m.target
                                         : 0,
+                                    semanticsLabel: title,
+                                    semanticsValue: progressText,
                                   ),
                                   const SizedBox(height: 6),
                                   Row(
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(
-                                        l10n.missionProgress(clamped, m.target),
-                                      ),
+                                      Text(progressText),
                                       FilledButton(
                                         style: FilledButton.styleFrom(
                                           minimumSize: const Size(88, 48),
@@ -431,25 +541,36 @@ class HomeScreen extends StatelessWidget {
                     controller: scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                     children: [
-                      Text(
-                        l10n.achievementsTitle,
-                        style: Theme.of(scrollCtx).textTheme.titleLarge,
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.achievementsTitle,
+                          style: Theme.of(scrollCtx).textTheme.titleLarge,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       for (final ach in AchievementCatalog.all)
-                        Card(
-                          child: ListTile(
-                            leading: Icon(
-                              unlocked.contains(ach.id)
-                                  ? Icons.emoji_events_rounded
-                                  : Icons.lock_outline_rounded,
-                              color: unlocked.contains(ach.id)
-                                  ? controller.palette.comboGold
-                                  : null,
+                        Semantics(
+                          label:
+                              '${_achievementTitle(l10n, ach.id)}, ${_achievementDesc(l10n, ach.id)}, ${unlocked.contains(ach.id) ? l10n.claimed : l10n.a11yPieceStatusBlocked}, ${l10n.coinsEarned(ach.rewardCoins)}',
+                          child: ExcludeSemantics(
+                            child: Card(
+                              child: ListTile(
+                                leading: Icon(
+                                  unlocked.contains(ach.id)
+                                      ? Icons.emoji_events_rounded
+                                      : Icons.lock_outline_rounded,
+                                  color: unlocked.contains(ach.id)
+                                      ? controller.palette.comboGold
+                                      : null,
+                                ),
+                                title: Text(_achievementTitle(l10n, ach.id)),
+                                subtitle: Text(_achievementDesc(l10n, ach.id)),
+                                trailing: Text(
+                                  l10n.coinsEarned(ach.rewardCoins),
+                                ),
+                              ),
                             ),
-                            title: Text(_achievementTitle(l10n, ach.id)),
-                            subtitle: Text(_achievementDesc(l10n, ach.id)),
-                            trailing: Text(l10n.coinsEarned(ach.rewardCoins)),
                           ),
                         ),
                     ],
@@ -522,6 +643,7 @@ class _WeeklyLeagueMiniCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final localeCode = Localizations.localeOf(context).languageCode;
     final topPreview = entries.take(3).toList();
 
     return Card(
@@ -533,14 +655,22 @@ class _WeeklyLeagueMiniCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.leaderboard_rounded, color: tierAccentColor(tier)),
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.leaderboard_rounded,
+                    color: tierAccentColor(tier),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    '${l10n.leagueWeeklyTab} • ${localizedTierName(l10n, tier)}',
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      '${l10n.leagueWeeklyTab} • ${localizedTierName(l10n, tier)}',
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
@@ -557,14 +687,15 @@ class _WeeklyLeagueMiniCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(
                     children: [
-                      SizedBox(
-                        width: 28,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 28),
                         child: Text(
                           '#${entry.rank ?? '-'}',
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Wrap(
                           spacing: 6,
@@ -581,7 +712,7 @@ class _WeeklyLeagueMiniCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        formatScore(entry.score),
+                        formatScore(entry.score, locale: localeCode),
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
                               fontFeatures: const [

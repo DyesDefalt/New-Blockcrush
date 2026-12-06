@@ -850,4 +850,201 @@ class AppLocalizationsEn extends AppLocalizations {
   String semanticsScoreSummary(int score, int best) {
     return 'Score $score, best $best';
   }
+
+  @override
+  String get ageGateTitle => 'Confirm Your Birth Year';
+
+  @override
+  String get ageGateBody =>
+      'Enter your birth year so KuboSnap can apply the right privacy, advertising, and leaderboard protections for your age.';
+
+  @override
+  String get ageGatePromptYear => 'Birth Year';
+
+  @override
+  String get ageGateConfirm => 'Continue';
+
+  @override
+  String get ageGateChildNotice =>
+      'Players under 13 use Child-Safe Mode: personalized ads, behavioral analytics, public leaderboards, and custom display names are turned off automatically.';
+
+  @override
+  String get ageGateSelectYear => 'Select your birth year';
+
+  @override
+  String get ageGateUnder13Badge => 'Under 13 · Child-Safe Mode';
+
+  @override
+  String get privacyPolicySummaryBody =>
+      'KuboSnap collects the minimum data needed to run fairly and safely.\n\n• Anonymous Account: We use an anonymous Firebase Auth ID to sync scores and prevent cheating — no email, phone number, or real name is required.\n• Local Save & Preferences: Game progress, themes, and accessibility settings are stored locally on your device.\n• Ads & Consent: Ads load only after your consent choice (GDPR / UU PDP). Players under 13 receive only non-personalized G-rated ads, with behavioral analytics and public leaderboards disabled.\n• Analytics: Telemetry is scrubbed of personal identifiers and requires consent (and age 13+).\n• Your Rights & Deletion: You can update ad preferences or permanently delete your server profile, leaderboard entries, and anonymous ID anytime in Settings → Delete My Data.';
+
+  @override
+  String get termsOfServiceSummaryBody =>
+      'By playing KuboSnap, you agree to these core terms:\n\n• Fair Play: Ranked Classic and Daily Challenge runs include deterministic replay verification. Forged scores, tampering, or abusive display names may result in score rejection or leaderboard restriction.\n• Pacer Transparency: When league cohorts are small, clearly labeled \"Pacer\" benchmark entries may fill empty slots. Pacers never claim human coin rewards.\n• In-App Purchases: All purchases are processed securely by Google Play Billing and verified server-side. Remove Ads removes forced interstitial and banner ads; rewarded ads remain optional. Refunds follow Google Play policies.\n• Age & Safety: Players under 13 play in Child-Safe Mode without public leaderboards or personalized ads.\n• Support & Appeals: Contact support with your anonymous Support ID found in Settings → About.';
+
+  @override
+  String get privacyPolicyUrlLabel => 'https://kubosnap.app/privacy';
+
+  @override
+  String get termsOfServiceUrlLabel => 'https://kubosnap.app/terms';
+
+  @override
+  String get settingsLicensesTitle => 'Open Source Licenses';
+
+  @override
+  String get settingsLicensesSubtitle =>
+      'View third-party package licenses and notices.';
+
+  @override
+  String get settingsAboutTitle => 'About & Support ID';
+
+  @override
+  String get settingsSupportIdLabel => 'Anonymous Support ID';
+
+  @override
+  String get settingsCopyId => 'Copy ID';
+
+  @override
+  String get settingsDeleteFailed =>
+      'Could not reach the server to delete your online data. Please connect to the internet and try again.';
+
+  @override
+  String get leagueMaintenanceTitle => 'League Under Maintenance';
+
+  @override
+  String get leagueMaintenanceBody =>
+      'Online leaderboards are temporarily paused for maintenance. Your Classic and Daily gameplay continue normally.';
+
+  @override
+  String get leagueMinorBlockedTitle => 'Public Leaderboards Disabled';
+
+  @override
+  String get leagueMinorBlockedBody =>
+      'To protect players under 13, public leaderboards and custom display names are turned off in Child-Safe Mode. Enjoy Classic and Daily Challenge offline anytime!';
+
+  @override
+  String get leagueReportFailed =>
+      'Could not submit report right now. Please check your connection and try again.';
+
+  @override
+  String get leagueReportSuccess =>
+      'Report submitted. Thank you for helping keep KuboSnap fair.';
+
+  @override
+  String get leagueBadgePromotion => 'Promote';
+
+  @override
+  String get leagueBadgeSafe => 'Safe';
+
+  @override
+  String get leagueBadgeDemotion => 'Demote';
+
+  @override
+  String get shopRestoreNoneFound =>
+      'No previous non-consumable purchases were found for this account.';
+
+  @override
+  String shopRestoreCount(int count) {
+    return 'Restored $count purchase(s).';
+  }
+
+  @override
+  String get a11yPiecePlaced => 'Placed';
+
+  @override
+  String get a11yPieceStatusPlaceable => 'placeable';
+
+  @override
+  String get a11yPieceStatusBlocked => 'blocked';
+
+  @override
+  String a11yPieceSummary(String name, int cells, String status) {
+    return '$name, $cells cells, $status';
+  }
+
+  @override
+  String a11yBoardSummary(int filled, int row, int available) {
+    return '$filled of 64 cells filled, row $row is fullest, $available of 3 tray pieces placeable';
+  }
+
+  @override
+  String get a11yShapeI1 => 'Single dot';
+
+  @override
+  String get a11yShapeI2 => '2-cell bar';
+
+  @override
+  String get a11yShapeI3 => '3-cell bar';
+
+  @override
+  String get a11yShapeI4 => '4-cell bar';
+
+  @override
+  String get a11yShapeI5 => '5-cell bar';
+
+  @override
+  String get a11yShapeO2 => '2 by 2 square';
+
+  @override
+  String get a11yShapeO3 => '3 by 3 square';
+
+  @override
+  String get a11yShapeL3 => 'Small corner';
+
+  @override
+  String get a11yShapeL4 => 'L-shape';
+
+  @override
+  String get a11yShapeJ4 => 'J-shape';
+
+  @override
+  String get a11yShapeT4 => 'T-shape';
+
+  @override
+  String get a11yShapeS4 => 'S-zigzag';
+
+  @override
+  String get a11yShapeZ4 => 'Z-zigzag';
+
+  @override
+  String get a11yShapeR23 => '2 by 3 rectangle';
+
+  @override
+  String get a11yShapeP5 => 'Plus cross';
+
+  @override
+  String get a11yShapeC5 => 'Big corner';
+
+  @override
+  String get a11yShapeU5 => 'U-shape';
+
+  @override
+  String get a11yShapeV5 => 'Thumb block';
+
+  @override
+  String get a11yShapeW5 => 'Staircase';
+
+  @override
+  String get a11yShapeL5 => 'Long L-shape';
+
+  @override
+  String get a11yShapeT5 => 'Tall T-shape';
+
+  @override
+  String gameComboLabel(int count) {
+    return 'COMBO x$count';
+  }
+
+  @override
+  String gameStreakLabel(int count) {
+    return 'STREAK $count';
+  }
+
+  @override
+  String get gamePerfectClearPopup => 'PERFECT!';
+
+  @override
+  String gameRescueCountdown(int seconds) {
+    return '${seconds}s left';
+  }
 }
