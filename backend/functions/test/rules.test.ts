@@ -6,7 +6,13 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { deleteApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { handleGetLeaderboard } from '../src/getLeaderboard';
+import { FirestoreIapReceiptStore, handleVerifyPlayPurchase } from '../src/iap';
+import { handleReportPlayer } from '../src/moderation';
+import { FirestoreLeaderboardStore } from '../src/store';
 
 const PROJECT_ID = 'kubosnap-rules-test';
 const RULES_PATH = resolve(__dirname, '../../../firestore.rules');
@@ -58,6 +64,9 @@ describe('Firestore Security Rules (No-Mixed-Content & Zero Client Writes)', () 
   afterAll(async () => {
     if (testEnv) {
       await testEnv.cleanup();
+    }
+    for (const app of getApps()) {
+      await deleteApp(app);
     }
   });
 
@@ -119,5 +128,126 @@ describe('Firestore Security Rules (No-Mixed-Content & Zero Client Writes)', () 
       await assertFails(authDb.doc(path).set({ spoof: true }));
       await assertFails(authDb.doc(path).delete());
     }
+  });
+
+  it('runs reportPlayer (no details/notes), IAP cross-UID restore/consumable replay, and Daily #101+ count() cleanly on live Firestore Admin SDK + Emulator', async () => {
+    const adminApp = initializeApp({ projectId: PROJECT_ID }, 'emulator-admin-test');
+    const adminDb = getFirestore(adminApp);
+    const store = new FirestoreLeaderboardStore(adminDb);
+    const nowMs = Date.UTC(2026, 11, 9, 5, 0, 0);
+
+    // 1. Critical #2: reportPlayer with omitted details/notes MUST succeed on real Admin SDK (default ignoreUndefinedProperties=false!)
+    const rep = await handleReportPlayer(
+      store,
+      'u1',
+      { targetUid: 'u2', reason: 'inappropriate_name', notes: null },
+      nowMs,
+    );
+    expect(rep.reported).toBe(true);
+    const repSnap = await adminDb.collection('reports').doc(rep.reportId).get();
+    expect(repSnap.exists).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(repSnap.data(), 'details')).toBe(false);
+
+    // 2. Critical #3b,d: FirestoreIapReceiptStore non-consumable reinstall restore + consumable replay rejection on real Emulator
+    const receiptStore = new FirestoreIapReceiptStore(adminDb);
+    const verifier = {
+      verifyProductPurchase: async () => ({
+        valid: true,
+        purchaseState: 0,
+        consumptionState: 0,
+        orderId: 'GPA.EMU-0001',
+      }),
+    };
+    const buy = await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier,
+      authUid: 'u-anon-1',
+      rawData: { productId: 'remove_ads', purchaseToken: 'emu-tok-remove-ads' },
+      nowMs,
+    });
+    expect(buy).toEqual({
+      verified: true,
+      alreadyClaimed: false,
+      productId: 'remove_ads',
+      orderId: 'GPA.EMU-0001',
+    });
+    const restore = await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier,
+      authUid: 'u-anon-2-reinstall',
+      rawData: { productId: 'remove_ads', purchaseToken: 'emu-tok-remove-ads' },
+      nowMs: nowMs + 5_000,
+    });
+    expect(restore).toEqual({
+      verified: true,
+      alreadyClaimed: true,
+      restored: true,
+      productId: 'remove_ads',
+      orderId: 'GPA.EMU-0001',
+    });
+
+    await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier,
+      authUid: 'u-anon-1',
+      rawData: { productId: 'coins_500', purchaseToken: 'emu-tok-coins-500' },
+      nowMs,
+    });
+    await expect(
+      handleVerifyPlayPurchase({
+        receiptStore,
+        verifier,
+        authUid: 'u-anon-1',
+        rawData: { productId: 'coins_500', purchaseToken: 'emu-tok-coins-500' },
+        nowMs: nowMs + 5_000,
+      }),
+    ).rejects.toMatchObject({ code: 'already-exists' });
+
+    // 3. Important #7: Daily #101+ me row + count() query works on real Emulator without composite index error
+    const date = '2026-12-10';
+    const batch = adminDb.batch();
+    for (let i = 1; i <= 105; i++) {
+      const uid = `emu-d-${i}`;
+      batch.set(adminDb.collection('players').doc(uid), {
+        uid,
+        displayName: `Emu${i}`,
+        createdAt: nowMs,
+        isBot: false,
+        leaderboardOptOut: false,
+        tier: 'bronze',
+        avatarId: 'avatar_01',
+      });
+      batch.set(adminDb.collection('daily').doc(date).collection('entries').doc(uid), {
+        date,
+        uid,
+        score: 10_000 - i * 10,
+        lines: 10,
+        rescues: 0,
+        submittedAt: nowMs + i,
+        replayHash: `eh-${i}`,
+        replayStatus: 'verified',
+        replayValidated: true,
+        isBot: false,
+        flagged: false,
+      });
+    }
+    batch.set(adminDb.collection('daily').doc(date), {
+      date,
+      entryCount: 105,
+      updatedAt: nowMs,
+    });
+    await batch.commit();
+
+    const lb103 = await handleGetLeaderboard(store, 'emu-d-103', { type: 'daily', date }, nowMs);
+    expect(lb103.rows).toHaveLength(100);
+    expect(lb103.me).toMatchObject({
+      uid: 'emu-d-103',
+      displayName: 'Emu103',
+      score: 10_000 - 103 * 10,
+      rank: 103,
+      isMe: true,
+    });
+    expect(lb103.totalEntries).toBe(105);
+    expect(lb103.percentile).toBe(Math.ceil((103 / 105) * 100));
   });
 });

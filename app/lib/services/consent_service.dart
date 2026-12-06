@@ -199,6 +199,20 @@ final class UmpConsentService implements ConsentPort {
     }
   }
 
+  @override
+  Future<void> resetConsent() async {
+    _status = ConsentStatus.unknown;
+    _personalizedAdsAllowed = false;
+    if (!_isMobilePlatform && _injectedUmp == null) {
+      return;
+    }
+    try {
+      await _ump.reset();
+    } catch (error, stack) {
+      onError?.call(error, stack);
+    }
+  }
+
   Future<ConsentStatus> _resolveStatusFromUmp() async {
     final canRequest = await _ump.canRequestAds();
     final umpStatus = await _ump.getConsentStatus();
@@ -230,6 +244,7 @@ final class FakeConsentService implements ConsentPort {
 
   int requestCount = 0;
   int privacyOptionsCount = 0;
+  int resetCount = 0;
 
   FakeConsentService({
     ConsentStatus initialStatus = ConsentStatus.unknown,
@@ -320,5 +335,12 @@ final class FakeConsentService implements ConsentPort {
         ? ConsentStatus.nonPersonalizedOnly
         : target;
     return _status;
+  }
+
+  @override
+  Future<void> resetConsent() async {
+    resetCount++;
+    _status = ConsentStatus.unknown;
+    _personalizedAdsAllowed = false;
   }
 }

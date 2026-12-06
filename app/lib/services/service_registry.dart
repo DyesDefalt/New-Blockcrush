@@ -52,9 +52,31 @@ Future<void> activateFirebaseAppCheck({
 /// Builds the production Play Billing receipt verifier calling the
 /// `verifyPlayPurchase` Cloud Function in `asia-southeast2` (`RT-02`).
 ///
-/// Fails closed (`false`) whenever Firebase is uninitialized, the token is
-/// empty, auth fails, or the backend does not return `verified == true`.
-ReceiptVerifier createPlayBillingReceiptVerifier({
+/// Fails closed (`verified: false`) whenever Firebase is uninitialized, the
+/// token is empty, auth fails, or the backend does not return `verified == true`.
+/// Rejects consumable replays (`coins_500`, `coins_1500`, `coins_4000`) when
+/// `alreadyClaimed == true`.
+PlayBillingReceiptVerifier createPlayBillingReceiptVerifier({
+  FirebaseFunctions? functions,
+  FirebaseAuth? auth,
+  String region = kKuboSnapFunctionsRegion,
+  String packageName = kKuboSnapPackageName,
+  Future<Map<String, dynamic>> Function(
+    String callableName,
+    Map<String, dynamic> payload,
+  )?
+  callableInvoker,
+  void Function(Object error, StackTrace stack)? onError,
+}) => _buildPlayBillingReceiptVerifier(
+  functions: functions,
+  auth: auth,
+  region: region,
+  packageName: packageName,
+  callableInvoker: callableInvoker,
+  onError: onError,
+);
+
+PlayBillingReceiptVerifier _buildPlayBillingReceiptVerifier({
   FirebaseFunctions? functions,
   FirebaseAuth? auth,
   String region = kKuboSnapFunctionsRegion,
@@ -66,6 +88,23 @@ ReceiptVerifier createPlayBillingReceiptVerifier({
   callableInvoker,
   void Function(Object error, StackTrace stack)? onError,
 }) {
+  IapVerificationResult parseResponse(
+    Map<dynamic, dynamic> raw, {
+    required String sku,
+    required bool isConsumable,
+  }) {
+    final verified = raw['verified'] == true;
+    final alreadyClaimed = raw['alreadyClaimed'] == true;
+    final consumable = isConsumable || IapCatalog.isConsumable(sku);
+    if (consumable && alreadyClaimed) {
+      return const IapVerificationResult(verified: false, alreadyClaimed: true);
+    }
+    return IapVerificationResult(
+      verified: verified,
+      alreadyClaimed: alreadyClaimed,
+    );
+  }
+
   return ({
     required String sku,
     required String? purchaseToken,
@@ -76,7 +115,7 @@ ReceiptVerifier createPlayBillingReceiptVerifier({
         ? serverVerificationData.trim()
         : (purchaseToken ?? '').trim();
     if (sku.trim().isEmpty || resolvedToken.isEmpty) {
-      return false;
+      return const IapVerificationResult(verified: false);
     }
 
     final payload = <String, dynamic>{
@@ -88,15 +127,19 @@ ReceiptVerifier createPlayBillingReceiptVerifier({
     try {
       if (callableInvoker != null) {
         final data = await callableInvoker('verifyPlayPurchase', payload);
-        return data['verified'] == true;
+        return parseResponse(data, sku: sku, isConsumable: isConsumable);
       }
 
-      if (Firebase.apps.isEmpty) return false;
+      if (Firebase.apps.isEmpty) {
+        return const IapVerificationResult(verified: false);
+      }
       final resolvedAuth = auth ?? FirebaseAuth.instance;
       if (resolvedAuth.currentUser == null) {
         await resolvedAuth.signInAnonymously();
       }
-      if (resolvedAuth.currentUser == null) return false;
+      if (resolvedAuth.currentUser == null) {
+        return const IapVerificationResult(verified: false);
+      }
 
       final resolvedFunctions =
           functions ?? FirebaseFunctions.instanceFor(region: region);
@@ -104,12 +147,12 @@ ReceiptVerifier createPlayBillingReceiptVerifier({
       final response = await callable.call<dynamic>(payload);
       final raw = response.data;
       if (raw is Map) {
-        return raw['verified'] == true;
+        return parseResponse(raw, sku: sku, isConsumable: isConsumable);
       }
-      return false;
+      return const IapVerificationResult(verified: false);
     } catch (error, stack) {
       onError?.call(error, stack);
-      return false;
+      return const IapVerificationResult(verified: false);
     }
   };
 }
@@ -146,13 +189,34 @@ final class ServiceRegistry {
     void Function(Object error, StackTrace stack)? onError,
   }) => activateFirebaseAppCheck(onError: onError);
 
+  /// Convenience static forwarder to top-level [createPlayBillingReceiptVerifier].
+  static PlayBillingReceiptVerifier createPlayBillingReceiptVerifier({
+    FirebaseFunctions? functions,
+    FirebaseAuth? auth,
+    String region = kKuboSnapFunctionsRegion,
+    String packageName = kKuboSnapPackageName,
+    Future<Map<String, dynamic>> Function(
+      String callableName,
+      Map<String, dynamic> payload,
+    )?
+    callableInvoker,
+    void Function(Object error, StackTrace stack)? onError,
+  }) => _buildPlayBillingReceiptVerifier(
+    functions: functions,
+    auth: auth,
+    region: region,
+    packageName: packageName,
+    callableInvoker: callableInvoker,
+    onError: onError,
+  );
+
   /// Wires all production adapters safely for Android & Web runtimes.
   factory ServiceRegistry.production({
     bool isChildAccount = false,
     bool personalizedAdsAllowed = false,
     String appVersion = '1.0.0',
     String locale = 'id',
-    ReceiptVerifier? receiptVerifier,
+    PlayBillingReceiptVerifier? receiptVerifier,
   }) {
     const clock = SystemClockService();
     return ServiceRegistry(

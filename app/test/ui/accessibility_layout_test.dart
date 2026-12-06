@@ -380,4 +380,115 @@ void main() {
       expect(controller.ftuePracticeCleared, isTrue);
     },
   );
+
+  testWidgets(
+    'Important #1, #2 & Minor: Keyboard autofocus works immediately without manual requestFocus on Game & FTUE Step 2; Daily Scored hides Restart & 0-move quit preserves attempt/streak; GameScreen does not pause engine on Result',
+    (WidgetTester tester) async {
+      final controller = await createBootedController(language: 'en');
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        KuboSnapApp(controller: controller, splashDuration: Duration.zero),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Desktop/Web keyboard play works IMMEDIATELY on GameScreen mount (no manual requestFocus).
+      controller.startClassicRun();
+      controller.runEngine.startRun(
+        seed: const BitMask64(42, 0),
+        customInitialTray: [
+          TraySlot(piece: PieceCatalog.byId('I1'), variantIndex: 0, colorId: 1),
+          TraySlot(piece: PieceCatalog.byId('I1'), variantIndex: 0, colorId: 2),
+          TraySlot(piece: PieceCatalog.byId('O2'), variantIndex: 0, colorId: 3),
+        ],
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(controller.runEngine.board.isOccupied(1, 0), isTrue);
+
+      // Pause confirmation dialogs include clear body explanations.
+      controller.pauseGame();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const Key('pause_restart_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('abandon your current board'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.byKey(const Key('pause_quit_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('end your current run'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // On ResultScreen, controller.game stays unpaused so 300ms desaturation animates smoothly.
+      controller.resumeGame();
+      controller.runEngine.quitRun();
+      await controller.onGameOverOrResult();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('result_screen')), findsOneWidget);
+      expect(controller.game.paused, isFalse);
+
+      // 2. Daily Scored: PauseOverlay hides Restart, shows dailyScoredNoRestartNote,
+      //    restartGame() is blocked, and 0-move quit does NOT burn attempt, streak, or totalRuns!
+      final runsBeforeDaily = controller.save.player.totalRuns;
+      final streakBeforeDaily = controller.save.daily.streak;
+      controller.startDailyRun(scored: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(controller.runEngine.mode, GameMode.dailyScored);
+
+      controller.pauseGame();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('pause_restart_button')), findsNothing);
+      expect(
+        find.byKey(const Key('pause_daily_no_restart_note')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('1 attempt per day and cannot be restarted'),
+        findsOneWidget,
+      );
+
+      // Programmatic restartGame() is also blocked for dailyScored.
+      controller.restartGame();
+      expect(controller.isPaused, isTrue);
+      expect(controller.runEngine.mode, GameMode.dailyScored);
+
+      // Quitting with 0 placements returns cleanly to Home without burning the scored attempt!
+      await controller.quitGame();
+      await tester.pumpAndSettle();
+      expect(controller.activeRoute, AppRoute.home);
+      expect(controller.hasCompletedDailyToday, isFalse);
+      expect(controller.save.daily.streak, streakBeforeDaily);
+      expect(controller.save.player.totalRuns, runsBeforeDaily);
+
+      // 3. FTUE Step 2 auto-focuses keyboard immediately without manual requestFocus!
+      controller.navigateTo(AppRoute.ftue);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('ftue_next_button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      for (var i = 0; i < 5; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(controller.ftuePracticeCleared, isTrue);
+    },
+  );
 }

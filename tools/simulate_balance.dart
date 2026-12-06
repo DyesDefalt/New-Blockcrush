@@ -1,12 +1,9 @@
 // Monte Carlo balance simulation & golden replay generator for KuboSnap.
 //
-// Run from `app/`:
-//   dart run ../tools/simulate_balance.dart
-//   dart run ../tools/simulate_balance.dart --runs=1000
-//   dart run ../tools/simulate_balance.dart --write-golden=../shared/golden_replays.json
-//
-// Or from repo root:
+// Run from repo root:
 //   dart run --packages=app/.dart_tool/package_config.json tools/simulate_balance.dart
+//   dart run --packages=app/.dart_tool/package_config.json tools/simulate_balance.dart --runs=1000
+//   dart run --packages=app/.dart_tool/package_config.json tools/simulate_balance.dart --write-golden=shared/golden_replays.json
 import 'dart:convert';
 import 'dart:io';
 

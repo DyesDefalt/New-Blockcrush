@@ -4,12 +4,16 @@ import { handleDeleteUserData } from '../src/deleteUserData';
 import { handleClaimPendingSeasonRewards } from '../src/finalizeSeason';
 import {
   ALLOWED_PLAY_PRODUCT_IDS,
+  CONSUMABLE_PLAY_PRODUCT_IDS,
   EXPECTED_PACKAGE_NAME,
+  FirestoreIapReceiptStore,
   InMemoryIapReceiptStore,
+  NON_CONSUMABLE_PLAY_PRODUCT_IDS,
   PlayPurchaseVerifier,
   createProductionPlayVerifier,
   handleVerifyPlayPurchase,
   hashPurchaseToken,
+  isConsumableProductId,
 } from '../src/iap';
 import * as functionsIndex from '../src/index';
 import {
@@ -24,6 +28,7 @@ import {
   FirestoreLeaderboardStore,
   FirestoreTxStore,
   InMemoryLeaderboardStore,
+  assertNoUndefinedProperties,
 } from '../src/store';
 import { handleSubmitRun } from '../src/submitRun';
 import { FUNCTIONS_REGION, GameMode, ReplayPlacement } from '../src/types';
@@ -115,6 +120,28 @@ function simulateRun(seedHex: string, mode: GameMode, maxPlacements = 10) {
 describe('verifyPlayPurchase (RT-02 Fail-Closed Play Billing Verification)', () => {
   const NOW_MS = Date.UTC(2026, 11, 9, 5, 0, 0);
 
+  it('cleanly partitions the 9 Play SKUs into 6 non-consumables and 3 consumables with zero overlap', () => {
+    expect(NON_CONSUMABLE_PLAY_PRODUCT_IDS.size).toBe(6);
+    expect(CONSUMABLE_PLAY_PRODUCT_IDS.size).toBe(3);
+    expect(ALLOWED_PLAY_PRODUCT_IDS.size).toBe(9);
+
+    for (const sku of [
+      'remove_ads',
+      'remove_ads_bundle',
+      'theme_sunset',
+      'theme_neon',
+      'theme_bundle',
+      'starter_pack',
+    ]) {
+      expect(NON_CONSUMABLE_PLAY_PRODUCT_IDS.has(sku)).toBe(true);
+      expect(isConsumableProductId(sku)).toBe(false);
+    }
+    for (const sku of ['coins_500', 'coins_1500', 'coins_4000']) {
+      expect(CONSUMABLE_PLAY_PRODUCT_IDS.has(sku)).toBe(true);
+      expect(isConsumableProductId(sku)).toBe(true);
+    }
+  });
+
   it('FAILS CLOSED when Play Developer API credentials are not configured', async () => {
     const receiptStore = new InMemoryIapReceiptStore();
     expect(createProductionPlayVerifier(undefined)).toBeNull();
@@ -146,6 +173,7 @@ describe('verifyPlayPurchase (RT-02 Fail-Closed Play Billing Verification)', () 
       verifyProductPurchase: vi.fn(async () => ({
         valid: true,
         purchaseState: 0,
+        consumptionState: 0,
         orderId: 'GPA.1234-5678',
       })),
     };
@@ -217,7 +245,7 @@ describe('verifyPlayPurchase (RT-02 Fail-Closed Play Billing Verification)', () 
     }
   });
 
-  it('uses SHA-256 token hash for idempotent same-uid retries and blocks cross-account reuse', async () => {
+  it('allows non-consumable restores across same and different anonymous UIDs (reinstall / new device) and records audit fields', async () => {
     const receiptStore = new InMemoryIapReceiptStore();
     const verifier: PlayPurchaseVerifier = {
       verifyProductPurchase: vi.fn(async () => ({
@@ -227,14 +255,14 @@ describe('verifyPlayPurchase (RT-02 Fail-Closed Play Billing Verification)', () 
       })),
     };
 
-    const token = 'play-purchase-token-secret-xyz';
+    const token = 'play-purchase-token-nonconsumable-xyz';
     const expectedHash = hashPurchaseToken(token);
 
-    // 1. First claim by u-buyer
+    // 1. Initial purchase by original anonymous UID
     const first = await handleVerifyPlayPurchase({
       receiptStore,
       verifier,
-      authUid: 'u-buyer',
+      authUid: 'u-anon-original',
       rawData: { productId: 'remove_ads', purchaseToken: token },
       nowMs: NOW_MS,
     });
@@ -244,37 +272,151 @@ describe('verifyPlayPurchase (RT-02 Fail-Closed Play Billing Verification)', () 
       productId: 'remove_ads',
       orderId: 'GPA.9999-0001',
     });
-    expect(receiptStore.receipts.has(expectedHash)).toBe(true);
-    expect(receiptStore.receipts.get(expectedHash)?.uid).toBe('u-buyer');
+    expect(receiptStore.receipts.get(expectedHash)?.uid).toBe('u-anon-original');
 
-    // 2. Duplicate retry by same uid -> idempotent alreadyClaimed: true
-    const retry = await handleVerifyPlayPurchase({
+    // 2. Same-UID retry / restore -> verified: true, alreadyClaimed: true, restored: true
+    const sameUidRestore = await handleVerifyPlayPurchase({
       receiptStore,
       verifier,
-      authUid: 'u-buyer',
+      authUid: 'u-anon-original',
       rawData: { productId: 'remove_ads', purchaseToken: token },
       nowMs: NOW_MS + 5_000,
     });
-    expect(retry).toEqual({
+    expect(sameUidRestore).toEqual({
       verified: true,
       alreadyClaimed: true,
+      restored: true,
       productId: 'remove_ads',
       orderId: 'GPA.9999-0001',
     });
+    expect(receiptStore.receipts.get(expectedHash)?.lastRestoredByUid).toBe('u-anon-original');
+    expect(receiptStore.receipts.get(expectedHash)?.lastRestoredAt).toBe(NOW_MS + 5_000);
 
-    // 3. Replay attempt by ANOTHER uid -> rejected with already-exists
+    // 3. Reinstall / new device with a DIFFERENT anonymous UID -> ALLOWED restore when Play confirms purchaseState === 0
+    const reinstallRestore = await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier,
+      authUid: 'u-anon-reinstalled',
+      rawData: { productId: 'remove_ads', purchaseToken: token },
+      nowMs: NOW_MS + 10_000,
+    });
+    expect(reinstallRestore).toEqual({
+      verified: true,
+      alreadyClaimed: true,
+      restored: true,
+      productId: 'remove_ads',
+      orderId: 'GPA.9999-0001',
+    });
+    // Preserves original owner uid and records latest restore audit metadata
+    expect(receiptStore.receipts.get(expectedHash)?.uid).toBe('u-anon-original');
+    expect(receiptStore.receipts.get(expectedHash)?.lastRestoredByUid).toBe('u-anon-reinstalled');
+    expect(receiptStore.receipts.get(expectedHash)?.lastRestoredAt).toBe(NOW_MS + 10_000);
+
+    // 4. starter_pack is also treated as a non-consumable restorable across reinstalls (with alreadyClaimed: true)
+    const starterFirst = await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier,
+      authUid: 'u-starter-1',
+      rawData: { productId: 'starter_pack', purchaseToken: 'tok-starter-pack' },
+      nowMs: NOW_MS,
+    });
+    expect(starterFirst.verified).toBe(true);
+    expect(starterFirst.alreadyClaimed).toBe(false);
+
+    const starterRestore = await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier,
+      authUid: 'u-starter-reinstalled',
+      rawData: { productId: 'starter_pack', purchaseToken: 'tok-starter-pack' },
+      nowMs: NOW_MS + 20_000,
+    });
+    expect(starterRestore).toEqual({
+      verified: true,
+      alreadyClaimed: true,
+      restored: true,
+      productId: 'starter_pack',
+      orderId: 'GPA.9999-0001',
+    });
+  });
+
+  it('enforces unconsumed state and rejects same-UID AND cross-UID replay for consumables', async () => {
+    const receiptStore = new InMemoryIapReceiptStore();
+    const unconsumedVerifier: PlayPurchaseVerifier = {
+      verifyProductPurchase: vi.fn(async () => ({
+        valid: true,
+        purchaseState: 0,
+        consumptionState: 0,
+        orderId: 'GPA.5555-0001',
+      })),
+    };
+
+    const token = 'play-consumable-token-coins-500';
+    // 1. First claim of unconsumed consumable succeeds
+    const first = await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier: unconsumedVerifier,
+      authUid: 'u-buyer',
+      rawData: { productId: 'coins_500', purchaseToken: token },
+      nowMs: NOW_MS,
+    });
+    expect(first).toEqual({
+      verified: true,
+      alreadyClaimed: false,
+      productId: 'coins_500',
+      orderId: 'GPA.5555-0001',
+    });
+
+    // 2. Same-UID replay of consumable MUST reject with already-exists
     await expect(
       handleVerifyPlayPurchase({
         receiptStore,
-        verifier,
-        authUid: 'u-thief',
-        rawData: { productId: 'remove_ads', purchaseToken: token },
+        verifier: unconsumedVerifier,
+        authUid: 'u-buyer',
+        rawData: { productId: 'coins_500', purchaseToken: token },
+        nowMs: NOW_MS + 5_000,
+      }),
+    ).rejects.toMatchObject({
+      code: 'already-exists',
+      message: 'Consumable receipt has already been claimed.',
+    });
+
+    // 3. Different-UID replay of consumable MUST also reject with already-exists
+    await expect(
+      handleVerifyPlayPurchase({
+        receiptStore,
+        verifier: unconsumedVerifier,
+        authUid: 'u-other',
+        rawData: { productId: 'coins_500', purchaseToken: token },
         nowMs: NOW_MS + 10_000,
       }),
     ).rejects.toMatchObject({
       code: 'already-exists',
-      message: 'Receipt already used by another account.',
+      message: 'Consumable receipt has already been claimed.',
     });
+
+    // 4. Consumable reported by Google Play as already consumed (consumptionState === 1) MUST be rejected before storing
+    const consumedVerifier: PlayPurchaseVerifier = {
+      verifyProductPurchase: vi.fn(async () => ({
+        valid: true,
+        purchaseState: 0,
+        consumptionState: 1,
+        orderId: 'GPA.5555-0002',
+      })),
+    };
+    const consumedRes = await handleVerifyPlayPurchase({
+      receiptStore,
+      verifier: consumedVerifier,
+      authUid: 'u-buyer',
+      rawData: { productId: 'coins_1500', purchaseToken: 'tok-already-consumed' },
+      nowMs: NOW_MS + 15_000,
+    });
+    expect(consumedRes).toEqual({
+      verified: false,
+      alreadyClaimed: true,
+      productId: 'coins_1500',
+      reason: 'consumable_already_consumed',
+    });
+    expect(receiptStore.receipts.has(hashPurchaseToken('tok-already-consumed'))).toBe(false);
   });
 
   it('returns verified: false and stores no receipt when Play API reports pending or canceled', async () => {
@@ -496,6 +638,8 @@ describe('FirestoreTxStore transactional reads-before-writes enforcement (RT-06)
     let directWritesDuringTx = 0;
 
     function applyWrite(path: string, data: Record<string, unknown>, merge: boolean) {
+      // Strictly mirror live Firestore Admin SDK rejecting undefined values!
+      assertNoUndefinedProperties(data, path);
       const prev = merge ? (docs.get(path) ?? {}) : {};
       const next: Record<string, unknown> = { ...prev };
       for (const [k, v] of Object.entries(data)) {
@@ -551,6 +695,30 @@ describe('FirestoreTxStore transactional reads-before-writes enforcement (RT-06)
       filters: QueryFilter[] = [],
       limitN?: number,
     ) {
+      function runMatch() {
+        const matched: Array<{ id: string; data: () => Record<string, unknown> }> = [];
+        for (const [k, v] of docs.entries()) {
+          if (!k.startsWith(`${prefix}/`)) continue;
+          const rest = k.slice(prefix.length + 1);
+          if (rest.includes('/')) continue;
+          let ok = true;
+          for (const f of filters) {
+            const fv = v[f.field];
+            if (f.op === '==' && fv !== f.val) ok = false;
+            if (f.op === '<' && !(typeof fv === 'number' && typeof f.val === 'number' && fv < f.val)) {
+              ok = false;
+            }
+            if (f.op === '>' && !(typeof fv === 'number' && typeof f.val === 'number' && fv > f.val)) {
+              ok = false;
+            }
+          }
+          if (ok) {
+            matched.push({ id: rest, data: () => v });
+          }
+        }
+        return matched;
+      }
+
       const q = {
         _prefix: prefix,
         _filters: filters,
@@ -564,24 +732,16 @@ describe('FirestoreTxStore transactional reads-before-writes enforcement (RT-06)
         limit(n: number) {
           return makeQuery(prefix, filters, n);
         },
+        count() {
+          return {
+            async get() {
+              const matched = runMatch();
+              return { data: () => ({ count: matched.length }) };
+            },
+          };
+        },
         async get() {
-          const matched: Array<{ id: string; data: () => Record<string, unknown> }> = [];
-          for (const [k, v] of docs.entries()) {
-            if (!k.startsWith(`${prefix}/`)) continue;
-            const rest = k.slice(prefix.length + 1);
-            if (rest.includes('/')) continue;
-            let ok = true;
-            for (const f of filters) {
-              const fv = v[f.field];
-              if (f.op === '==' && fv !== f.val) ok = false;
-              if (f.op === '<' && !(typeof fv === 'number' && typeof f.val === 'number' && fv < f.val)) {
-                ok = false;
-              }
-            }
-            if (ok) {
-              matched.push({ id: rest, data: () => v });
-            }
-          }
+          const matched = runMatch();
           const sliced = limitN !== undefined ? matched.slice(0, limitN) : matched;
           return { empty: sliced.length === 0, size: sliced.length, docs: sliced };
         },
@@ -667,7 +827,7 @@ describe('FirestoreTxStore transactional reads-before-writes enforcement (RT-06)
     return { db, docs, txLog, getDirectWritesDuringTx: () => directWritesDuringTx };
   }
 
-  it('passes a real FirestoreTxStore bound to tx and observes strict reads-before-writes for classic, daily, and reward claims', async () => {
+  it('passes a real FirestoreTxStore bound to tx and observes strict reads-before-writes and zero-undefined payloads for classic, daily, IAP, and reward claims', async () => {
     const mock = createStrictMockFirestore();
     const store = new FirestoreLeaderboardStore(mock.db);
 
@@ -685,7 +845,7 @@ describe('FirestoreTxStore transactional reads-before-writes enforcement (RT-06)
     expect(classicRes.accepted).toBe(true);
     expect(classicRes.replayStatus).toBe('verified');
     expect(mock.getDirectWritesDuringTx()).toBe(0);
-    expect(mock.txLog.some((op) => op.startsWith('tx.get:'))).toBe(true);
+    expect(mock.txLog.some((op) => op.startsWith('tx.get:players_private/u-tx-1'))).toBe(true);
     expect(mock.txLog.some((op) => op.startsWith('tx.set:entries/'))).toBe(true);
 
     // 2. Daily submitRun executes cleanly through FirestoreTxStore and atomically increments daily/{date}.entryCount
@@ -724,6 +884,63 @@ describe('FirestoreTxStore transactional reads-before-writes enforcement (RT-06)
     expect(
       mock.txLog.some((op) => op === 'tx.update:players_private/u-tx-1/pending_rewards/2026-W49'),
     ).toBe(true);
+
+    // 4. FirestoreIapReceiptStore handles non-consumable cross-UID restore and consumable replay cleanly
+    const iapStore = new FirestoreIapReceiptStore(mock.db);
+    const verifier: PlayPurchaseVerifier = {
+      verifyProductPurchase: vi.fn(async () => ({
+        valid: true,
+        purchaseState: 0,
+        consumptionState: 0,
+      })),
+    };
+    const firstNonCons = await handleVerifyPlayPurchase({
+      receiptStore: iapStore,
+      verifier,
+      authUid: 'u-orig',
+      rawData: { productId: 'theme_neon', purchaseToken: 'tok-fs-neon' },
+      nowMs: BASE_NOW_MS,
+    });
+    expect(firstNonCons).toEqual({
+      verified: true,
+      alreadyClaimed: false,
+      productId: 'theme_neon',
+    });
+
+    const restoredNonCons = await handleVerifyPlayPurchase({
+      receiptStore: iapStore,
+      verifier,
+      authUid: 'u-reinstalled',
+      rawData: { productId: 'theme_neon', purchaseToken: 'tok-fs-neon' },
+      nowMs: BASE_NOW_MS + 5_000,
+    });
+    expect(restoredNonCons).toEqual({
+      verified: true,
+      alreadyClaimed: true,
+      restored: true,
+      productId: 'theme_neon',
+    });
+    const storedDoc = mock.docs.get(`iap_receipts/${hashPurchaseToken('tok-fs-neon')}`);
+    expect(storedDoc?.uid).toBe('u-orig');
+    expect(storedDoc?.lastRestoredByUid).toBe('u-reinstalled');
+    expect(storedDoc?.lastRestoredAt).toBe(BASE_NOW_MS + 5_000);
+
+    await handleVerifyPlayPurchase({
+      receiptStore: iapStore,
+      verifier,
+      authUid: 'u-orig',
+      rawData: { productId: 'coins_4000', purchaseToken: 'tok-fs-coins' },
+      nowMs: BASE_NOW_MS,
+    });
+    await expect(
+      handleVerifyPlayPurchase({
+        receiptStore: iapStore,
+        verifier,
+        authUid: 'u-orig',
+        rawData: { productId: 'coins_4000', purchaseToken: 'tok-fs-coins' },
+        nowMs: BASE_NOW_MS + 1_000,
+      }),
+    ).rejects.toMatchObject({ code: 'already-exists' });
   });
 });
 

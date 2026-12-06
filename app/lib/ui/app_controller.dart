@@ -65,7 +65,9 @@ class AppController extends ChangeNotifier {
   String? _shopError;
 
   final Set<String> _pendingSkus = <String>{};
+  final Set<String> _handledPurchaseTokens = <String>{};
   final Set<String> _blockedUids = <String>{};
+  StreamSubscription<IapPurchaseResult>? _iapResultsSubscription;
 
   int _runCoinsJustEarned = 0;
   int _runXpJustEarned = 0;
@@ -83,7 +85,10 @@ class AppController extends ChangeNotifier {
   String _currentRunId = '';
   String _finalizedRunId = '';
   bool _servicesInitializedAfterConsent = false;
+  bool _consentOpenedFromSettings = false;
   bool _forceLeaderboardAuditFailure;
+  @visibleForTesting
+  final bool? isWebDemoOverride;
   bool _disposed = false;
 
   AppController({
@@ -91,6 +96,7 @@ class AppController extends ChangeNotifier {
     this.sessionIndex = 0,
     bool isOnline = true,
     this._forceLeaderboardAuditFailure = false,
+    this.isWebDemoOverride,
   }) : _isOffline = !isOnline {
     game = KuboSnapGame(
       runEngine: runEngine,
@@ -106,6 +112,9 @@ class AppController extends ChangeNotifier {
       onStateChanged: _safeNotifyListeners,
       onPlacementOutcome: _handleFtuePlacementOutcome,
     );
+    _iapResultsSubscription = services.iap.purchaseResultsStream.listen(
+      (result) => unawaited(_handleIapPurchaseResult(result)),
+    );
   }
 
   // ---- Public state getters ----
@@ -115,6 +124,8 @@ class AppController extends ChangeNotifier {
   bool get isPaused => _isPaused;
   bool get isLoading => _isLoading;
   bool get isBooted => _isBooted;
+  bool get isConsentOpenedFromSettings => _consentOpenedFromSettings;
+  bool get isWebDemoMode => isWebDemoOverride ?? kIsWeb;
   String? get errorMessage => _errorMessage;
   bool get isOffline => _isOffline;
   bool get ftuePracticeCleared => _ftuePracticeCleared;
@@ -244,11 +255,22 @@ class AppController extends ChangeNotifier {
     return last.isEmpty || localDate.compareTo(last) > 0;
   }
 
+  int get rewardedDailyCap => services.remoteConfig.getInt(
+    RemoteConfigKeys.rewardedDailyCap,
+    Tuning.rewardedDailyCap,
+  );
+
+  int get rewardedUsedToday =>
+      _rolloverEconomyIfNeeded(_save).economy.rewardedToday;
+
+  bool get isRewardedDailyCapReached => rewardedUsedToday >= rewardedDailyCap;
+
   int get dailyGiftsRemainingToday {
-    final used = _save.economy.dailyResetDate == localDate
-        ? _save.economy.dailyGiftsToday
-        : 0;
-    return (Tuning.dailyGiftCap - used).clamp(0, Tuning.dailyGiftCap);
+    final rolled = _rolloverEconomyIfNeeded(_save);
+    return (Tuning.dailyGiftCap - rolled.economy.dailyGiftsToday).clamp(
+      0,
+      Tuning.dailyGiftCap,
+    );
   }
 
   int get rescueCoinCost => services.remoteConfig.getInt(
@@ -346,6 +368,7 @@ class AppController extends ChangeNotifier {
       services.analytics.setChildAccount(isChild);
 
       _syncSubsystemSettings();
+      _syncWebFakeIapLocale(_save.settings.language);
 
       services.analytics.logEvent('app_open', {
         'daily_date': dailyDateUtc7,
@@ -395,19 +418,31 @@ class AppController extends ChangeNotifier {
       _errorMessage = error.toString();
       _isLoading = false;
       _isBooted = true;
-      _setRoute(AppRoute.home);
+      // Never bypass AgeGate or Consent even if boot/storage encounters an error.
+      if (!_save.flags.ageVerified) {
+        _setRoute(AppRoute.ageGate);
+      } else if (!_save.flags.consentGranted) {
+        _setRoute(AppRoute.consent);
+      } else if (!_save.flags.ftueComplete) {
+        startFtuePractice();
+        _setRoute(AppRoute.ftue);
+      } else {
+        _setRoute(AppRoute.home);
+      }
     } finally {
       _bootInProgress = false;
     }
   }
 
-  /// Completes neutral birth-year screening (`RT-03`), computes `age < 13`,
-  /// persists flags, propagates child protections to Consent, Ads, and Analytics,
-  /// and advances to [ConsentScreen].
+  /// Completes neutral birth-year screening (`RT-03`) using a conservative
+  /// birth-year-only boundary (`currentYear - birthYear <= 13`) so 12-year-olds
+  /// born later in the calendar year are never admitted as 13+, persists flags,
+  /// propagates child protections to Consent, Ads, and Analytics, and advances
+  /// to [ConsentScreen].
   Future<void> completeAgeGate({required int birthYear}) async {
     final currentYear = services.clock.localNow.year;
     final age = currentYear - birthYear;
-    final isUnder13 = age < 13;
+    final isUnder13 = age <= 13;
 
     _save = _save.copyWith(
       flags: _save.flags.copyWith(
@@ -451,7 +486,8 @@ class AppController extends ChangeNotifier {
 
   /// Grants personalized or non-personalized consent (`RT-05`), persists
   /// `personalizedAdsAllowed`, then initializes the Ad SDK and dependent
-  /// services before routing to FTUE or Home.
+  /// services before routing to Settings (if reopened from Settings), FTUE,
+  /// or Home.
   Future<void> grantConsent({required bool personalized}) async {
     final isChild = _save.flags.isChildAccount;
     final effectivePersonalized = personalized && !isChild;
@@ -490,7 +526,12 @@ class AppController extends ChangeNotifier {
     );
     if (_disposed) return;
 
-    if (!_save.flags.ftueComplete) {
+    final returnToSettings = _consentOpenedFromSettings;
+    _consentOpenedFromSettings = false;
+
+    if (returnToSettings) {
+      _setRoute(AppRoute.settings);
+    } else if (!_save.flags.ftueComplete) {
       startFtuePractice();
       _setRoute(AppRoute.ftue);
     } else {
@@ -563,6 +604,9 @@ class AppController extends ChangeNotifier {
   // ---- Navigation ----
 
   void navigateTo(AppRoute route) {
+    if (route != AppRoute.consent) {
+      _consentOpenedFromSettings = false;
+    }
     if (route == AppRoute.ftue) {
       startFtuePractice();
     }
@@ -588,6 +632,11 @@ class AppController extends ChangeNotifier {
       unawaited(loadLeaderboard(LeaderboardTab.league));
     }
     _setRoute(route);
+  }
+
+  void closeConsentToSettings() {
+    _consentOpenedFromSettings = false;
+    _setRoute(AppRoute.settings);
   }
 
   void _setRoute(AppRoute route) {
@@ -735,6 +784,9 @@ class AppController extends ChangeNotifier {
   }
 
   void restartGame() {
+    if (runEngine.mode == GameMode.dailyScored) {
+      return;
+    }
     game.cancelActiveDrag();
     _isPaused = false;
     if (game.paused) {
@@ -744,7 +796,7 @@ class AppController extends ChangeNotifier {
     if (runEngine.mode == GameMode.classic) {
       startClassicRun();
     } else {
-      startDailyRun(scored: runEngine.mode == GameMode.dailyScored);
+      startDailyRun(scored: false);
     }
   }
 
@@ -757,8 +809,11 @@ class AppController extends ChangeNotifier {
     unawaited(services.audio.resumeMusic());
     if (runEngine.phase != RunPhase.result &&
         runEngine.phase != RunPhase.idle) {
+      final hasPlacements = runEngine.placementsCount > 0;
       runEngine.quitRun();
-      await onGameOverOrResult();
+      if (hasPlacements) {
+        await onGameOverOrResult();
+      }
     }
     _setRoute(AppRoute.home);
   }
@@ -783,8 +838,16 @@ class AppController extends ChangeNotifier {
     if (runEngine.phase != RunPhase.rescueOffer || !runEngine.canOfferRescue) {
       return false;
     }
+    _save = _rolloverEconomyIfNeeded(_save);
+    if (_save.economy.rewardedToday >= rewardedDailyCap) {
+      _safeNotifyListeners();
+      return false;
+    }
     final outcome = await services.ads.showRewarded(placement: 'rescue');
-    if (outcome != AdRewardOutcome.earned) {
+    if (outcome != AdRewardOutcome.earned || _disposed) {
+      return false;
+    }
+    if (runEngine.phase != RunPhase.rescueOffer || !runEngine.canOfferRescue) {
       return false;
     }
     final res = runEngine.applyRescue();
@@ -813,12 +876,16 @@ class AppController extends ChangeNotifier {
     return true;
   }
 
-  /// Attempts Rescue by spending `250` coins (`Tuning.rescueCoinCost`).
+  /// Attempts Rescue by spending [rescueCoinCost] coins (default `Tuning.rescueCoinCost`).
   Future<bool> rescueWithCoins() async {
     if (runEngine.phase != RunPhase.rescueOffer || !runEngine.canOfferRescue) {
       return false;
     }
-    final spend = RewardService.spendRescueCoins(_save, runId: _currentRunId);
+    final spend = RewardService.spendRescueCoins(
+      _save,
+      runId: _currentRunId,
+      cost: rescueCoinCost,
+    );
     if (!spend.applied) {
       return false;
     }
@@ -1058,9 +1125,19 @@ class AppController extends ChangeNotifier {
   /// Optional rewarded ad to double run coins (`+runCoinsJustEarned`, max `+50`).
   Future<bool> claimDoubleCoins() async {
     if (_doubleCoinsClaimedThisRun || _runCoinsJustEarned <= 0) return false;
+    _save = _rolloverEconomyIfNeeded(_save);
+    if (_save.economy.rewardedToday >= rewardedDailyCap) {
+      _safeNotifyListeners();
+      return false;
+    }
     final outcome = await services.ads.showRewarded(placement: 'double_coins');
-    if (outcome != AdRewardOutcome.earned) return false;
+    if (outcome != AdRewardOutcome.earned ||
+        _disposed ||
+        _doubleCoinsClaimedThisRun) {
+      return false;
+    }
 
+    _save = _rolloverEconomyIfNeeded(_save);
     final res = RewardService.grantDoubleRunCoins(
       _save,
       runId: _currentRunId,
@@ -1097,14 +1174,34 @@ class AppController extends ChangeNotifier {
   }
 
   Future<EconomyResult> claimDailyGift() async {
+    _save = _rolloverEconomyIfNeeded(_save);
+    if (_save.economy.dailyGiftsToday >= Tuning.dailyGiftCap) {
+      _safeNotifyListeners();
+      return EconomyResult(
+        save: _save,
+        applied: false,
+        reason: 'DAILY_GIFT_CAP',
+      );
+    }
+    if (_save.economy.rewardedToday >= rewardedDailyCap) {
+      _safeNotifyListeners();
+      return EconomyResult(
+        save: _save,
+        applied: false,
+        reason: 'REWARDED_DAILY_CAP',
+      );
+    }
+
     final outcome = await services.ads.showRewarded(placement: 'daily_gift');
-    if (outcome != AdRewardOutcome.earned) {
+    if (outcome != AdRewardOutcome.earned || _disposed) {
       return EconomyResult(
         save: _save,
         applied: false,
         reason: 'AD_UNAVAILABLE',
       );
     }
+
+    _save = _rolloverEconomyIfNeeded(_save);
     final giftNum = _save.economy.dailyGiftsToday + 1;
     final res = RewardService.grantDailyGift(
       _save,
@@ -1218,18 +1315,7 @@ class AppController extends ChangeNotifier {
   Future<IapPurchaseResult> purchaseSku(String sku) async {
     final result = await services.iap.purchase(sku);
     if (_disposed) return result;
-
-    if (result.status == IapPurchaseStatus.pending) {
-      _pendingSkus.add(sku);
-      _safeNotifyListeners();
-      return result;
-    }
-
-    _pendingSkus.remove(sku);
-    if (result.status == IapPurchaseStatus.purchased) {
-      await _applyPurchasedSku(sku, purchaseToken: result.purchaseToken);
-    }
-    _safeNotifyListeners();
+    await _handleIapPurchaseResult(result);
     return result;
   }
 
@@ -1237,31 +1323,55 @@ class AppController extends ChangeNotifier {
     final restored = await services.iap.restorePurchases();
     if (_disposed) return restored;
     for (final item in restored) {
-      if (item.status == IapPurchaseStatus.purchased) {
-        _pendingSkus.remove(item.sku);
-        await _applyPurchasedSku(
-          item.sku,
-          purchaseToken: item.purchaseToken,
-          isRestore: true,
-        );
-      } else if (item.status == IapPurchaseStatus.pending) {
-        _pendingSkus.add(item.sku);
+      await _handleIapPurchaseResult(item, isRestore: true);
+    }
+    return restored;
+  }
+
+  Future<void> _handleIapPurchaseResult(
+    IapPurchaseResult result, {
+    bool isRestore = false,
+  }) async {
+    if (_disposed) return;
+
+    if (result.status == IapPurchaseStatus.pending) {
+      _pendingSkus.add(result.sku);
+      _safeNotifyListeners();
+      return;
+    }
+
+    _pendingSkus.remove(result.sku);
+    if (result.status == IapPurchaseStatus.purchased) {
+      final token = result.purchaseToken;
+      if (token != null && token.isNotEmpty) {
+        final dedupKey = '${result.sku}:$token';
+        if (!_handledPurchaseTokens.add(dedupKey)) {
+          _safeNotifyListeners();
+          return;
+        }
       }
+      await _applyPurchasedSku(
+        result.sku,
+        purchaseToken: token,
+        isRestore: isRestore,
+        alreadyClaimed: result.alreadyClaimed,
+      );
     }
     _safeNotifyListeners();
-    return restored;
   }
 
   Future<void> _applyPurchasedSku(
     String sku, {
     String? purchaseToken,
     bool isRestore = false,
+    bool alreadyClaimed = false,
   }) async {
     final nowMs = services.clock.utcNow.millisecondsSinceEpoch;
     final token = purchaseToken ?? 'local_${sku}_$nowMs';
+    final isRestoredOrAlreadyClaimed = isRestore || alreadyClaimed;
 
     final coinGrant = IapCatalog.coinGrantForSku(sku);
-    if (coinGrant > 0 && !isRestore) {
+    if (coinGrant > 0 && !isRestoredOrAlreadyClaimed) {
       final grant = RewardService.grantIapCoins(
         _save,
         purchaseToken: token,
@@ -1282,8 +1392,10 @@ class AppController extends ChangeNotifier {
         removeAds = true;
       case IapCatalog.removeAdsBundle:
         removeAds = true;
-        // RT-13: If Sunset is already owned, grant Neon instead when unowned.
-        if (themes.contains('sunset') && !themes.contains('neon')) {
+        // RT-13: On initial purchase, if Sunset is already owned, grant Neon instead.
+        if (!isRestoredOrAlreadyClaimed &&
+            themes.contains('sunset') &&
+            !themes.contains('neon')) {
           themes.add('neon');
         } else {
           themes.add('sunset');
@@ -1310,7 +1422,7 @@ class AppController extends ChangeNotifier {
         themes: themes.toList(),
       ),
       economy: _save.economy.copyWith(
-        lastPurchaseEpochMs: isRestore
+        lastPurchaseEpochMs: isRestoredOrAlreadyClaimed
             ? _save.economy.lastPurchaseEpochMs
             : nowMs,
         claimedIds: claimedIds,
@@ -1322,9 +1434,10 @@ class AppController extends ChangeNotifier {
 
     await _persistSave();
     _syncMenuBanner();
-    services.analytics.logEvent(isRestore ? 'iap_restored' : 'iap_purchased', {
-      'sku': sku,
-    });
+    services.analytics.logEvent(
+      isRestoredOrAlreadyClaimed ? 'iap_restored' : 'iap_purchased',
+      {'sku': sku},
+    );
   }
 
   // ---- Leaderboards & Social Safety ----
@@ -1339,36 +1452,103 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Claims any pending Weekly League season coin rewards from the server (`RT-08`)
-  /// and credits them idempotently into the player's save economy.
+  /// Claims any pending Weekly League season coin, cosmetic badge/particle,
+  /// and tier rewards from the server (`RT-08`) and persists them idempotently
+  /// into local save state.
   Future<int> claimPendingSeasonRewards() async {
     if (_isOffline || isChildAccount || !isLeaderboardEnabled) return 0;
     try {
-      final claimedCoins = await services.leaderboard
-          .claimPendingSeasonRewards();
-      if (_disposed || claimedCoins <= 0) return 0;
+      final res = await services.leaderboard
+          .claimPendingSeasonRewardsDetailed();
+      if (_disposed || !res.hasRewards) return 0;
 
-      final seasonKey = _seasonState?.seasonId ?? dailyDateUtc7;
-      final claimId = 'season_reward:$seasonKey:$claimedCoins';
-      if (_save.economy.claimedIds.contains(claimId)) {
+      final seasonKey = res.seasonIds.isNotEmpty
+          ? res.seasonIds.join(',')
+          : (_seasonState?.seasonId ?? dailyDateUtc7);
+      final claimId = 'season_reward:$seasonKey:${res.claimedCoins}';
+
+      var coinsToCredit = 0;
+      var claimedIds = _save.economy.claimedIds;
+      if (res.claimedCoins > 0 && !claimedIds.contains(claimId)) {
+        coinsToCredit = res.claimedCoins;
+        claimedIds = List<String>.unmodifiable([...claimedIds, claimId]);
+      }
+
+      final badges = <String>{..._save.entitlements.badges};
+      if (res.seasonTop3Badge) {
+        if (res.seasonIds.isNotEmpty) {
+          for (final sid in res.seasonIds) {
+            badges.add('season_top3:$sid');
+          }
+        } else {
+          badges.add('season_top3:$seasonKey');
+        }
+        badges.add('season_top3');
+      }
+
+      final particles = <String>{..._save.entitlements.particles};
+      if (res.seasonTop10Particles) {
+        if (res.seasonIds.isNotEmpty) {
+          for (final sid in res.seasonIds) {
+            particles.add('season_top10_particles:$sid');
+          }
+        } else {
+          particles.add('season_top10_particles:$seasonKey');
+        }
+        particles.add('season_top10_particles');
+      }
+
+      final nextTierWire = res.newTier?.wireName ?? _save.leaderboard.tier;
+      final latestSeasonId = res.seasonIds.isNotEmpty
+          ? res.seasonIds.last
+          : _save.leaderboard.lastSeasonId;
+
+      final badgesChanged = badges.length != _save.entitlements.badges.length;
+      final particlesChanged =
+          particles.length != _save.entitlements.particles.length;
+      final tierChanged = nextTierWire != _save.leaderboard.tier;
+      final seasonIdChanged = latestSeasonId != _save.leaderboard.lastSeasonId;
+
+      if (coinsToCredit == 0 &&
+          !badgesChanged &&
+          !particlesChanged &&
+          !tierChanged &&
+          !seasonIdChanged) {
         return 0;
       }
 
       _save = _save.copyWith(
-        player: _save.player.copyWith(coins: _save.player.coins + claimedCoins),
-        economy: _save.economy.copyWith(
-          claimedIds: List<String>.unmodifiable([
-            ..._save.economy.claimedIds,
-            claimId,
-          ]),
+        player: _save.player.copyWith(
+          coins: _save.player.coins + coinsToCredit,
         ),
+        entitlements: _save.entitlements.copyWith(
+          badges: List<String>.unmodifiable(badges),
+          particles: List<String>.unmodifiable(particles),
+        ),
+        leaderboard: _save.leaderboard.copyWith(
+          tier: nextTierWire,
+          lastSeasonId: latestSeasonId,
+        ),
+        economy: _save.economy.copyWith(claimedIds: claimedIds),
       );
+      if (res.newTier != null && _seasonState != null) {
+        _seasonState = SeasonState(
+          seasonId: _seasonState!.seasonId,
+          startsAtUtc: _seasonState!.startsAtUtc,
+          endsAtUtc: _seasonState!.endsAtUtc,
+          tier: res.newTier!,
+          status: _seasonState!.status,
+        );
+      }
       await _persistSave();
       services.analytics.logEvent('season_rewards_claimed', {
-        'coins': claimedCoins,
+        'coins': coinsToCredit,
+        'top3_badge': res.seasonTop3Badge,
+        'top10_particles': res.seasonTop10Particles,
+        if (res.newTier != null) 'new_tier': res.newTier!.wireName,
       });
       _safeNotifyListeners();
-      return claimedCoins;
+      return coinsToCredit;
     } catch (_) {
       return 0;
     }
@@ -1392,6 +1572,7 @@ class AppController extends ChangeNotifier {
           tab: tab,
           dailyDateUtc7: tab == LeaderboardTab.daily ? dailyDateUtc7 : null,
         ),
+        forceRefresh: forceRefresh,
       );
       if (_disposed) return;
 
@@ -1425,7 +1606,20 @@ class AppController extends ChangeNotifier {
     final validation = DisplayNameValidator.validate(name);
     if (!validation.valid) return validation;
 
-    await services.leaderboard.setDisplayName(validation.sanitized);
+    bool ok;
+    try {
+      ok = await services.leaderboard.setDisplayName(validation.sanitized);
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok || _disposed) {
+      return const DisplayNameValidationResult(
+        valid: false,
+        sanitized: '',
+        reason: 'SERVER_ERROR',
+      );
+    }
+
     _save = _save.copyWith(
       leaderboard: _save.leaderboard.copyWith(
         displayName: validation.sanitized,
@@ -1439,8 +1633,16 @@ class AppController extends ChangeNotifier {
     return validation;
   }
 
-  Future<void> setOptOut(bool optOut) async {
-    await services.leaderboard.setOptOut(optOut);
+  Future<bool> setOptOut(bool optOut) async {
+    bool ok;
+    try {
+      ok = await services.leaderboard.setOptOut(optOut);
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok || _disposed) {
+      return false;
+    }
     _save = _save.copyWith(
       leaderboard: _save.leaderboard.copyWith(optOut: optOut),
     );
@@ -1449,6 +1651,7 @@ class AppController extends ChangeNotifier {
     if (!isChildAccount && isLeaderboardEnabled) {
       unawaited(loadLeaderboard(LeaderboardTab.league, forceRefresh: true));
     }
+    return true;
   }
 
   Future<bool> reportPlayer(String uid, String reasonCategory) async {
@@ -1532,6 +1735,7 @@ class AppController extends ChangeNotifier {
     if (analytics is BufferedAnalyticsService) {
       analytics.setLocale(languageCode);
     }
+    _syncWebFakeIapLocale(languageCode, reloadProducts: true);
     await _persistSave();
     _safeNotifyListeners();
   }
@@ -1547,29 +1751,40 @@ class AppController extends ChangeNotifier {
 
   Future<void> openAdConsentOptions() async {
     await services.consent.openPrivacyOptions();
+    if (_disposed) return;
+    _consentOpenedFromSettings = true;
     _setRoute(AppRoute.consent);
   }
 
-  /// Permanently deletes server profile & anonymous Auth ID FIRST (`RT-04`),
-  /// failing honestly if the server is unreachable. Upon success, revokes
-  /// analytics consent, clears offline queue & local save, resets all flags,
-  /// and routes back to [AppRoute.ageGate].
+  /// Permanently deletes server profile & anonymous Auth ID FIRST (`RT-04`)
+  /// for 13+ accounts (failing honestly if the server is unreachable), or
+  /// performs clean local erasure for under-13 Child-Safe accounts that never
+  /// created a server leaderboard profile. Upon success, revokes analytics
+  /// consent, resets UMP consent, clears offline queue & local save, resets
+  /// all flags, and routes back to [AppRoute.ageGate].
   Future<bool> deleteMyData() async {
-    var serverDeleted = false;
-    try {
-      serverDeleted = await services.leaderboard.deleteUserData();
-    } catch (_) {
-      serverDeleted = false;
-    }
-    if (!serverDeleted) {
-      return false;
+    if (!_save.flags.isChildAccount) {
+      var serverDeleted = false;
+      try {
+        serverDeleted = await services.leaderboard.deleteUserData();
+      } catch (_) {
+        serverDeleted = false;
+      }
+      if (!serverDeleted) {
+        return false;
+      }
     }
 
     services.analytics.setConsentGranted(false);
     services.analytics.setChildAccount(false);
     services.leaderboard.restoreQueue(const []);
-    await services.save.delete();
+    try {
+      await services.save.delete();
+    } catch (_) {
+      // Allow local reset even when backing storage rejects deletes.
+    }
 
+    await services.consent.resetConsent();
     await services.consent.setChildAccount(false);
     await services.consent.setPersonalizedAdsAllowed(false);
     await services.ads.setChildAccount(false);
@@ -1577,17 +1792,34 @@ class AppController extends ChangeNotifier {
 
     _save = SaveData.initial();
     _servicesInitializedAfterConsent = false;
+    _consentOpenedFromSettings = false;
     _pendingSkus.clear();
+    _handledPurchaseTokens.clear();
     _blockedUids.clear();
     _cachedLeaguePage = null;
     _cachedDailyPage = null;
     _cachedFriendsPage = null;
     _syncSubsystemSettings();
+    _syncWebFakeIapLocale(_save.settings.language);
     _setRoute(AppRoute.ageGate);
     return true;
   }
 
   // ---- Internal helpers ----
+
+  void _syncWebFakeIapLocale(
+    String languageCode, {
+    bool reloadProducts = false,
+  }) {
+    if (!isWebDemoMode) return;
+    final iap = services.iap;
+    if (iap is FakeIapService) {
+      iap.setLocale(languageCode);
+      if (reloadProducts && _shopProducts.isNotEmpty) {
+        unawaited(loadShopProducts());
+      }
+    }
+  }
 
   void _handleGameStateChanged() {
     _safeNotifyListeners();
@@ -1637,15 +1869,10 @@ class AppController extends ChangeNotifier {
   }
 
   SaveData _rolloverEconomyIfNeeded(SaveData current) {
-    final today = localDate;
-    if (current.economy.dailyResetDate == today) return current;
-    return current.copyWith(
-      economy: current.economy.copyWith(
-        dailyResetDate: today,
-        rewardedToday: 0,
-        dailyGiftsToday: 0,
-        interstitialsToday: 0,
-      ),
+    return RewardService.rolloverDailyCounters(
+      current,
+      services.clock.utcNow,
+      localDate: localDate,
     );
   }
 
@@ -1654,7 +1881,12 @@ class AppController extends ChangeNotifier {
       : DateTime.fromMillisecondsSinceEpoch(epochMs, isUtc: true);
 
   Future<void> _persistSave() async {
-    await services.save.save(_save);
+    try {
+      await services.save.save(_save);
+    } catch (_) {
+      // Graceful fallback when backing storage rejects writes (e.g., private
+      // browsing quota) so boot() and gameplay never crash or skip gates.
+    }
   }
 
   void _safeNotifyListeners() {
@@ -1666,6 +1898,8 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_iapResultsSubscription?.cancel());
+    _iapResultsSubscription = null;
     super.dispose();
   }
 }

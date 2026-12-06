@@ -21,6 +21,20 @@ class AgeGateScreen extends StatefulWidget {
 
 class _AgeGateScreenState extends State<AgeGateScreen> {
   int? _selectedYear;
+  bool _isSubmitting = false;
+
+  Future<void> _submit() async {
+    final year = _selectedYear;
+    if (year == null || _isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await widget.controller.completeAgeGate(birthYear: year);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,8 +42,6 @@ class _AgeGateScreenState extends State<AgeGateScreen> {
     final scheme = Theme.of(context).colorScheme;
     final currentYear = widget.controller.services.clock.localNow.year;
     final years = List<int>.generate(101, (index) => currentYear - index);
-    final isUnder13Selected =
-        _selectedYear != null && (currentYear - _selectedYear!) < 13;
 
     return Scaffold(
       key: const Key('age_gate_screen'),
@@ -105,70 +117,23 @@ class _AgeGateScreenState extends State<AgeGateScreen> {
                                   child: Text(year.toString()),
                                 ),
                             ],
-                            onChanged: (value) {
-                              setState(() {
-                                _selectedYear = value;
-                              });
-                            },
+                            onChanged: _isSubmitting
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      _selectedYear = value;
+                                    });
+                                  },
                           ),
-                          if (isUnder13Selected) ...[
-                            const SizedBox(height: 14),
-                            Container(
-                              key: const Key('age_gate_child_notice'),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: scheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: scheme.outline),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      ExcludeSemantics(
-                                        child: Icon(
-                                          Icons.shield_outlined,
-                                          size: 18,
-                                          color: scheme.primary,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          l10n.ageGateUnder13Badge,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelLarge
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    l10n.ageGateChildNotice,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                           const SizedBox(height: 20),
                           FilledButton(
                             key: const Key('age_gate_confirm_button'),
                             style: FilledButton.styleFrom(
                               minimumSize: const Size.fromHeight(50),
                             ),
-                            onPressed: _selectedYear == null
+                            onPressed: (_selectedYear == null || _isSubmitting)
                                 ? null
-                                : () => widget.controller.completeAgeGate(
-                                    birthYear: _selectedYear!,
-                                  ),
+                                : _submit,
                             child: Text(
                               l10n.ageGateConfirm,
                               textAlign: TextAlign.center,

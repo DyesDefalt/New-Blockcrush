@@ -472,7 +472,7 @@
   "skuRemoveAdsTitle": "Remove Ads",
   "skuRemoveAdsDesc": "Removes forced interstitial and banner ads. Rewarded ads remain optional.",
   "skuRemoveAdsBundleTitle": "Remove Ads Bundle",
-  "skuRemoveAdsBundleDesc": "Remove forced ads + 1,000 Coins + Sunset Theme.",
+  "skuRemoveAdsBundleDesc": "Remove forced ads + 1,000 Coins + Sunset Theme (grants Neon Theme if Sunset is already owned).",
   "skuCoins500Title": "500 Coins",
   "skuCoins500Desc": "Starter coin pouch for cosmetic themes and rescues.",
   "skuCoins1500Title": "1,650 Coins (+10%)",
@@ -895,5 +895,46 @@
         "type": "int"
       }
     }
+  },
+
+  "webStagingDemoBanner": "Web Preview · Simulated ads & demo billing (no real charges)",
+  "@webStagingDemoBanner": {
+    "description": "Disclosure banner shown in Web Preview builds where ads and billing are simulated"
+  },
+  "settingsCopiedSupportId": "Support ID copied to clipboard.",
+  "@settingsCopiedSupportId": {
+    "description": "Snackbar confirmation after copying the anonymous Support ID"
+  },
+  "settingsCopyUrl": "Copy URL",
+  "@settingsCopyUrl": {
+    "description": "Action button to copy a legal document URL in Privacy Policy / Terms dialogs"
+  },
+  "settingsOptOutFailed": "Could not update leaderboard privacy setting. Please check your connection and try again.",
+  "@settingsOptOutFailed": {
+    "description": "Honest error shown when server opt-out request fails"
+  },
+  "settingsDisplayNameFailed": "Could not update display name right now. Please check your connection and try again.",
+  "@settingsDisplayNameFailed": {
+    "description": "Honest error shown when server display name update fails"
+  },
+  "pauseRestartConfirmBody": "Restarting will abandon your current board and start a fresh run from zero.",
+  "@pauseRestartConfirmBody": {
+    "description": "Confirmation dialog body explaining the consequence of restarting a run"
+  },
+  "pauseQuitConfirmBody": "Quitting will end your current run and return to Home. Any moves placed so far will be scored.",
+  "@pauseQuitConfirmBody": {
+    "description": "Confirmation dialog body explaining the consequence of quitting a run"
+  },
+  "dailyScoredNoRestartNote": "Scored Daily Challenge allows 1 attempt per day and cannot be restarted.",
+  "@dailyScoredNoRestartNote": {
+    "description": "Note shown in Pause overlay explaining why Restart is disabled during a scored Daily Challenge run"
+  },
+  "rewardedDailyCapReached": "Daily rewarded ad limit reached. Come back tomorrow!",
+  "@rewardedDailyCapReached": {
+    "description": "Honest notice shown when the player reaches the daily rewarded ad cap"
+  },
+  "shopWebDemoNotice": "Web Preview Mode: purchases are simulated for testing with no real payment. Real purchases require Google Play on Android.",
+  "@shopWebDemoNotice": {
+    "description": "Disclosure card in Shop on Web Preview explaining simulated billing"
   }
 }

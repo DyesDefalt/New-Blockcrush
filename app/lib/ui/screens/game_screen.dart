@@ -159,11 +159,12 @@ class _GameScreenState extends State<GameScreen> {
         engine.phase == RunPhase.rescueOffer || engine.phase == RunPhase.result;
     final isModalOpen =
         controller.isPaused || showResultOverlay || _isModalSheetOpen;
-
-    // C2: Pause Flame game engine whenever any modal overlay is open.
-    if (isModalOpen && !controller.game.paused) {
+    // Pause Flame game engine only for Pause or Quick A11y sheet so the 300ms
+    // game-over desaturation ramp animates smoothly on the canvas behind Result.
+    final shouldPauseEngine = controller.isPaused || _isModalSheetOpen;
+    if (shouldPauseEngine && !controller.game.paused) {
       controller.game.pauseEngine();
-    } else if (!isModalOpen && controller.game.paused) {
+    } else if (!shouldPauseEngine && controller.game.paused) {
       controller.game.resumeEngine();
     }
 
@@ -331,15 +332,23 @@ class _GameScreenState extends State<GameScreen> {
                       child: Focus(
                         key: const Key('game_keyboard_focus'),
                         focusNode: _boardFocusNode,
-                        autofocus: false,
+                        autofocus: true,
                         onKeyEvent: _handleBoardKeyEvent,
-                        child: Semantics(
-                          key: const Key('game_board_semantics'),
-                          label: boardAndTraySemantics,
-                          child: GameWidget(
-                            key: const Key('kubosnap_game_widget'),
-                            autofocus: false,
-                            game: controller.game,
+                        child: Listener(
+                          behavior: HitTestBehavior.translucent,
+                          onPointerDown: (_) {
+                            if (!isModalOpen && !_boardFocusNode.hasFocus) {
+                              _boardFocusNode.requestFocus();
+                            }
+                          },
+                          child: Semantics(
+                            key: const Key('game_board_semantics'),
+                            label: boardAndTraySemantics,
+                            child: GameWidget(
+                              key: const Key('kubosnap_game_widget'),
+                              autofocus: false,
+                              game: controller.game,
+                            ),
                           ),
                         ),
                       ),

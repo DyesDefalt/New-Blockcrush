@@ -297,11 +297,12 @@ export async function handleReportPlayer(
   }
 
   const rawDetails =
-    typeof req.details === 'string'
+    typeof req.details === 'string' && req.details.trim().length > 0
       ? req.details
-      : typeof req.notes === 'string'
+      : typeof req.notes === 'string' && req.notes.trim().length > 0
         ? req.notes
         : undefined;
+  const cleanDetails = rawDetails !== undefined ? rawDetails.trim().slice(0, 200) : '';
 
   const reportId = `rep_${nowMs}_${randomUUID().slice(0, 8)}`;
   const reportDoc: ReportDoc = {
@@ -309,7 +310,7 @@ export async function handleReportPlayer(
     reporterUid: authUid,
     targetUid: req.targetUid.trim(),
     reason: req.reason as ReportDoc['reason'],
-    details: rawDetails !== undefined ? rawDetails.trim().slice(0, 200) : undefined,
+    ...(cleanDetails ? { details: cleanDetails } : {}),
     createdAt: nowMs,
     status: 'open',
   };

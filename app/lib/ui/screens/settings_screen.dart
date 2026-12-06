@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -290,10 +292,22 @@ class SettingsScreen extends StatelessWidget {
                             onTap: () => _showNameDialog(context, l10n),
                           ),
                           SwitchListTile(
+                            key: const Key('settings_opt_out_switch'),
                             title: Text(l10n.leagueOptOutTitle),
                             subtitle: Text(l10n.leagueOptOutSubtitle),
                             value: save.leaderboard.optOut,
-                            onChanged: (v) => controller.setOptOut(v),
+                            onChanged: (v) async {
+                              final ok = await controller.setOptOut(v);
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(l10n.settingsOptOutFailed),
+                                    ),
+                                  );
+                              }
+                            },
                           ),
                         ],
                       ),
@@ -390,9 +404,10 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _showAboutSupportDialog(
     BuildContext context,
     AppLocalizations l10n,
-  ) {
+  ) async {
     final supportId = controller.supportId;
-    return showDialog<void>(
+    final messenger = ScaffoldMessenger.of(context);
+    final copied = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: Semantics(header: true, child: Text(l10n.settingsAboutTitle)),
@@ -423,91 +438,47 @@ class SettingsScreen extends StatelessWidget {
           FilledButton.tonal(
             key: const Key('settings_copy_support_id_button'),
             style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: supportId));
+            onPressed: () {
+              unawaited(
+                Clipboard.setData(ClipboardData(text: supportId))
+                    .catchError((Object _) {}),
+              );
               if (dialogCtx.mounted) {
-                Navigator.of(dialogCtx).pop();
+                Navigator.of(dialogCtx).pop(true);
               }
             },
             child: Text(l10n.settingsCopyId),
           ),
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
-            onPressed: () => Navigator.of(dialogCtx).pop(),
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
             child: Text(l10n.close),
           ),
         ],
       ),
     );
+    if (copied == true) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.settingsCopiedSupportId)));
+    }
   }
 
-  Future<void> _showNameDialog(
-    BuildContext context,
-    AppLocalizations l10n,
-  ) async {
-    final textController = TextEditingController(
-      text: controller.save.leaderboard.displayName,
-    );
-    String? errorText;
-    await showDialog<void>(
+  Future<void> _showNameDialog(BuildContext context, AppLocalizations l10n) {
+    final messenger = ScaffoldMessenger.of(context);
+    return showDialog<void>(
       context: context,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setState) => AlertDialog(
-            title: Semantics(
-              header: true,
-              child: Text(l10n.leagueEditDisplayName),
-            ),
-            content: SingleChildScrollView(
-              child: TextField(
-                controller: textController,
-                maxLength: Tuning.displayNameMaxLength,
-                decoration: InputDecoration(
-                  hintText: l10n.leagueDisplayNameHint,
-                  errorText: errorText,
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
-                onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
-                onPressed: () async {
-                  final res = await controller.setDisplayName(
-                    textController.text,
-                  );
-                  if (!res.valid) {
-                    setState(() {
-                      errorText = switch (res.reason) {
-                        'EMPTY_NAME' => l10n.nameErrorEmpty,
-                        'TOO_LONG' => l10n.nameErrorTooLong,
-                        'URL_BLOCKED' => l10n.nameErrorUrlBlocked,
-                        'PHONE_BLOCKED' => l10n.nameErrorPhoneBlocked,
-                        'INVALID_CHARACTERS' => l10n.nameErrorInvalidChars,
-                        _ => l10n.nameErrorBlockedTerm,
-                      };
-                    });
-                    return;
-                  }
-                  if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.leagueDisplayNameUpdated)),
-                    );
-                  }
-                },
-                child: Text(l10n.save),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (dialogCtx) => _SettingsDisplayNameDialog(
+        controller: controller,
+        onUpdated: () {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text(l10n.leagueDisplayNameUpdated)),
+            );
+        },
+      ),
     );
-    textController.dispose();
   }
 
   Future<void> _confirmDeleteData(
@@ -554,6 +525,97 @@ class SettingsScreen extends StatelessWidget {
           );
       }
     }
+  }
+}
+
+class _SettingsDisplayNameDialog extends StatefulWidget {
+  final AppController controller;
+  final VoidCallback onUpdated;
+
+  const _SettingsDisplayNameDialog({
+    required this.controller,
+    required this.onUpdated,
+  });
+
+  @override
+  State<_SettingsDisplayNameDialog> createState() =>
+      _SettingsDisplayNameDialogState();
+}
+
+class _SettingsDisplayNameDialogState
+    extends State<_SettingsDisplayNameDialog> {
+  late final TextEditingController _textController;
+  String? _errorText;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _textController = TextEditingController(
+      text: widget.controller.save.leaderboard.displayName,
+    );
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Semantics(header: true, child: Text(l10n.leagueEditDisplayName)),
+      content: SingleChildScrollView(
+        child: TextField(
+          controller: _textController,
+          maxLength: Tuning.displayNameMaxLength,
+          decoration: InputDecoration(
+            hintText: l10n.leagueDisplayNameHint,
+            errorText: _errorText,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
+          onPressed: _isSaving
+              ? null
+              : () async {
+                  setState(() => _isSaving = true);
+                  final res = await widget.controller.setDisplayName(
+                    _textController.text,
+                  );
+                  if (!res.valid) {
+                    if (mounted) {
+                      setState(() {
+                        _isSaving = false;
+                        _errorText = switch (res.reason) {
+                          'EMPTY_NAME' => l10n.nameErrorEmpty,
+                          'TOO_LONG' => l10n.nameErrorTooLong,
+                          'URL_BLOCKED' => l10n.nameErrorUrlBlocked,
+                          'PHONE_BLOCKED' => l10n.nameErrorPhoneBlocked,
+                          'INVALID_CHARACTERS' => l10n.nameErrorInvalidChars,
+                          'SERVER_ERROR' => l10n.settingsDisplayNameFailed,
+                          _ => l10n.nameErrorBlockedTerm,
+                        };
+                      });
+                    }
+                    return;
+                  }
+                  if (context.mounted) Navigator.of(context).pop();
+                  widget.onUpdated();
+                },
+          child: Text(l10n.save),
+        ),
+      ],
+    );
   }
 }
 

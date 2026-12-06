@@ -470,7 +470,7 @@ void main() {
           required purchaseToken,
           required serverVerificationData,
           required isConsumable,
-        }) async => false,
+        }) async => const IapVerificationResult(verified: false),
         androidConsumer: (_) async => consumedCount++,
         isAndroidPlatformOverride: true,
       );
@@ -495,10 +495,10 @@ void main() {
       final consumedSkus = <String>[];
       final verifiedCalls = <Map<String, dynamic>>[];
 
-      final verifier = createPlayBillingReceiptVerifier(
+      final verifier = ServiceRegistry.createPlayBillingReceiptVerifier(
         callableInvoker: (name, payload) async {
           verifiedCalls.add({'name': name, ...payload});
-          return {'verified': true};
+          return {'verified': true, 'alreadyClaimed': false};
         },
       );
 
@@ -519,6 +519,7 @@ void main() {
       final coinRes = await coinFuture;
 
       expect(coinRes.status, IapPurchaseStatus.purchased);
+      expect(coinRes.alreadyClaimed, isFalse);
       expect(store.lastAutoConsume, isFalse);
       expect(consumedSkus, [IapCatalog.coins500]);
       expect(store.completePurchaseCalls, 0);
@@ -536,6 +537,7 @@ void main() {
       final removeAdsRes = await removeAdsFuture;
 
       expect(removeAdsRes.status, IapPurchaseStatus.purchased);
+      expect(removeAdsRes.alreadyClaimed, isFalse);
       expect(billing.isEntitled(IapCatalog.removeAds), isTrue);
       expect(store.completePurchaseCalls, 1);
 
@@ -544,8 +546,8 @@ void main() {
     });
 
     test('Mock/Catalog starter_pack explicitly names Sunset Theme (RT-13)', () {
-      for (final currency in ['USD', 'IDR']) {
-        final catalog = IapCatalog.localizedMockCatalog(currency: currency);
+      for (final locale in ['en', 'id', 'USD', 'IDR']) {
+        final catalog = IapCatalog.localizedMockCatalog(locale);
         final starter = catalog.firstWhere(
           (p) => p.sku == IapCatalog.starterPack,
         );

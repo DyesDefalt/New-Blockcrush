@@ -90,6 +90,7 @@ export interface LeaderboardStore {
   setDailyEntry(doc: DailyEntryDoc): Promise<void>;
   listDailyEntries(date: string, limit?: number): Promise<DailyEntryDoc[]>;
   getDailyEntryCount(date: string): Promise<number>;
+  countDailyEntriesAboveScore(date: string, score: number): Promise<number>;
   incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void>;
 
   savePrivateReplay(doc: PrivateReplayDoc): Promise<void>;
@@ -116,6 +117,39 @@ export interface LeaderboardStore {
   runTransaction<T>(fn: (txStore: LeaderboardStore) => Promise<T>): Promise<T>;
 }
 
+/**
+ * Mirrors live Firestore Admin SDK's strict rejection of `undefined` property values
+ * (when `ignoreUndefinedProperties` is not enabled). Used by `InMemoryLeaderboardStore`
+ * so unit tests catch any accidental `undefined` writes before production.
+ */
+export function assertNoUndefinedProperties(value: unknown, path = 'doc'): void {
+  if (value === undefined) {
+    throw new Error(`Firestore value error: Cannot use "undefined" as a Firestore value at ${path}.`);
+  }
+  if (value === null || typeof value !== 'object') {
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      assertNoUndefinedProperties(value[i], `${path}[${i}]`);
+    }
+    return;
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) {
+    // Skip non-plain class instances (e.g. FieldValue transforms).
+    return;
+  }
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    if (val === undefined) {
+      throw new Error(
+        `Firestore value error: Cannot use "undefined" as a Firestore value (found in field "${path}.${key}").`,
+      );
+    }
+    assertNoUndefinedProperties(val, `${path}.${key}`);
+  }
+}
+
 function normalizeDailyLimit(limit?: number): number {
   const requested = typeof limit === 'number' && Number.isFinite(limit)
     ? Math.trunc(limit)
@@ -136,7 +170,9 @@ export class FirestoreTxStore implements LeaderboardStore {
 
   async getPlayerPublic(uid: string): Promise<PlayerPublicDoc | null> {
     const snap = await this.tx.get(this.db.collection(COLLECTIONS.players).doc(uid));
-    return snap.exists ? (snap.data() as PlayerPublicDoc) : null;
+    return snap.exists
+      ? ({ uid: snap.id, ...(snap.data() as Partial<PlayerPublicDoc>) } as PlayerPublicDoc)
+      : null;
   }
 
   async setPlayerPublic(doc: PlayerPublicDoc): Promise<void> {
@@ -150,7 +186,10 @@ export class FirestoreTxStore implements LeaderboardStore {
     const snaps = await this.tx.getAll(...refs);
     for (const snap of snaps) {
       if (snap.exists) {
-        map.set(snap.id, snap.data() as PlayerPublicDoc);
+        map.set(
+          snap.id,
+          { uid: snap.id, ...(snap.data() as Partial<PlayerPublicDoc>) } as PlayerPublicDoc,
+        );
       }
     }
     return map;
@@ -158,7 +197,9 @@ export class FirestoreTxStore implements LeaderboardStore {
 
   async getPlayerPrivate(uid: string): Promise<PlayerPrivateDoc | null> {
     const snap = await this.tx.get(this.db.collection(COLLECTIONS.playersPrivate).doc(uid));
-    return snap.exists ? (snap.data() as PlayerPrivateDoc) : null;
+    return snap.exists
+      ? ({ uid: snap.id, ...(snap.data() as Partial<PlayerPrivateDoc>) } as PlayerPrivateDoc)
+      : null;
   }
 
   async setPlayerPrivate(doc: PlayerPrivateDoc): Promise<void> {
@@ -172,7 +213,10 @@ export class FirestoreTxStore implements LeaderboardStore {
     const snaps = await this.tx.getAll(...refs);
     for (const snap of snaps) {
       if (snap.exists) {
-        map.set(snap.id, snap.data() as PlayerPrivateDoc);
+        map.set(
+          snap.id,
+          { uid: snap.id, ...(snap.data() as Partial<PlayerPrivateDoc>) } as PlayerPrivateDoc,
+        );
       }
     }
     return map;
@@ -299,6 +343,17 @@ export class FirestoreTxStore implements LeaderboardStore {
       : 0;
   }
 
+  async countDailyEntriesAboveScore(date: string, score: number): Promise<number> {
+    const query = this.db
+      .collection(COLLECTIONS.daily)
+      .doc(date)
+      .collection('entries')
+      .where('score', '>', score)
+      .count();
+    const snap = await this.tx.get(query);
+    return snap.data().count;
+  }
+
   async incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void> {
     const ref = this.db.collection(COLLECTIONS.daily).doc(date);
     this.tx.set(
@@ -410,7 +465,9 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
 
   async getPlayerPublic(uid: string): Promise<PlayerPublicDoc | null> {
     const snap = await this.db.collection(COLLECTIONS.players).doc(uid).get();
-    return snap.exists ? (snap.data() as PlayerPublicDoc) : null;
+    return snap.exists
+      ? ({ uid: snap.id, ...(snap.data() as Partial<PlayerPublicDoc>) } as PlayerPublicDoc)
+      : null;
   }
 
   async setPlayerPublic(doc: PlayerPublicDoc): Promise<void> {
@@ -424,8 +481,10 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
     const snaps = await this.db.getAll(...refs);
     for (const snap of snaps) {
       if (snap.exists) {
-        const data = snap.data() as PlayerPublicDoc;
-        map.set(snap.id, data);
+        map.set(
+          snap.id,
+          { uid: snap.id, ...(snap.data() as Partial<PlayerPublicDoc>) } as PlayerPublicDoc,
+        );
       }
     }
     return map;
@@ -433,7 +492,9 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
 
   async getPlayerPrivate(uid: string): Promise<PlayerPrivateDoc | null> {
     const snap = await this.db.collection(COLLECTIONS.playersPrivate).doc(uid).get();
-    return snap.exists ? (snap.data() as PlayerPrivateDoc) : null;
+    return snap.exists
+      ? ({ uid: snap.id, ...(snap.data() as Partial<PlayerPrivateDoc>) } as PlayerPrivateDoc)
+      : null;
   }
 
   async setPlayerPrivate(doc: PlayerPrivateDoc): Promise<void> {
@@ -447,7 +508,10 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
     const snaps = await this.db.getAll(...refs);
     for (const snap of snaps) {
       if (snap.exists) {
-        map.set(snap.id, snap.data() as PlayerPrivateDoc);
+        map.set(
+          snap.id,
+          { uid: snap.id, ...(snap.data() as Partial<PlayerPrivateDoc>) } as PlayerPrivateDoc,
+        );
       }
     }
     return map;
@@ -574,6 +638,17 @@ export class FirestoreLeaderboardStore implements LeaderboardStore {
     return typeof data.entryCount === 'number' && Number.isFinite(data.entryCount)
       ? Math.max(0, Math.trunc(data.entryCount))
       : 0;
+  }
+
+  async countDailyEntriesAboveScore(date: string, score: number): Promise<number> {
+    const snap = await this.db
+      .collection(COLLECTIONS.daily)
+      .doc(date)
+      .collection('entries')
+      .where('score', '>', score)
+      .count()
+      .get();
+    return snap.data().count;
   }
 
   async incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void> {
@@ -793,14 +868,21 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
 
   async getPlayerPublic(uid: string): Promise<PlayerPublicDoc | null> {
     const d = this.players.get(uid);
-    return d ? { ...d, botProfile: d.botProfile ? { ...d.botProfile } : undefined } : null;
+    if (!d) return null;
+    const copy: PlayerPublicDoc = { ...d };
+    if (d.botProfile !== undefined) {
+      copy.botProfile = { ...d.botProfile };
+    }
+    return copy;
   }
 
   async setPlayerPublic(doc: PlayerPublicDoc): Promise<void> {
-    this.players.set(doc.uid, {
-      ...doc,
-      botProfile: doc.botProfile ? { ...doc.botProfile } : undefined,
-    });
+    assertNoUndefinedProperties(doc, 'players');
+    const copy: PlayerPublicDoc = { ...doc };
+    if (doc.botProfile !== undefined) {
+      copy.botProfile = { ...doc.botProfile };
+    }
+    this.players.set(doc.uid, copy);
   }
 
   async getPlayersPublicByIds(uids: readonly string[]): Promise<Map<string, PlayerPublicDoc>> {
@@ -815,11 +897,12 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   async getPlayerPrivate(uid: string): Promise<PlayerPrivateDoc | null> {
     const d = this.playersPrivate.get(uid);
     if (!d) return null;
-    if ('awardedSeasons' in d) {
-      return {
-        ...d,
-        awardedSeasons: d.awardedSeasons ? [...d.awardedSeasons] : undefined,
-      };
+    if ('uid' in d) {
+      const copy: PlayerPrivateDoc = { ...d };
+      if (d.awardedSeasons !== undefined) {
+        copy.awardedSeasons = [...d.awardedSeasons];
+      }
+      return copy;
     }
     return {
       uid,
@@ -831,10 +914,12 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async setPlayerPrivate(doc: PlayerPrivateDoc): Promise<void> {
-    this.playersPrivate.set(doc.uid, {
-      ...doc,
-      awardedSeasons: doc.awardedSeasons ? [...doc.awardedSeasons] : undefined,
-    });
+    assertNoUndefinedProperties(doc, 'players_private');
+    const copy: PlayerPrivateDoc = { ...doc };
+    if (doc.awardedSeasons !== undefined) {
+      copy.awardedSeasons = [...doc.awardedSeasons];
+    }
+    this.playersPrivate.set(doc.uid, copy);
   }
 
   async getPlayersPrivateByIds(uids: readonly string[]): Promise<Map<string, PlayerPrivateDoc>> {
@@ -852,6 +937,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async setBan(doc: BanDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'bans');
     this.bans.set(doc.uid, { ...doc });
   }
 
@@ -861,6 +947,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async setSeason(doc: SeasonDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'seasons');
     this.seasons.set(doc.seasonId, { ...doc });
   }
 
@@ -870,6 +957,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async setCohort(doc: CohortDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'cohorts');
     this.cohorts.set(doc.cohortId, { ...doc });
   }
 
@@ -906,6 +994,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async setLeagueEntry(doc: LeagueEntryDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'entries');
     this.entries.set(doc.entryId, { ...doc });
   }
 
@@ -925,6 +1014,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async setDailyEntry(doc: DailyEntryDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'daily/entries');
     this.dailyEntries.set(`${doc.date}_${doc.uid}`, { ...doc });
   }
 
@@ -942,6 +1032,16 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
     return meta ? Math.max(0, meta.entryCount) : 0;
   }
 
+  async countDailyEntriesAboveScore(date: string, score: number): Promise<number> {
+    let count = 0;
+    for (const e of this.dailyEntries.values()) {
+      if (e.date === date && !e.flagged && e.replayStatus !== 'rejected' && e.score > score) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   async incrementDailyEntryCount(date: string, delta: number, nowMs: number): Promise<void> {
     const existing = this.dailyMeta.get(date);
     this.dailyMeta.set(date, {
@@ -952,6 +1052,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async savePrivateReplay(doc: PrivateReplayDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'replays_private');
     this.privateReplays.set(doc.entryId, {
       ...doc,
       placements: doc.placements.map((p) => ({ ...p })),
@@ -965,6 +1066,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async setPendingSeasonReward(doc: PendingSeasonRewardDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'pending_rewards');
     this.pendingRewards.set(`${doc.uid}_${doc.seasonId}`, { ...doc });
   }
 
@@ -992,6 +1094,7 @@ export class InMemoryLeaderboardStore implements LeaderboardStore {
   }
 
   async createReport(doc: ReportDoc): Promise<void> {
+    assertNoUndefinedProperties(doc, 'reports');
     this.reports.set(doc.reportId, { ...doc });
   }
 

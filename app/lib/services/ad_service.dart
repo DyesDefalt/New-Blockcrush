@@ -60,6 +60,7 @@ final class AdMobAdService implements AdPort {
   bool _menuBannerVisible = false;
   bool _isLoadingInterstitial = false;
   bool _isLoadingRewarded = false;
+  int _adCacheEpoch = 0;
 
   InterstitialAd? _interstitialAd;
   RewardedAd? _rewardedAd;
@@ -110,6 +111,51 @@ final class AdMobAdService implements AdPort {
   @visibleForTesting
   AdRequest buildAdRequestForTesting() => _buildAdRequest();
 
+  /// Seeds cached ads directly in headless unit tests to verify disposal on
+  /// consent revocation or child-account activation.
+  @visibleForTesting
+  void seedCachedAdsForTesting({
+    InterstitialAd? interstitial,
+    RewardedAd? rewarded,
+    BannerAd? menuBanner,
+  }) {
+    if (interstitial != null) _interstitialAd = interstitial;
+    if (rewarded != null) _rewardedAd = rewarded;
+    if (menuBanner != null) _menuBannerNotifier.value = menuBanner;
+  }
+
+  Future<void> _disposeCachedAds() async {
+    _adCacheEpoch++;
+    final previousInterstitial = _interstitialAd;
+    _interstitialAd = null;
+    final previousRewarded = _rewardedAd;
+    _rewardedAd = null;
+    final previousBanner = _menuBannerNotifier.value;
+    _menuBannerNotifier.value = null;
+
+    if (previousInterstitial != null) {
+      try {
+        await previousInterstitial.dispose();
+      } catch (error, stack) {
+        onError?.call(error, stack);
+      }
+    }
+    if (previousRewarded != null) {
+      try {
+        await previousRewarded.dispose();
+      } catch (error, stack) {
+        onError?.call(error, stack);
+      }
+    }
+    if (previousBanner != null) {
+      try {
+        await previousBanner.dispose();
+      } catch (error, stack) {
+        onError?.call(error, stack);
+      }
+    }
+  }
+
   Future<void> _applyRequestConfiguration() async {
     final config = RequestConfiguration(
       maxAdContentRating: MaxAdContentRating.g,
@@ -133,6 +179,10 @@ final class AdMobAdService implements AdPort {
     }
     _recomputeNonPersonalized();
 
+    if (_isChild) {
+      await _disposeCachedAds();
+    }
+
     if (!_isMobilePlatform && _updateRequestConfigOverride == null) return;
     try {
       await _applyRequestConfiguration();
@@ -148,6 +198,9 @@ final class AdMobAdService implements AdPort {
       _initNonPersonalizedOnly = false;
     }
     _recomputeNonPersonalized();
+    if (!allowed || !_personalizedAdsAllowed) {
+      await _disposeCachedAds();
+    }
   }
 
   @override
@@ -207,6 +260,7 @@ final class AdMobAdService implements AdPort {
     }
 
     _isLoadingInterstitial = true;
+    final epoch = _adCacheEpoch;
     final completer = Completer<void>();
     try {
       await InterstitialAd.load(
@@ -214,8 +268,12 @@ final class AdMobAdService implements AdPort {
         request: _buildAdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (InterstitialAd ad) {
-            _interstitialAd = ad;
             _isLoadingInterstitial = false;
+            if (epoch != _adCacheEpoch) {
+              unawaited(ad.dispose());
+            } else {
+              _interstitialAd = ad;
+            }
             if (!completer.isCompleted) completer.complete();
           },
           onAdFailedToLoad: (LoadAdError error) {
@@ -273,6 +331,7 @@ final class AdMobAdService implements AdPort {
     }
 
     _isLoadingRewarded = true;
+    final epoch = _adCacheEpoch;
     final completer = Completer<void>();
     try {
       await RewardedAd.load(
@@ -280,8 +339,12 @@ final class AdMobAdService implements AdPort {
         request: _buildAdRequest(),
         rewardedAdLoadCallback: RewardedAdLoadCallback(
           onAdLoaded: (RewardedAd ad) {
-            _rewardedAd = ad;
             _isLoadingRewarded = false;
+            if (epoch != _adCacheEpoch) {
+              unawaited(ad.dispose());
+            } else {
+              _rewardedAd = ad;
+            }
             if (!completer.isCompleted) completer.complete();
           },
           onAdFailedToLoad: (LoadAdError error) {
@@ -363,6 +426,7 @@ final class AdMobAdService implements AdPort {
 
     if (_menuBannerNotifier.value != null) return;
 
+    final epoch = _adCacheEpoch;
     try {
       final banner = BannerAd(
         size: AdSize.banner,
@@ -370,7 +434,9 @@ final class AdMobAdService implements AdPort {
         request: _buildAdRequest(),
         listener: BannerAdListener(
           onAdLoaded: (Ad ad) {
-            if (_menuBannerVisible && ad is BannerAd) {
+            if (_menuBannerVisible &&
+                epoch == _adCacheEpoch &&
+                ad is BannerAd) {
               _menuBannerNotifier.value = ad;
             } else {
               ad.dispose();
@@ -390,13 +456,8 @@ final class AdMobAdService implements AdPort {
   }
 
   Future<void> dispose() async {
-    await _menuBannerNotifier.value?.dispose();
-    _menuBannerNotifier.value = null;
+    await _disposeCachedAds();
     _menuBannerNotifier.dispose();
-    await _interstitialAd?.dispose();
-    _interstitialAd = null;
-    await _rewardedAd?.dispose();
-    _rewardedAd = null;
   }
 }
 

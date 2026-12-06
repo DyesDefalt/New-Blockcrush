@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  FINALIZE_SEASON_SCHEDULE,
+  FINALIZE_SEASON_TIMEZONE,
   compareLeagueEntries,
+  finalizeSeason,
   finalizeSeasonCohort,
   handleFinalizeSeason,
+  resolveScheduledFinalizationSeasonId,
 } from '../src/finalizeSeason';
 import { handleGetLeaderboard } from '../src/getLeaderboard';
 import { InMemoryLeaderboardStore } from '../src/store';
@@ -177,10 +181,84 @@ describe('getLeaderboard', () => {
     expect(allRows.find((r) => r.uid === 'banned-1')).toBeUndefined();
     expect(allRows.find((r) => r.uid === 'optout-1')).toBeUndefined();
   });
+
+  it('populates daily me row and percentile for #101+ players while still excluding opted-out/banned/non-participants', async () => {
+    const store = new InMemoryLeaderboardStore();
+    const date = '2026-12-09';
+    const nowMs = Date.UTC(2026, 11, 9, 5, 0, 0);
+
+    for (let i = 1; i <= 140; i++) {
+      const uid = `daily-u-${i}`;
+      await store.setPlayerPublic({
+        uid,
+        displayName: `Player${i}`,
+        createdAt: nowMs,
+        isBot: false,
+        leaderboardOptOut: i === 125,
+        tier: 'bronze',
+        avatarId: 'avatar_01',
+      });
+      if (i === 130) {
+        await store.setPlayerPrivate({
+          uid,
+          consentState: 'accepted',
+          banned: true,
+        });
+      }
+      await store.setDailyEntry({
+        date,
+        uid,
+        score: 20_000 - i * 10,
+        lines: 10,
+        rescues: 0,
+        submittedAt: nowMs + i,
+        replayHash: `dh-${i}`,
+        replayStatus: i === 135 ? 'rejected' : 'verified',
+        replayValidated: i !== 135,
+        isBot: false,
+        flagged: i === 135,
+      });
+    }
+    await store.incrementDailyEntryCount(date, 140, nowMs);
+
+    // 1. Player #120 (outside top-100 slice) MUST see their own me row, score, rank, and percentile!
+    const lb120 = await handleGetLeaderboard(store, 'daily-u-120', { type: 'daily', date }, nowMs);
+    expect(lb120.rows).toHaveLength(100);
+    expect(lb120.rows.find((r) => r.uid === 'daily-u-120')).toBeUndefined();
+    expect(lb120.me).toMatchObject({
+      uid: 'daily-u-120',
+      displayName: 'Player120',
+      score: 20_000 - 120 * 10,
+      rank: 120,
+      isMe: true,
+      isBot: false,
+      pacerLabel: null,
+    });
+    expect(lb120.totalEntries).toBe(140);
+    expect(lb120.percentile).toBe(Math.ceil((120 / 140) * 100));
+
+    // 2. Opted-out player #125 MUST get me: null and percentile: null
+    const lbOptOut = await handleGetLeaderboard(store, 'daily-u-125', { type: 'daily', date }, nowMs);
+    expect(lbOptOut.me).toBeNull();
+    expect(lbOptOut.percentile).toBeNull();
+
+    // 3. Banned player #130 MUST get me: null
+    const lbBanned = await handleGetLeaderboard(store, 'daily-u-130', { type: 'daily', date }, nowMs);
+    expect(lbBanned.me).toBeNull();
+
+    // 4. Flagged/rejected player #135 MUST get me: null
+    const lbRejected = await handleGetLeaderboard(store, 'daily-u-135', { type: 'daily', date }, nowMs);
+    expect(lbRejected.me).toBeNull();
+
+    // 5. Authenticated user who has not played today MUST get me: null
+    const lbNone = await handleGetLeaderboard(store, 'daily-no-entry', { type: 'daily', date }, nowMs);
+    expect(lbNone.me).toBeNull();
+    expect(lbNone.percentile).toBeNull();
+  });
 });
 
 describe('finalizeSeason', () => {
-  it('promotes top 10 (Diamond stays), demotes 41-50 (Bronze stays), awards exact coins, and gives Pacers 0 rewards', () => {
+  it('excludes opted-out players BEFORE ranking, promotes top 10 (Diamond stays), demotes 41-50 (Bronze stays), awards exact coins, and gives Pacers 0 rewards', () => {
     const entries: LeagueEntryDoc[] = [];
     const pub = new Map<string, PlayerPublicDoc>();
     const priv = new Map<string, PlayerPrivateDoc>();
@@ -198,7 +276,7 @@ describe('finalizeSeason', () => {
       avatarId: 'bot_geometric_01',
     });
 
-    // Ranks 2..50 are human players (rank 5 opted-out)
+    // Ranks 2..50 are human players (player-5 opted-out -> MUST be excluded BEFORE ranking!)
     for (let rank = 2; rank <= 50; rank++) {
       const uid = `player-${rank}`;
       entries.push(makeEntry({ uid, score: 100_000 - rank * 1000, isBot: false }));
@@ -221,7 +299,9 @@ describe('finalizeSeason', () => {
       tier: 'silver',
     });
 
-    expect(standings).toHaveLength(50);
+    // Opted-out player-5 is filtered BEFORE ranking -> 49 ranked participants, not 50!
+    expect(standings).toHaveLength(49);
+    expect(standings.find((s) => s.uid === 'player-5')).toBeUndefined();
 
     // Pacer at rank 1 receives 0 rewards
     expect(standings[0].uid).toBe('pacer-top');
@@ -237,22 +317,27 @@ describe('finalizeSeason', () => {
     expect(standings[1].coinsAwarded).toBe(175);
     expect(standings[1].seasonTop3Badge).toBe(true);
 
-    // Rank 5 opted-out -> promoted in tier if active? Wait: receives 0 coins & no badges
+    // player-6 shifted into rank 5 because opted-out player-5 was excluded before ranking
+    expect(standings[4].uid).toBe('player-6');
     expect(standings[4].rank).toBe(5);
-    expect(standings[4].coinsAwarded).toBe(0);
-    expect(standings[4].seasonTop3Badge).toBe(false);
-    expect(standings[4].seasonTop10Particles).toBe(false);
+    expect(standings[4].newTier).toBe('gold');
+    expect(standings[4].coinsAwarded).toBe(125);
+    expect(standings[4].seasonTop10Particles).toBe(true);
 
-    // Rank 10 human -> promoted to Gold, 125 coins
+    // Rank 10 human (player-11) -> promoted to Gold, 125 coins (opted-out user did NOT consume a Top-10 slot!)
+    expect(standings[9].uid).toBe('player-11');
+    expect(standings[9].rank).toBe(10);
     expect(standings[9].newTier).toBe('gold');
     expect(standings[9].coinsAwarded).toBe(125);
 
-    // Rank 11 human -> stays Silver, 75 coins
+    // Rank 11 human (player-12) -> stays Silver, 75 coins
+    expect(standings[10].uid).toBe('player-12');
     expect(standings[10].newTier).toBe('silver');
     expect(standings[10].tierOutcome).toBe('stayed');
     expect(standings[10].coinsAwarded).toBe(75);
 
-    // Rank 41 human -> demoted to Bronze, 40 coins
+    // Rank 41 human (player-42) -> demoted to Bronze, 40 coins
+    expect(standings[40].uid).toBe('player-42');
     expect(standings[40].newTier).toBe('bronze');
     expect(standings[40].tierOutcome).toBe('demoted');
     expect(standings[40].coinsAwarded).toBe(40);
@@ -537,5 +622,130 @@ describe('finalizeSeason', () => {
     await expect(
       handleClaimPendingSeasonRewards(store, 'u-banned-claim', 7_000),
     ).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('schedules finalizeSeason on Monday 00:05 WIB and defaults target season to the just-ended week across cron jitter and year boundaries (Important #7)', async () => {
+    // Verify exported Cloud Function schedule trigger metadata
+    const endpoint = (
+      finalizeSeason as unknown as {
+        __endpoint?: { scheduleTrigger?: { schedule?: string; timeZone?: string } };
+      }
+    ).__endpoint;
+    expect(FINALIZE_SEASON_SCHEDULE).toBe('5 0 * * 1');
+    expect(FINALIZE_SEASON_TIMEZONE).toBe('Asia/Jakarta');
+    expect(endpoint?.scheduleTrigger?.schedule).toBe('5 0 * * 1');
+    expect(endpoint?.scheduleTrigger?.timeZone).toBe('Asia/Jakarta');
+
+    // Monday 2026-12-14 00:05:00 WIB == Sunday 2026-12-13 17:05:00 UTC -> ended week is 2026-W50!
+    const monday0005Wib = Date.UTC(2026, 11, 13, 17, 5, 0);
+    expect(resolveScheduledFinalizationSeasonId(monday0005Wib)).toBe('2026-W50');
+    // Jitter: Monday 00:00:01 WIB or Monday 00:55:00 WIB -> still 2026-W50!
+    expect(resolveScheduledFinalizationSeasonId(Date.UTC(2026, 11, 13, 17, 0, 1))).toBe('2026-W50');
+    expect(resolveScheduledFinalizationSeasonId(Date.UTC(2026, 11, 13, 17, 55, 0))).toBe('2026-W50');
+
+    // ISO year boundary: Monday 2027-01-04 00:05:00 WIB == Sunday 2027-01-03 17:05:00 UTC -> ended week is 2026-W53!
+    const yearRolloverMondayWib = Date.UTC(2027, 0, 3, 17, 5, 0);
+    expect(resolveScheduledFinalizationSeasonId(yearRolloverMondayWib)).toBe('2026-W53');
+
+    // Default handleFinalizeSeason(store, undefined, monday0005Wib) finalizes 2026-W50 (NOT 2026-W51!)
+    const store = new InMemoryLeaderboardStore();
+    const bounds = getSeasonBoundsUtcMs('2026-W50');
+    await store.setSeason({
+      seasonId: '2026-W50',
+      startsAt: bounds.startsAt,
+      endsAt: bounds.endsAt,
+      status: 'active',
+    });
+    const res = await handleFinalizeSeason(store, undefined, monday0005Wib);
+    expect(res.seasonId).toBe('2026-W50');
+    expect(res.alreadyFinalized).toBe(false);
+    expect((await store.getSeason('2026-W50'))?.status).toBe('closed');
+  });
+
+  it('maintains 100% rank parity between getLeaderboard and finalizeSeason when opted-out players have top scores alongside Pacers', async () => {
+    const store = new InMemoryLeaderboardStore();
+    const seasonId = '2026-W50';
+    const cohortId = `${seasonId}_platinum_1`;
+    const bounds = getSeasonBoundsUtcMs(seasonId);
+
+    await store.setSeason({
+      seasonId,
+      startsAt: bounds.startsAt,
+      endsAt: bounds.endsAt,
+      status: 'active',
+    });
+    await store.setCohort({
+      cohortId,
+      seasonId,
+      tier: 'platinum',
+      memberCount: 6,
+      createdAt: bounds.startsAt,
+    });
+
+    // Opted-out player with the highest raw score in the cohort (99_999)
+    await store.setPlayerPublic({
+      uid: 'u-optout-top',
+      displayName: 'GhostTop',
+      createdAt: bounds.startsAt,
+      isBot: false,
+      leaderboardOptOut: true,
+      tier: 'platinum',
+      avatarId: 'avatar_01',
+    });
+    await store.setLeagueEntry(
+      makeEntry({ uid: 'u-optout-top', seasonId, cohortId, score: 99_999 }),
+    );
+
+    // 2 high-scoring Pacers + 3 visible humans
+    for (let i = 1; i <= 2; i++) {
+      const uid = `pacer_${i}`;
+      await store.setPlayerPublic({
+        uid,
+        displayName: `Pacer-0${i}`,
+        createdAt: bounds.startsAt,
+        isBot: true,
+        botProfile: { targetPercentile: 90 - i, label: PACER_LABEL },
+        leaderboardOptOut: false,
+        tier: 'platinum',
+        avatarId: 'bot_geometric_01',
+      });
+      await store.setLeagueEntry(
+        makeEntry({ uid, seasonId, cohortId, score: 60_000 - i * 1000, isBot: true }),
+      );
+    }
+    for (let i = 1; i <= 3; i++) {
+      const uid = `vis_human_${i}`;
+      await store.setPlayerPublic({
+        uid,
+        displayName: `Visible${i}`,
+        createdAt: bounds.startsAt,
+        isBot: false,
+        leaderboardOptOut: false,
+        tier: 'platinum',
+        avatarId: 'avatar_01',
+      });
+      await store.setLeagueEntry(
+        makeEntry({ uid, seasonId, cohortId, score: 40_000 - i * 1000, isBot: false }),
+      );
+    }
+
+    const lb = await handleGetLeaderboard(
+      store,
+      'vis_human_1',
+      { type: 'league', seasonId, cohortId },
+      bounds.endsAt - 1000,
+    );
+    const fin = await handleFinalizeSeason(store, seasonId, bounds.endsAt);
+    const standings = fin.standingsByCohort[cohortId];
+
+    // Exact 1:1 UID and rank order parity; opted-out player excluded completely and tier unchanged!
+    expect(standings.map((s) => s.uid)).toEqual(lb.rows.map((r) => r.uid));
+    expect(standings.find((s) => s.uid === 'u-optout-top')).toBeUndefined();
+    expect((await store.getPlayerPublic('u-optout-top'))?.tier).toBe('platinum');
+    expect(await store.listUnclaimedPendingSeasonRewards('u-optout-top')).toHaveLength(0);
+    // Max 1 Pacer in top 3 enforced on the visible (non-opted-out) cohort!
+    expect(standings.slice(0, 3).filter((s) => s.isBot)).toHaveLength(1);
+    expect(standings[1].uid).toBe('vis_human_1');
+    expect(standings[2].uid).toBe('vis_human_2');
   });
 });

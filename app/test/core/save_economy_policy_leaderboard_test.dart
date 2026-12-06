@@ -337,6 +337,208 @@ void main() {
         isFalse,
       );
     });
+
+    test('rolloverDailyCounters resets dailyGiftsToday & rewardedToday BEFORE rewarded ads on day change', () {
+      var save = SaveData.initial();
+      // Day 1: claim 1 daily gift -> dailyGiftsToday == 1, rewardedToday == 1.
+      final day1Gift = RewardService.grantDailyGift(
+        save,
+        giftId: 'gift_1',
+        localDate: '2026-12-05',
+      );
+      expect(day1Gift.applied, isTrue);
+      save = day1Gift.save;
+      expect(save.economy.dailyResetDate, '2026-12-05');
+      expect(save.economy.dailyGiftsToday, 1);
+      expect(save.economy.rewardedToday, 1);
+
+      // Same UTC+7 day -> rollover is a no-op.
+      final sameDay = RewardService.rolloverDailyCounters(
+        save,
+        DateTime.utc(2026, 12, 5, 10, 0), // 17:00 WIB on 2026-12-05
+      );
+      expect(sameDay.economy.dailyGiftsToday, 1);
+      expect(sameDay.economy.rewardedToday, 1);
+
+      // Next UTC+7 day (18:00 UTC on Dec 5 == 01:00 WIB on Dec 6) -> resets BEFORE ad!
+      final day2Rolled = RewardService.rolloverDailyCounters(
+        save,
+        DateTime.utc(2026, 12, 5, 18, 0),
+      );
+      expect(day2Rolled.economy.dailyResetDate, '2026-12-06');
+      expect(day2Rolled.economy.dailyGiftsToday, 0);
+      expect(day2Rolled.economy.rewardedToday, 0);
+      expect(day2Rolled.economy.interstitialsToday, 0);
+
+      // Now Day 2 gifts #1, #2, #3 all succeed cleanly with zero Day-2 collision!
+      var day2Save = day2Rolled;
+      for (var i = 1; i <= 3; i++) {
+        final giftNum = day2Save.economy.dailyGiftsToday + 1;
+        expect(giftNum, i);
+        final res = RewardService.grantDailyGift(
+          day2Save,
+          giftId: 'gift_$giftNum',
+          localDate: '2026-12-06',
+        );
+        expect(res.applied, isTrue);
+        day2Save = res.save;
+      }
+      expect(day2Save.economy.dailyGiftsToday, 3);
+      expect(day2Save.economy.rewardedToday, 3);
+    });
+
+    test('spendRescueCoins honors custom cost parameter while defaulting to Tuning.rescueCoinCost', () {
+      final base = SaveData.initial().copyWith(
+        player: const PlayerSaveData(coins: 400),
+      );
+
+      // Custom remote-config cost = 350 -> succeeds with -350 delta
+      final customSpend = RewardService.spendRescueCoins(
+        base,
+        runId: 'rescue_custom_1',
+        cost: 350,
+      );
+      expect(customSpend.applied, isTrue);
+      expect(customSpend.coinsDelta, -350);
+      expect(customSpend.save.player.coins, 50);
+
+      // Insufficient for custom cost = 100 -> rejected without mutating balance
+      final tooExpensive = RewardService.spendRescueCoins(
+        customSpend.save,
+        runId: 'rescue_custom_2',
+        cost: 100,
+      );
+      expect(tooExpensive.applied, isFalse);
+      expect(tooExpensive.reason, 'INSUFFICIENT_COINS');
+      expect(tooExpensive.save.player.coins, 50);
+
+      // Lower custom cost = 50 -> succeeds cleanly to 0
+      final exactSpend = RewardService.spendRescueCoins(
+        customSpend.save,
+        runId: 'rescue_custom_3',
+        cost: 50,
+      );
+      expect(exactSpend.applied, isTrue);
+      expect(exactSpend.coinsDelta, -50);
+      expect(exactSpend.save.player.coins, 0);
+    });
+
+    test('dailyPractice (countAsScoredRun: false) does NOT mutate bestScore, totalRuns, linesTotal, missionProgress, or achievements', () {
+      final before = SaveData.initial().copyWith(
+        player: const PlayerSaveData(
+          level: 2,
+          xp: 120,
+          coins: 500,
+          bestScore: 3000,
+          totalRuns: 4,
+          runsWithoutRescueStreak: 2,
+        ),
+        stats: const StatsSaveData(
+          linesTotal: 95,
+          perfectClears: 0,
+          bestCombo: 2,
+          bestStreak: 3,
+          rescuesTotal: 1,
+        ),
+      );
+
+      final res = RewardService.grantRunCoins(
+        before,
+        runId: 'practice_run_1',
+        score: 30000, // Would unlock score_10k, score_25k, score_5k_no_rescue if scored!
+        lines: 40, // Would push linesTotal >= 100 & unlock lines_100 if scored!
+        maxCombo: 5, // Would unlock combo_4 if scored!
+        maxStreak: 12, // Would unlock streak_10 if scored!
+        hadPerfectClear: true, // Would unlock perfect_clear_1 if scored!
+        rescuesUsed: 0,
+        localDate: '2026-12-05',
+        countAsScoredRun: false,
+      );
+
+      expect(res.applied, isTrue);
+      expect(res.coinsDelta, 0);
+      expect(res.xpDelta, 0);
+      expect(res.levelsGained, 0);
+      expect(res.newlyUnlockedAchievements, isEmpty);
+
+      expect(res.save.player.level, 2);
+      expect(res.save.player.xp, 120);
+      expect(res.save.player.coins, 500);
+      expect(res.save.player.bestScore, 3000);
+      expect(res.save.player.totalRuns, 4);
+      expect(res.save.player.runsWithoutRescueStreak, 2);
+      expect(res.save.stats.linesTotal, 95);
+      expect(res.save.stats.perfectClears, 0);
+      expect(res.save.stats.bestCombo, 2);
+      expect(res.save.stats.bestStreak, 3);
+      expect(res.save.stats.rescuesTotal, 1);
+      expect(res.save.economy.missionProgress, isEmpty);
+      expect(res.save.economy.unlockedAchievements, isEmpty);
+
+      // Still idempotent if re-submitted with the same runId.
+      final dup = RewardService.grantRunCoins(
+        res.save,
+        runId: 'practice_run_1',
+        score: 30000,
+        lines: 40,
+        localDate: '2026-12-05',
+        countAsScoredRun: false,
+      );
+      expect(dup.applied, isFalse);
+      expect(dup.reason, 'ALREADY_CLAIMED');
+    });
+
+    test('prunes ephemeral run:/daily_gift: claimedIds beyond 200 while keeping all permanent keys', () {
+      const permanentKeys = [
+        'iap:tok_perm_1',
+        'iap_starter_pack',
+        'achievement:lines_100',
+        'daily_login:2026-12-01',
+        'login:2026-12-02',
+        'season:2026-W48',
+        'season_reward:2026-W48:300',
+        'league_reward:2026-W48',
+        'mission:2026-12-05:clear_10_lines',
+        'daily_challenge_base:2026-12-05',
+      ];
+      final ephemeralKeys = [
+        for (var i = 0; i < 230; i++)
+          i.isEven ? 'run:r_$i' : 'daily_gift:2026-12-05:g_$i',
+      ];
+      var save = SaveData.initial().copyWith(
+        economy: EconomySaveData(
+          dailyResetDate: '2026-12-05',
+          claimedIds: [...permanentKeys, ...ephemeralKeys],
+        ),
+      );
+
+      // Adding one more run key triggers pruning to permanent + latest 200 ephemeral.
+      final res = RewardService.grantRunCoins(
+        save,
+        runId: 'r_final',
+        score: 500,
+        lines: 2,
+        localDate: '2026-12-05',
+      );
+      final ids = res.save.economy.claimedIds;
+
+      for (final perm in permanentKeys) {
+        expect(ids, contains(perm));
+      }
+      final remainingEphemeral = ids
+          .where(
+            (id) =>
+                id.startsWith('run:') ||
+                id.startsWith('double_run:') ||
+                id.startsWith('daily_gift:') ||
+                id.startsWith('rescue_spend:'),
+          )
+          .toList();
+      expect(remainingEphemeral.length, RewardService.maxEphemeralClaimedIds);
+      expect(remainingEphemeral.last, 'run:r_final');
+      expect(remainingEphemeral, isNot(contains('run:r_0')));
+      expect(remainingEphemeral, isNot(contains('daily_gift:2026-12-05:g_1')));
+    });
   });
 
   group('InterstitialPolicy (all 11 gates + kill switch)', () {

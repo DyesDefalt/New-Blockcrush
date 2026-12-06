@@ -626,7 +626,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get skuRemoveAdsBundleDesc =>
-      'Hilangkan iklan paksa + 1.000 Koin + Tema Sunset.';
+      'Hilangkan iklan paksa + 1.000 Koin + Tema Sunset (memberikan Tema Neon jika Sunset sudah dimiliki).';
 
   @override
   String get skuCoins500Title => '500 Koin';
@@ -1050,4 +1050,42 @@ class AppLocalizationsId extends AppLocalizations {
   String gameRescueCountdown(int seconds) {
     return 'Sisa ${seconds}d';
   }
+
+  @override
+  String get webStagingDemoBanner =>
+      'Pratinjau Web · Iklan simulasi & pembayaran demo (tanpa biaya nyata)';
+
+  @override
+  String get settingsCopiedSupportId => 'ID Dukungan disalin ke papan klip.';
+
+  @override
+  String get settingsCopyUrl => 'Salin URL';
+
+  @override
+  String get settingsOptOutFailed =>
+      'Tidak dapat memperbarui pengaturan privasi papan peringkat. Periksa koneksi Anda lalu coba lagi.';
+
+  @override
+  String get settingsDisplayNameFailed =>
+      'Tidak dapat memperbarui nama tampilan saat ini. Periksa koneksi Anda lalu coba lagi.';
+
+  @override
+  String get pauseRestartConfirmBody =>
+      'Memulai ulang akan menghapus papan saat ini dan memulai permainan baru dari nol.';
+
+  @override
+  String get pauseQuitConfirmBody =>
+      'Keluar akan mengakhiri permainan saat ini dan kembali ke Beranda. Skor dari langkah yang sudah dimainkan akan disimpan.';
+
+  @override
+  String get dailyScoredNoRestartNote =>
+      'Tantangan Harian berperingkat hanya 1 kali percobaan per hari dan tidak dapat diulang.';
+
+  @override
+  String get rewardedDailyCapReached =>
+      'Batas iklan berhadiah harian telah tercapai. Coba lagi besok!';
+
+  @override
+  String get shopWebDemoNotice =>
+      'Mode Pratinjau Web: pembelian disimulasikan untuk pengujian tanpa pembayaran nyata. Pembelian asli memerlukan Google Play di Android.';
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/run_state.dart';
 import '../../game/theme_palette.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../app_controller.dart';
@@ -17,6 +18,7 @@ class PauseOverlay extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final settings = controller.save.settings;
     final cb = controller.activeColorblindMode;
+    final isDailyScored = controller.runEngine.mode == GameMode.dailyScored;
 
     return Positioned.fill(
       child: BlockSemantics(
@@ -68,15 +70,57 @@ class PauseOverlay extends StatelessWidget {
                               onPressed: () => controller.resumeGame(),
                             ),
                             const SizedBox(height: 10),
-                            OutlinedButton.icon(
-                              key: const Key('pause_restart_button'),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(48),
+                            if (isDailyScored)
+                              Container(
+                                key: const Key('pause_daily_no_restart_note'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outline,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.info_outline_rounded,
+                                        size: 18,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        l10n.dailyScoredNoRestartNote,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              OutlinedButton.icon(
+                                key: const Key('pause_restart_button'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                ),
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: Text(l10n.restart),
+                                onPressed: () => _confirmRestart(context, l10n),
                               ),
-                              icon: const Icon(Icons.refresh_rounded),
-                              label: Text(l10n.restart),
-                              onPressed: () => _confirmRestart(context, l10n),
-                            ),
                             const SizedBox(height: 10),
                             OutlinedButton.icon(
                               key: const Key('pause_quit_button'),
@@ -195,13 +239,18 @@ class PauseOverlay extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text(l10n.restart),
+        title: Semantics(header: true, child: Text(l10n.restart)),
+        content: SingleChildScrollView(
+          child: Text(l10n.pauseRestartConfirmBody),
+        ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
             onPressed: () => Navigator.of(dialogCtx).pop(false),
             child: Text(l10n.cancel),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
             onPressed: () => Navigator.of(dialogCtx).pop(true),
             child: Text(l10n.confirm),
           ),
@@ -217,13 +266,16 @@ class PauseOverlay extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text(l10n.quit),
+        title: Semantics(header: true, child: Text(l10n.quit)),
+        content: SingleChildScrollView(child: Text(l10n.pauseQuitConfirmBody)),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
             onPressed: () => Navigator.of(dialogCtx).pop(false),
             child: Text(l10n.cancel),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
             onPressed: () => Navigator.of(dialogCtx).pop(true),
             child: Text(l10n.confirm),
           ),

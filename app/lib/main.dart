@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/run_state.dart';
 import 'game/theme_palette.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'services/services.dart';
@@ -54,7 +55,9 @@ ServiceRegistry buildDefaultServiceRegistry() {
     save: createSaveService(),
     analytics: FakeAnalyticsService(),
     ads: FakeAdService(),
-    iap: FakeIapService(),
+    // Fail closed on non-Web builds when Play Billing / Firebase is unavailable
+    // so Android never simulates free purchases; keep Web Preview demo catalog enabled.
+    iap: FakeIapService(available: kIsWeb),
     remoteConfig: FakeRemoteConfigService(),
     consent: FakeConsentService(),
     audio: AudioPlayersAudioService(),
@@ -179,6 +182,33 @@ class _KuboSnapAppState extends State<KuboSnapApp> {
     );
   }
 
+  void _handleSystemBack() {
+    switch (_controller.activeRoute) {
+      case AppRoute.game:
+        if (_controller.isPaused) {
+          _controller.resumeGame();
+        } else if (_controller.runEngine.phase == RunPhase.result) {
+          unawaited(_controller.leaveResultToHome());
+        } else if (_controller.runEngine.phase != RunPhase.rescueOffer) {
+          _controller.pauseGame();
+        }
+      case AppRoute.daily:
+      case AppRoute.league:
+      case AppRoute.shop:
+      case AppRoute.settings:
+        _controller.navigateTo(AppRoute.home);
+      case AppRoute.consent:
+        if (_controller.isConsentOpenedFromSettings) {
+          _controller.closeConsentToSettings();
+        }
+      case AppRoute.home:
+      case AppRoute.ageGate:
+      case AppRoute.ftue:
+      case AppRoute.splash:
+        break;
+    }
+  }
+
   Widget _buildActiveScreen() {
     return switch (_controller.activeRoute) {
       AppRoute.splash => const SplashScreen(),
@@ -215,7 +245,14 @@ class _KuboSnapAppState extends State<KuboSnapApp> {
             );
             return child ?? const SizedBox.shrink();
           },
-          home: _buildActiveScreen(),
+          home: PopScope(
+            canPop: _controller.activeRoute == AppRoute.home,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              _handleSystemBack();
+            },
+            child: _buildActiveScreen(),
+          ),
         );
       },
     );

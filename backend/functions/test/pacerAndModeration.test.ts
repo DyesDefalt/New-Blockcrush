@@ -248,4 +248,58 @@ describe('Moderation (displayName, optOut, reportPlayer)', () => {
     ).rejects.toMatchObject({ code: 'resource-exhausted' });
     expect((await store.listReports()).length).toBe(10);
   });
+
+  it('writes zero undefined keys in reportPlayer when details/notes are omitted, null, or blank (Critical #2)', async () => {
+    const store = new InMemoryLeaderboardStore();
+
+    // Omitted details/notes (matches LeagueScreen calling reportPlayer without notes)
+    const r1 = await handleReportPlayer(
+      store,
+      'u-reporter',
+      { targetUid: 'u-target-1', reason: 'cheating' },
+      NOW_MS,
+    );
+    expect(r1.reported).toBe(true);
+
+    // Explicit null notes/details
+    const r2 = await handleReportPlayer(
+      store,
+      'u-reporter',
+      { targetUid: 'u-target-2', reason: 'other', notes: null, details: null },
+      NOW_MS + 1000,
+    );
+    expect(r2.reported).toBe(true);
+
+    // Whitespace-only details/notes
+    const r3 = await handleReportPlayer(
+      store,
+      'u-reporter',
+      { targetUid: 'u-target-3', reason: 'inappropriate_name', details: '   ', notes: '  ' },
+      NOW_MS + 2000,
+    );
+    expect(r3.reported).toBe(true);
+
+    // Non-empty trimmed details
+    const r4 = await handleReportPlayer(
+      store,
+      'u-reporter',
+      { targetUid: 'u-target-4', reason: 'cheating', notes: '  suspicious score  ' },
+      NOW_MS + 3000,
+    );
+    expect(r4.reported).toBe(true);
+
+    const reports = await store.listReports();
+    expect(reports).toHaveLength(4);
+    for (const rep of reports) {
+      for (const [k, v] of Object.entries(rep)) {
+        expect(v, `Report ${rep.reportId} has undefined key ${k}`).not.toBeUndefined();
+      }
+    }
+
+    const byId = new Map(reports.map((r) => [r.reportId, r]));
+    expect(Object.prototype.hasOwnProperty.call(byId.get(r1.reportId), 'details')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(byId.get(r2.reportId), 'details')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(byId.get(r3.reportId), 'details')).toBe(false);
+    expect(byId.get(r4.reportId)?.details).toBe('suspicious score');
+  });
 });

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,11 +74,15 @@ class MenuBannerSlot extends StatelessWidget {
       );
     }
 
+    final l10n = AppLocalizations.of(context);
+    final isWebDemo = controller.isWebDemoMode;
+
     // Compact menu banner placeholder in non-mobile/test preview when ads are active.
     return Container(
       key: const Key('menu_banner_ad'),
-      height: 50,
+      constraints: const BoxConstraints(minHeight: 50),
       margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -85,7 +92,10 @@ class MenuBannerSlot extends StatelessWidget {
         ),
       ),
       child: Text(
-        'Ad',
+        isWebDemo ? l10n.webStagingDemoBanner : 'Ad',
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.labelMedium
             ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
@@ -290,6 +300,7 @@ Future<void> showLegalDialog(
   String? urlLabel,
 }) {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -302,12 +313,41 @@ Future<void> showLegalDialog(
             Text(body),
             if (urlLabel != null && urlLabel.isNotEmpty) ...[
               const SizedBox(height: 14),
-              SelectableText(
-                urlLabel,
-                style: Theme.of(dialogContext).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(dialogContext).colorScheme.primary,
-                  decoration: TextDecoration.underline,
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SelectableText(
+                    urlLabel,
+                    style: Theme.of(dialogContext).textTheme.labelMedium
+                        ?.copyWith(
+                          color: Theme.of(dialogContext).colorScheme.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('legal_copy_url_button'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: Text(l10n.settingsCopyUrl),
+                    onPressed: () {
+                      unawaited(
+                        Clipboard.setData(ClipboardData(text: urlLabel))
+                            .catchError((Object _) {}),
+                      );
+                      messenger
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text('${l10n.settingsCopyUrl}: $urlLabel'),
+                          ),
+                        );
+                    },
+                  ),
+                ],
               ),
             ],
           ],

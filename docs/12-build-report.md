@@ -19,15 +19,16 @@
   - `feat/phase4-5-services`, `feat/phase3-flame-game`, `feat/phase8-l10n-ci` (`3a0afbe`) — service ports/implementations, Flame scene/pools/themes, 240-key `en`/`id` ARB localization, Android manifest/Gradle, GitHub Actions CI.
   - `feat/phase3-ui-shell` (`6d43ace`) — Flutter UI shell, FTUE, Accessibility & QuickA11ySheet.
   - `feat/phase7-10-qa-build-reports` — Wave 4.5 Gate A remediation closing all Critical/High QA (`RT-01`–`RT-10` + `RT-12`–`RT-17`) and Accessibility (`C1`–`C2`, `H1`–`H4`, `M1`–`M4`) findings across backend (`verifyPlayPurchase`, `deleteUserData`, `claimPendingSeasonRewards`, `asia-southeast2`, real `FirestoreTxStore`, bounded daily reads, unconditional replay validation, leetspeak defense), services (`activateFirebaseAppCheck`, `autoConsume: false` server-gated Play Billing, fail-closed UMP consent + NPA persistence, persisted `sessionCount` & `blockedUids`/`offlineQueue`), `298`-key EN/ID localization, Android R8 + CI release guards, `AgeGateScreen`, keyboard/tap gameplay, modal focus/pause isolation, finalized [`13-qa-report.md`](13-qa-report.md), [`14-store-readiness.md`](14-store-readiness.md), and this report.
-- **Link verification:** `Checked 123 relative links across 17 files (including 18 docs/assets/ brand links). Broken: 0`.
+  - `feat/superpowers-qc-staging` — Superpowers QC audit & remediation (`5` Critical + `8` Important fixes: web autoplay audio recovery, live Firestore `reportPlayer` undefined-field fix, non-consumable `starter_pack`/IAP restore flow, `RewardService.rolloverDailyCounters()`, R2/S3 static rescue countdown removal, `308`-key EN/ID ARBs, `finalizeSeason` weekly cron & Daily `#101+` lookup, honest Web Preview notices), Cloudflare Pages Staging deployment (https://kubosnap-staging.pages.dev/), Chrome DevTools QC (`0` console errors, Lighthouse Mobile `100` A11y / `100` SEO / `CLS 0.00`), Browser Use human UI/UX playtesting (`9/9` flows passed), and [`15-qc-and-staging-report.md`](15-qc-and-staging-report.md).
+- **Link verification:** Verified `0` broken relative links across `README.md` and `docs/*.md` (including `docs/assets/` brand links).
 - **Core isolation:** `rg -n "package:flutter" app/lib/core` -> `0` matches.
 
 ## Architecture
 - **`app/lib/core/` (Pure Dart — 0 Flutter imports):** 16 deterministic modules (`bitmask64.dart`, `board.dart`, `piece_catalog.dart`, `rng.dart`, `generator.dart`, `scoring.dart`, `run_state.dart`, `replay.dart`, `economy.dart`, `interstitial_policy.dart`, `pacer.dart`, `leaderboard_models.dart`, `save_data.dart`, `service_ports.dart`, `tuning.dart`, plus barrel exports).
 - **`app/lib/game/` (Flame 1.38.2 Engine Scene):** [`kubosnap_game.dart`](../app/lib/game/kubosnap_game.dart), [`particle_pool.dart`](../app/lib/game/particle_pool.dart), [`floating_text_pool.dart`](../app/lib/game/floating_text_pool.dart), [`theme_palette.dart`](../app/lib/game/theme_palette.dart) (`classic`, `sunset`, `neon`, `monochrome` + colorblind glyphs/contrast).
-- **`app/lib/services/` (Platform Adapters):** Firebase Auth/Firestore/Functions (`asia-southeast2`), App Check (`AndroidPlayIntegrityProvider` / `AndroidDebugProvider` / `WebDebugProvider`), AdMob + UMP (`AdMobAdService`, `UmpConsentService`), Play Billing (`PlayBillingIapService` + server `verifyPlayPurchase`), PII-free `BufferedAnalyticsService`, `RemoteConfigService`, atomic `.json`/`.bak` `JsonSaveService`, `AudioService`, `HapticService`.
-- **`app/lib/ui/` (Flutter Responsive Shell):** `AgeGateScreen`, `ConsentScreen`, `SplashScreen`, `FtueOverlay`, `HomeScreen`, `GameScreen`, `PauseOverlay`, `ResultScreen`, `DailyScreen`, `LeagueScreen`, `ShopScreen`, `SettingsScreen`, `PacerBadge`, `QuickA11ySheet`, backed by `AppController` and `298`-key EN/ID ARBs.
-- **`backend/functions/` (Node 22 / TypeScript):** 10 Firebase v2 exports pinned to `asia-southeast2` (`submitRun`, `getLeaderboard`, `finalizeSeason`, `claimPendingSeasonRewards`, `seedPacers`, `setDisplayName`, `optOutLeaderboard`, `reportPlayer`, `verifyPlayPurchase`, `deleteUserData`), `firestore.rules` (authored by `firestore-rules-author`), and `firestore.indexes.json`.
+- **`app/lib/services/` (Platform Adapters):** Firebase Auth/Firestore/Functions (`asia-southeast2`), App Check (`AndroidPlayIntegrityProvider` / `AndroidDebugProvider` / `WebDebugProvider`), AdMob + UMP (`AdMobAdService`, `UmpConsentService`), Play Billing (`PlayBillingIapService` + server `verifyPlayPurchase`), PII-free `BufferedAnalyticsService`, `RemoteConfigService`, atomic `.json`/`.bak` `JsonSaveService` & safe `WebSaveService`, gesture-resilient `AudioService`, `HapticService`.
+- **`app/lib/ui/` (Flutter Responsive Shell):** `AgeGateScreen`, `ConsentScreen`, `SplashScreen`, `FtueOverlay`, `HomeScreen`, `GameScreen`, `PauseOverlay`, `ResultScreen`, `DailyScreen`, `LeagueScreen`, `ShopScreen`, `SettingsScreen`, `PacerBadge`, `QuickA11ySheet`, backed by `AppController` and `308`-key EN/ID ARBs.
+- **`backend/functions/` (Node 22 / TypeScript):** 10 Firebase v2 exports pinned to `asia-southeast2` (`submitRun`, `getLeaderboard`, `finalizeSeason` + Monday `00:05 WIB` schedule, `claimPendingSeasonRewards`, `seedPacers`, `setDisplayName`, `optOutLeaderboard`, `reportPlayer`, `verifyPlayPurchase`, `deleteUserData`), `firestore.rules` (authored by `firestore-rules-author`), and `firestore.indexes.json`.
 
 ## Core correctness
 - **Bitboard & Intersection Clearing:** 8×8 grid stored as unsigned-safe `BitMask64` hi/lo pair + 64-entry `Uint8List` color array; full row/column intersections count shared cells once.
@@ -35,13 +36,13 @@
 - **Scoring & Determinism (`docs/01` §3.5 / §3.6):** Exact formula (`10 * cells * comboMult * streakMult + 300 perfect bonus`, half away from zero, 64-bit safe), `xorshift64*` PRNG, and UTC+7 daily seed `SHA256("kubosnap-v1:" + YYYY-MM-DD)` (`D-016`).
 - **Verified Metrics:**
   - `flutter test test/core/` + full suite: `1,000`-run determinism equality passes; `10,000`-tray property test has `0%` dead trays & `0%` triple duplicates; all `7` cross-language vectors in [`shared/golden_replays.json`](../shared/golden_replays.json) match in both Dart and TypeScript.
-  - `dart run tools/simulate_balance.dart`: `1,000` simulated Classic runs averaged `65.86` placements with `0%` dead trays across `22,352` trays.
+  - `dart run --packages=app/.dart_tool/package_config.json tools/simulate_balance.dart`: `1,000` simulated Classic runs averaged `65.86` placements with `0.0000%` dead trays across `22,352` trays.
 
 ## Game feel
 - **Input & Accessibility Parity (`C1`, `M2`):** Drag-and-drop applies an exact `48.0dp` vertical lift offset with valid/invalid ghost snapping and clean cancel-on-release-outside (`event.canvasEndPosition`), alongside full tap-to-select/tap-to-place (`TapCallbacks`) and keyboard cursor controls (`Arrow` / `1-3` / `Tab` / `Enter` / `Escape`) playable through FTUE and Classic.
 - **Juice & Pooling (`RT-17`):** Pre-allocated `ParticlePool` hard-capped at `120` particles, `16`-slot `FloatingTextPool` without `saveLayer` alpha allocations, cached terminal game-over `ColorFilter`, `<= 3 Hz` flash cooldown (`>= 334ms`), and 13 original procedural WAV SFX generated via [`tools/generate_audio.py`](../tools/generate_audio.py).
 - **Reduced Motion & Colorblind:** Syncs both user setting and OS `MediaQuery.disableAnimationsOf(context)`; disables screen shake, particles, and slow-mo while retaining score/popup clarity; pairs Okabe-Ito high-contrast hues with 6 geometric block glyphs, `X`/dashed invalid ghost outlines (`H1`), and `>= 3.0:1` grid line contrast (`H3`).
-- **Chrome DevTools Web Release Verification (`390x844`):** Walked Age Gate -> Equal Consent -> FTUE Steps 1–3 -> Home -> Game -> Pause -> League -> Shop -> Settings on `http://localhost:8765/` with `0` console errors and visual screenshot verification across every view.
+- **Live Staging Chrome DevTools & Browser Human Playtest (`390x844`):** Deployed to Cloudflare Pages (https://kubosnap-staging.pages.dev/, canonical https://f89451c9.kubosnap-staging.pages.dev); verified `0` console errors, `19/19` network assets loaded, Lighthouse Mobile `100` Accessibility / `100` SEO / `CLS 0.00`, and `9/9` human UI/UX playtest journeys passed (see [`15-qc-and-staging-report.md`](15-qc-and-staging-report.md)).
 
 ## Monetization
 - **Policy Enforcement:** `InterstitialPolicy` enforces all 11 gates (`>= 3` FTUE runs ad-free, Daily Challenge ad-free, `180s` cooldown, `2/session`, `6/day`, `90s` post-rewarded cooldown, `24h` post-IAP cooldown, Remote Config kill switch, persisted `sessionCount`, Consent/Remove Ads guards).
@@ -54,22 +55,22 @@
 - **User Rights:** In-app `deleteUserData` erases Firestore profile, weekly/daily entries, private replays, pending rewards, and Firebase Auth UID (retaining only anonymized/scrubbed ban hash if banned) before revoking local consent; leetspeak-normalized display name moderation, opt-out, persistent `blockedUids`, report error handling, and `leaderboard_enabled` kill switch are verified.
 
 ## Builds
-| Target | Command | Output Path | Status & Size |
+| Target | Command | Output Path / URL | Status & Size |
 |---|---|---|---|
-| **Web Release** | `cd app && flutter build web --release` | `app/build/web/main.dart.js` | **PASS** (`3.7M` `main.dart.js`, Wasm dry run clean, KuboSnap PWA icons & logo mark verified `[200]`) |
-| **Android Debug APK** | `cd app && flutter build apk --debug` | `app/build/app/outputs/flutter-apk/app-debug.apk` | **PASS** (`203M`, Gradle `assembleDebug` `111.1s`, exit `0`) |
-| **Android Release AAB** | `cd app && flutter build appbundle --release` | `app/build/app/outputs/bundle/release/app-release.aab` | **PASS** (`69.5MB` / `67M` `ls -lh`, R8 enabled, `unzip -tq` `0` errors; verified `ic_launcher_foreground.png`, `launch_logo.png`, `kubosnap_logo_mark.png`, `kubosnap_logo_horizontal.png` embedded; [`gradle.properties`](../app/android/gradle.properties) tuned `-Xmx3072m`, `workers.max=2`) |
-| **Backend TypeScript** | `cd backend/functions && npm run build` | `backend/functions/lib/` | **PASS** (`tsc` exit `0`) |
+| **Web Release & Staging** | `cd app && flutter build web --release` + Cloudflare Pages | `app/build/web/main.dart.js` · https://kubosnap-staging.pages.dev/ | **PASS** (`3.7M` `main.dart.js`, Wasm dry run clean, HTTP/2 `200`, `19/19` live assets verified) |
+| **Android Debug APK** | `cd app && flutter build apk --debug` | `app/build/app/outputs/flutter-apk/app-debug.apk` | **PASS** (`203M`, Gradle `assembleDebug` `111.1s`, exit `0`; verified pre-QC on `2c75c59`) |
+| **Android Release AAB** | `cd app && flutter build appbundle --release` | `app/build/app/outputs/bundle/release/app-release.aab` | **PASS** (`69.5MB` / `67M` `ls -lh`, R8 enabled, `unzip -tq` `0` errors; verified pre-QC on `2c75c59`; [`gradle.properties`](../app/android/gradle.properties) tuned `-Xmx3072m`, `workers.max=2`) |
+| **Backend TypeScript** | `cd backend/functions && npm run build && npm run typecheck` | `backend/functions/lib/` | **PASS** (`tsc` exit `0`) |
 
 ## Test summary
 | Check / Suite | Command | Result | Notes |
 |---|---|---|---|
-| **Dart Formatting** | `cd app && dart format --output=none --set-exit-if-changed lib/ test/` | **PASS** (`0` diffs) | `70` files verified |
-| **Static Analysis** | `cd app && flutter analyze` | **PASS** (`0` issues) | Ran in `5.1s` |
-| **Flutter Test + Coverage** | `cd app && flutter test --coverage --reporter compact` | **PASS** (`108/108`) | Coverage: `73.25%` (`6390/8724`); Core `89.24%`; Game `93.26%` |
-| **Backend Unit & Parity** | `cd backend/functions && npm test` | **PASS** (`36/36`) | `5` suites (`iapAndErasure`, `submitRun`, `pacerAndModeration`, `goldenReplays`, `leaderboardAndSeason`) |
-| **Firestore Rules (Live)** | `npx -y firebase-tools@latest emulators:exec --only firestore --project kubosnap-rules-test "npm --prefix backend/functions run test:rules"` | **PASS** (`4/4`) | Auth reads, zero client writes, admin collections locked |
-| **Markdown Link Check** | Python link check across `README.md` + `docs/*.md` | **PASS** (`123` links, `0` broken) | All `17` markdown files + `18` `docs/assets/` brand asset links verified |
+| **Dart Formatting** | `cd app && dart format --output=none --set-exit-if-changed lib/ test/` | **PASS** (`0` diffs) | All Dart `lib/` and `test/` files formatted |
+| **Static Analysis** | `cd app && flutter analyze` | **PASS** (`0` issues) | Clean post-QC |
+| **Flutter Test Suite** | `cd app && flutter test --reporter compact` | **PASS** (`137/137`) | Includes `qc_hardening_test.dart`, core determinism, security contracts, UI & A11y suites (pre-QC baseline coverage `73.25%` overall / `89.24%` Core / `93.26%` Game) |
+| **Backend Unit & Parity** | `cd backend/functions && npm test` | **PASS** (`44/44`) | `5/5` Vitest files (`iapAndErasure`, `submitRun`, `pacerAndModeration`, `goldenReplays`, `leaderboardAndSeason`) |
+| **Firestore Rules & Integration (Live)** | `npx -y firebase-tools@latest emulators:exec --only firestore --project kubosnap-rules-test "npm --prefix backend/functions run test:rules"` | **PASS** (`5/5`) | Auth reads, zero client writes, admin collections locked, live `reportPlayer`, cross-UID IAP restore, Daily `#101+` |
+| **Chrome DevTools & Browser Human UX** | `chrome-devtools-plugin` + `browser` on https://kubosnap-staging.pages.dev/ | **PASS** (`9/9` flows) | `0` console errors, Lighthouse `100` A11y / `100` SEO, `CLS 0.00` (see [`15-qc-and-staging-report.md`](15-qc-and-staging-report.md)) |
 | **A11y Guidelines (EN & ID)** | `accessibility_layout_test.dart` (`meetsGuideline`) | **PASS** | Tap target, labeled target, text contrast across 12 views @ `320x640` `1.5x` |
 
 ## Known issues

@@ -79,7 +79,7 @@ function defaultDisplayName(uid: string): string {
   return `Player-${String(hashNum % 10000).padStart(4, '0')}`;
 }
 
-function validateSubmitRequestShape(raw: unknown): SubmitRunRequest {
+export function validateSubmitRequestShape(raw: unknown): SubmitRunRequest {
   if (!raw || typeof raw !== 'object') {
     throw new HttpsError('invalid-argument', 'Submission payload must be an object.');
   }
@@ -102,10 +102,83 @@ function validateSubmitRequestShape(raw: unknown): SubmitRunRequest {
   if (!Array.isArray(data.placements)) {
     throw new HttpsError('invalid-argument', 'placements must be an array.');
   }
+  if (data.placements.length > LIMITS.maxPlacementsPerRun) {
+    throw new HttpsError(
+      'invalid-argument',
+      `placements length exceeds maximum allowed (${LIMITS.maxPlacementsPerRun}).`,
+    );
+  }
+  const normalizedPlacements: ReplayPlacement[] = [];
+  for (let i = 0; i < data.placements.length; i++) {
+    const rawPlacement = data.placements[i] as Partial<ReplayPlacement> | null | undefined;
+    if (!rawPlacement || typeof rawPlacement !== 'object' || Array.isArray(rawPlacement)) {
+      throw new HttpsError('invalid-argument', `placements[${i}] must be an object.`);
+    }
+    const { trayIndex, pieceId, variantIndex, x, y } = rawPlacement;
+    if (
+      typeof trayIndex !== 'number' ||
+      !Number.isInteger(trayIndex) ||
+      trayIndex < 0 ||
+      trayIndex > 2
+    ) {
+      throw new HttpsError(
+        'invalid-argument',
+        `placements[${i}].trayIndex must be an integer between 0 and 2.`,
+      );
+    }
+    if (typeof pieceId !== 'string' || pieceId.trim().length === 0 || pieceId.length > 32) {
+      throw new HttpsError(
+        'invalid-argument',
+        `placements[${i}].pieceId must be a non-empty string.`,
+      );
+    }
+    if (
+      typeof variantIndex !== 'number' ||
+      !Number.isInteger(variantIndex) ||
+      variantIndex < 0
+    ) {
+      throw new HttpsError(
+        'invalid-argument',
+        `placements[${i}].variantIndex must be a non-negative integer.`,
+      );
+    }
+    if (typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x > 7) {
+      throw new HttpsError(
+        'invalid-argument',
+        `placements[${i}].x must be an integer between 0 and 7.`,
+      );
+    }
+    if (typeof y !== 'number' || !Number.isInteger(y) || y < 0 || y > 7) {
+      throw new HttpsError(
+        'invalid-argument',
+        `placements[${i}].y must be an integer between 0 and 7.`,
+      );
+    }
+    normalizedPlacements.push({
+      trayIndex,
+      pieceId,
+      variantIndex,
+      x,
+      y,
+    });
+  }
+
   const rescuesIdx = data.rescueAfterPlacementIndices ?? [];
-  if (!Array.isArray(rescuesIdx)) {
+  if (!Array.isArray(rescuesIdx) || rescuesIdx.length > 16) {
     throw new HttpsError('invalid-argument', 'rescueAfterPlacementIndices must be an array.');
   }
+  const normalizedRescuesIdx: number[] = [];
+  for (let i = 0; i < rescuesIdx.length; i++) {
+    const idx = rescuesIdx[i];
+    if (typeof idx !== 'number' || !Number.isInteger(idx) || idx < 0) {
+      throw new HttpsError(
+        'invalid-argument',
+        `rescueAfterPlacementIndices[${i}] must be a non-negative integer.`,
+      );
+    }
+    normalizedRescuesIdx.push(idx);
+  }
+
   if (
     typeof data.score !== 'number' ||
     !Number.isInteger(data.score) ||
@@ -132,31 +205,33 @@ function validateSubmitRequestShape(raw: unknown): SubmitRunRequest {
   ) {
     throw new HttpsError('invalid-argument', 'Invalid durationMs value.');
   }
+  if (data.seasonId !== undefined && typeof data.seasonId !== 'string') {
+    throw new HttpsError('invalid-argument', 'seasonId must be a string.');
+  }
+  if (data.date !== undefined && typeof data.date !== 'string') {
+    throw new HttpsError('invalid-argument', 'date must be a string.');
+  }
 
   return {
     mode: data.mode,
     seedHex: BitMask64.fromHex(data.seedHex).toHex(),
-    placements: data.placements,
-    rescueAfterPlacementIndices: rescuesIdx,
+    placements: normalizedPlacements,
+    rescueAfterPlacementIndices: normalizedRescuesIdx,
     score: data.score,
     lines: data.lines,
     rescues: data.rescues,
     durationMs: Math.trunc(data.durationMs),
-    seasonId: data.seasonId,
-    date: data.date,
+    ...(data.seasonId !== undefined ? { seasonId: data.seasonId } : {}),
+    ...(data.date !== undefined ? { date: data.date } : {}),
   };
 }
 
-async function ensureNotBanned(
-  store: LeaderboardStore,
+function assertNotBanned(
+  priv: PlayerPrivateDoc | null,
+  ban: { permanent: boolean; expiresAt?: number } | null,
   uid: string,
   nowMs: number,
-): Promise<PlayerPrivateDoc> {
-  const [priv, ban] = await Promise.all([
-    store.getPlayerPrivate(uid),
-    store.getBan(uid),
-  ]);
-
+): PlayerPrivateDoc {
   const activeBan =
     ban !== null && (ban.permanent || (ban.expiresAt !== undefined && ban.expiresAt > nowMs));
 
@@ -192,6 +267,25 @@ function checkRateLimits(priv: PlayerPrivateDoc, nowMs: number, todayUtc7: strin
     );
   }
   return { nextDailyCount: currentDailyCount + 1 };
+}
+
+/**
+ * Fast pre-replay gate rejecting already-banned or rate-limited accounts before running replay CPU.
+ * Intentionally returns `void`: all state checks and writes MUST re-read `players_private` inside
+ * `runTransaction` so stale pre-tx docs can never bypass rate limits or clobber concurrent writes.
+ */
+async function precheckBanAndRateLimits(
+  store: LeaderboardStore,
+  uid: string,
+  nowMs: number,
+  todayUtc7: string,
+): Promise<void> {
+  const [priv, ban] = await Promise.all([
+    store.getPlayerPrivate(uid),
+    store.getBan(uid),
+  ]);
+  const resolved = assertNotBanned(priv, ban, uid, nowMs);
+  checkRateLimits(resolved, nowMs, todayUtc7);
 }
 
 async function ensurePlayerPublic(
@@ -264,12 +358,13 @@ function isValidDailySubmissionWindow(requestedDate: string, nowMs: number): boo
 /**
  * Pure, testable implementation of `submitRun` (`RT-01`, `RT-06`, `RT-08`).
  * Enforces:
- * - Auth, ban check, mode gate, theoretical max score bound, 1/30s & 60/day rate limits.
+ * - Auth, ban check, mode gate, bounded & schema-validated placements (`<= 5000`),
+ *   theoretical max score bound, and transactional 1/30s & 60/day rate limits.
  * - Unconditional deterministic replay validation for ALL ranks (including `#11+`).
  * - Rejection with `status: 'rejected_cheat'` BEFORE mutating any existing valid entry,
  *   preserving prior legitimate personal bests.
- * - Real Firestore transaction (strict reads-before-writes) with atomic daily `entryCount`
- *   and cohort `memberCount` increments.
+ * - Real Firestore transaction (strict reads-before-writes) re-reading `players_private`
+ *   inside the transaction with atomic daily `entryCount` and cohort `memberCount` increments.
  */
 export async function handleSubmitRun(
   store: LeaderboardStore,
@@ -283,7 +378,7 @@ export async function handleSubmitRun(
   }
 
   const req = validateSubmitRequestShape(rawData);
-  const priv = await ensureNotBanned(store, authUid, nowMs);
+  const todayUtc7 = getUtcPlus7DateString(nowMs);
 
   // Theoretical maximum score sanity check (anti-cheat layer 2)
   const maxAllowedScore = theoreticalMaxScore(req.placements.length);
@@ -294,8 +389,8 @@ export async function handleSubmitRun(
     );
   }
 
-  const todayUtc7 = getUtcPlus7DateString(nowMs);
-  const { nextDailyCount } = checkRateLimits(priv, nowMs, todayUtc7);
+  // Fast pre-check before running replay CPU (authoritative check re-runs inside runTransaction).
+  await precheckBanAndRateLimits(store, authUid, nowMs, todayUtc7);
 
   const replayPayload: ReplayPayload = {
     seedHex: req.seedHex,
@@ -323,14 +418,23 @@ export async function handleSubmitRun(
     // Always validate replay deterministically BEFORE touching any persisted entry (`RT-08`).
     const check = validateReplay(replayPayload);
     if (!check.valid) {
-      const existing = await store.getDailyEntry(date, authUid);
-      const preservedScore =
-        existing && !existing.flagged && existing.replayStatus !== 'rejected' ? existing.score : 0;
-      await store.setPlayerPrivate({
-        ...priv,
-        lastSubmitAt: nowMs,
-        dailySubmitDate: todayUtc7,
-        dailySubmitCount: nextDailyCount,
+      const preservedScore = await store.runTransaction(async (txStore) => {
+        const [txPriv, txBan, existing] = await Promise.all([
+          txStore.getPlayerPrivate(authUid),
+          txStore.getBan(authUid),
+          txStore.getDailyEntry(date, authUid),
+        ]);
+        const resolvedPriv = assertNotBanned(txPriv, txBan, authUid, nowMs);
+        const { nextDailyCount } = checkRateLimits(resolvedPriv, nowMs, todayUtc7);
+        await txStore.setPlayerPrivate({
+          ...resolvedPriv,
+          lastSubmitAt: nowMs,
+          dailySubmitDate: todayUtc7,
+          dailySubmitCount: nextDailyCount,
+        });
+        return existing && !existing.flagged && existing.replayStatus !== 'rejected'
+          ? existing.score
+          : 0;
       });
       return {
         accepted: false,
@@ -356,8 +460,15 @@ export async function handleSubmitRun(
     await ensurePlayerPublic(store, authUid, req.score, nowMs);
 
     const txOutcome = await store.runTransaction(async (txStore) => {
-      // Reads first
-      const existing = await txStore.getDailyEntry(date, authUid);
+      // Reads first (strict Firestore transaction ordering)
+      const [txPriv, txBan, existing] = await Promise.all([
+        txStore.getPlayerPrivate(authUid),
+        txStore.getBan(authUid),
+        txStore.getDailyEntry(date, authUid),
+      ]);
+      const resolvedPriv = assertNotBanned(txPriv, txBan, authUid, nowMs);
+      const { nextDailyCount } = checkRateLimits(resolvedPriv, nowMs, todayUtc7);
+
       if (existing) {
         if (existing.replayHash === replayHash) {
           return { existing, isDuplicate: true };
@@ -391,7 +502,7 @@ export async function handleSubmitRun(
         submittedAt: nowMs,
       });
       await txStore.setPlayerPrivate({
-        ...priv,
+        ...resolvedPriv,
         lastSubmitAt: nowMs,
         dailySubmitDate: todayUtc7,
         dailySubmitCount: nextDailyCount,
@@ -457,18 +568,24 @@ export async function handleSubmitRun(
   // Always validate replay deterministically BEFORE mutating or overwriting entries/{seasonId}_{uid} (`RT-08`).
   const check = validateReplay(replayPayload);
   if (!check.valid) {
-    const [existing, playerPub] = await Promise.all([
-      store.getLeagueEntry(entryId),
-      store.getPlayerPublic(authUid),
-    ]);
-    const preservedValid =
-      existing && !existing.flagged && existing.replayStatus !== 'rejected' ? existing : null;
-
-    await store.setPlayerPrivate({
-      ...priv,
-      lastSubmitAt: nowMs,
-      dailySubmitDate: todayUtc7,
-      dailySubmitCount: nextDailyCount,
+    const { preservedValid, playerPub } = await store.runTransaction(async (txStore) => {
+      const [txPriv, txBan, existing, pub] = await Promise.all([
+        txStore.getPlayerPrivate(authUid),
+        txStore.getBan(authUid),
+        txStore.getLeagueEntry(entryId),
+        txStore.getPlayerPublic(authUid),
+      ]);
+      const resolvedPriv = assertNotBanned(txPriv, txBan, authUid, nowMs);
+      const { nextDailyCount } = checkRateLimits(resolvedPriv, nowMs, todayUtc7);
+      await txStore.setPlayerPrivate({
+        ...resolvedPriv,
+        lastSubmitAt: nowMs,
+        dailySubmitDate: todayUtc7,
+        dailySubmitCount: nextDailyCount,
+      });
+      const validExisting =
+        existing && !existing.flagged && existing.replayStatus !== 'rejected' ? existing : null;
+      return { preservedValid: validExisting, playerPub: pub };
     });
 
     return {
@@ -498,7 +615,13 @@ export async function handleSubmitRun(
 
   const txResult = await store.runTransaction(async (txStore) => {
     // Strictly execute ALL reads before ANY writes (`RT-06`).
-    const existing = await txStore.getLeagueEntry(entryId);
+    const [txPriv, txBan, existing] = await Promise.all([
+      txStore.getPlayerPrivate(authUid),
+      txStore.getBan(authUid),
+      txStore.getLeagueEntry(entryId),
+    ]);
+    const resolvedPriv = assertNotBanned(txPriv, txBan, authUid, nowMs);
+    const { nextDailyCount } = checkRateLimits(resolvedPriv, nowMs, todayUtc7);
 
     // Idempotent best-score rule: NEVER lower an existing valid best score.
     if (
@@ -508,7 +631,7 @@ export async function handleSubmitRun(
       req.score <= existing.score
     ) {
       await txStore.setPlayerPrivate({
-        ...priv,
+        ...resolvedPriv,
         lastSubmitAt: nowMs,
         dailySubmitDate: todayUtc7,
         dailySubmitCount: nextDailyCount,
@@ -579,7 +702,7 @@ export async function handleSubmitRun(
       submittedAt: nowMs,
     });
     await txStore.setPlayerPrivate({
-      ...priv,
+      ...resolvedPriv,
       lastSubmitAt: nowMs,
       dailySubmitDate: todayUtc7,
       dailySubmitCount: nextDailyCount,

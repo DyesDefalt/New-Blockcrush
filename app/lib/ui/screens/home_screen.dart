@@ -9,10 +9,19 @@ import '../widgets/quick_a11y_sheet.dart';
 
 /// Main Home Hub displaying player stats, Weekly League mini-card, primary
 /// play modes, meta progression sheets, and optional menu-only banner.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final AppController controller;
 
   const HomeScreen({super.key, required this.controller});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _isClaimingDailyGift = false;
+
+  AppController get controller => widget.controller;
 
   @override
   Widget build(BuildContext context) {
@@ -304,7 +313,8 @@ class HomeScreen extends StatelessWidget {
                           onPressed: () => _showAchievementsSheet(context),
                         ),
                         if (controller.shouldShowRewardedAdButtons &&
-                            controller.dailyGiftsRemainingToday > 0)
+                            controller.dailyGiftsRemainingToday > 0 &&
+                            !controller.isRewardedDailyCapReached)
                           OutlinedButton.icon(
                             key: const Key('home_daily_gift_button'),
                             style: OutlinedButton.styleFrom(
@@ -314,10 +324,21 @@ class HomeScreen extends StatelessWidget {
                             label: Text(
                               l10n.dailyGiftButton(Tuning.dailyGiftCoins),
                             ),
-                            onPressed: () => _claimDailyGift(context),
+                            onPressed: _isClaimingDailyGift
+                                ? null
+                                : () => _claimDailyGift(context),
                           ),
                       ],
                     ),
+                    if (controller.shouldShowRewardedAdButtons &&
+                        controller.isRewardedDailyCapReached) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.rewardedDailyCapReached,
+                        key: const Key('home_rewarded_cap_notice'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                   ],
                 ),
@@ -332,16 +353,26 @@ class HomeScreen extends StatelessWidget {
   }
 
   Future<void> _claimDailyGift(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final res = await controller.claimDailyGift();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          res.applied ? l10n.coinsEarned(res.coinsDelta) : l10n.adUnavailable,
-        ),
-      ),
-    );
+    if (_isClaimingDailyGift) return;
+    setState(() => _isClaimingDailyGift = true);
+    try {
+      final l10n = AppLocalizations.of(context);
+      final res = await controller.claimDailyGift();
+      if (!context.mounted) return;
+      final message = res.applied
+          ? l10n.coinsEarned(res.coinsDelta)
+          : (res.reason == 'REWARDED_DAILY_CAP' ||
+                res.reason == 'DAILY_GIFT_CAP')
+          ? l10n.rewardedDailyCapReached
+          : l10n.adUnavailable;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) {
+        setState(() => _isClaimingDailyGift = false);
+      }
+    }
   }
 
   Future<void> _showDailyLoginSheet(BuildContext context) {
@@ -662,7 +693,11 @@ class _WeeklyLeagueMiniCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final localeCode = Localizations.localeOf(context).languageCode;
-    final topPreview = entries.take(3).toList();
+    final visibleEntries = [
+      for (final e in entries)
+        if (!controller.blockedUids.contains(e.uid)) e,
+    ];
+    final topPreview = visibleEntries.take(3).toList();
 
     return Card(
       key: const Key('home_league_mini_card'),

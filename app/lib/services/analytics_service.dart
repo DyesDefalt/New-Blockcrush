@@ -233,11 +233,17 @@ abstract base class BufferedAnalyticsService implements AnalyticsPort {
   /// Subclasses deliver [record] to their sink and return `true` on success.
   Future<bool> emitRecord(AnalyticsEventRecord record);
 
-  static String _generateSessionId() {
-    final rng = Random();
-    final hi = rng.nextInt(1 << 32).toRadixString(16).padLeft(8, '0');
-    final lo = rng.nextInt(1 << 32).toRadixString(16).padLeft(8, '0');
-    return 'sess_$hi$lo';
+  static String _generateSessionId() => generateSessionId();
+
+  /// Generates a `dart2js`-safe 64-bit hex session ID using four 16-bit chunks
+  /// (`1 << 16`) so Web builds never hit 32-bit JS shift truncation (`1 << 32 == 0`).
+  static String generateSessionId([Random? random]) {
+    final rng = random ?? Random();
+    final buf = StringBuffer('sess_');
+    for (var i = 0; i < 4; i++) {
+      buf.write(rng.nextInt(1 << 16).toRadixString(16).padLeft(4, '0'));
+    }
+    return buf.toString();
   }
 
   static String _detectPlatform() {
